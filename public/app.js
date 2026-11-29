@@ -1,0 +1,755 @@
+const tg = window.Telegram?.WebApp;
+const localInitData = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('dev_init_data') : null;
+const $ = id => document.getElementById(id);
+let state = null;
+let asset = 'USDT';
+let flow = 'home';
+let activeOrder = null;
+let previewUrl = null;
+let pendingQuote = null;
+let boxOpening = null;
+let boxRevealTimer = null;
+const caseAudio = new window.TinerCaseAudio();
+let boxMuted = false;
+try { boxMuted = localStorage.getItem('tinerex-box-muted') === '1'; } catch {}
+caseAudio.setMuted(boxMuted);
+let selectedBoxId = 'daily';
+let caseServerTimestamp = null;
+let caseClockOffsetMs = 0;
+let selectedWithdrawalAsset = null;
+let rewardActive = null;
+const rewardQueue = [];
+let adminReceiptUrl = null;
+let starsQuoteTimer = null;
+let starsQuoteVersion = 0;
+let cryptoQuoteTimer = null;
+let cryptoQuoteVersion = 0;
+const fixedNetworks = { DOGS:'TON', GRAM:'TON', TRUMP:'SOL', DASH:'DASH' };
+const labels = { pending_payment: 'Ожидает оплаты', waiting_admin: 'На проверке', completed: 'Выполнена', rejected: 'Отклонена' };
+const fmt = (n, digits = 2) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: digits });
+const fmtRate = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 6 });
+const fmtGram = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 9 });
+const fmtCrypto = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 8 });
+const fmtTinerex = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
+const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда' };
+const paidBoxIds = ['spark','pulse','legend'];
+const boxPoolNotes = { daily:'Открой «Сияние» — и узнай, какой приз ждёт тебя сегодня!', spark:'Зажги «Искру» — вдруг редкий приз окажется твоим!', pulse:'Открой «Импульс» — твой редкий приз может быть здесь!', legend:'«Легенда» ждёт: попробуй сорвать главный приз!' };
+const prizeAssets = ['NIKO','DOGS','GRAM'];
+const prizeAmount = value => Number(value || 0).toLocaleString('ru-RU',{maximumFractionDigits:6});
+function parseUah(raw) { const cleaned = raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,2})?$/.test(cleaned)) return null; const value = Number(cleaned.replace(',','.')); return Number.isFinite(value) && value > 0 && value <= 10000000 ? value : null; }
+function notice(message, error = false) { const el = $('notice'); el.textContent = message; el.classList.toggle('error', error); showOverlay(el); clearTimeout(el.noticeTimer); el.noticeTimer=setTimeout(()=>hideOverlay(el),4600); }
+function showOverlay(element) {
+  clearTimeout(element.hideTimer);
+  if (element.openFrame) cancelAnimationFrame(element.openFrame);
+  element.classList.remove('is-open');
+  element.classList.remove('hidden');
+  // Apply the off-screen position before starting the transition.
+  element.getBoundingClientRect();
+  element.openFrame = requestAnimationFrame(() => { element.classList.add('is-open'); element.openFrame = null; });
+}
+function hideOverlay(element, after) {
+  if (element.openFrame) cancelAnimationFrame(element.openFrame);
+  element.openFrame = null;
+  element.classList.remove('is-open');
+  clearTimeout(element.hideTimer);
+  element.hideTimer = setTimeout(() => { if (!element.classList.contains('is-open')) { element.classList.add('hidden'); after?.(); } }, 640);
+}
+let accountSheetReturnFocus = null;
+function setupAccountSheets() {
+  const content = $('account-sheet-content');
+  const sections = {
+    bonuses: [document.querySelector('#account-tab .bonus-wallet')],
+    referrals: [$('referral-card')],
+    history: [document.querySelector('#account-tab .history-head'), $('history')]
+  };
+  for (const [name,nodes] of Object.entries(sections)) {
+    const pane=document.createElement('div'); pane.className='account-sheet-pane hidden'; pane.dataset.pane=name;
+    pane.append(...nodes); content.append(pane);
+  }
+}
+function openAccountSheet(name) {
+  const titles={bonuses:'Бонусы из боксов',referrals:'Рефералы',history:'История заявок'};
+  if (!titles[name]) return;
+  accountSheetReturnFocus=document.activeElement;
+  $('account-sheet-title').textContent=titles[name];
+  document.querySelectorAll('.account-sheet-pane').forEach(pane=>pane.classList.toggle('hidden',pane.dataset.pane!==name));
+  document.body.classList.add('sheet-open');
+  showOverlay($('account-sheet'));
+  $('account-sheet-close').focus();
+}
+function closeAccountSheet() {
+  if ($('account-sheet').classList.contains('hidden')) return;
+  hideOverlay($('account-sheet'),()=>{document.body.classList.remove('sheet-open'); accountSheetReturnFocus?.focus?.();});
+}
+async function api(path, options = {}) {
+  const { suppressWarning = false, ...requestOptions } = options;
+  const response = await fetch('/api' + path, { ...requestOptions, headers: { 'X-Telegram-Init-Data': tg?.initData || localInitData || '', ...(requestOptions.headers || {}) } });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Ошибка запроса');
+  if (data.warning && !suppressWarning) notice(data.warning, true);
+  return data;
+}
+function updateQuote() {
+  if (!state) return;
+  clearTimeout(cryptoQuoteTimer);
+  const version = ++cryptoQuoteVersion;
+  const current = state.rates.prices[asset];
+  const price = current?.stale ? null : current?.usd_price;
+  const amount = parseUah($('amount').value);
+  $('rate-label').textContent = asset === 'GRAM' ? 'Цена GRAM/USDT на Binance' : 'Цена покупки на Binance';
+  $('rate-status').textContent = current?.stale || !current ? '● Курс недоступен' : '● Курсы онлайн';
+  $('rate').textContent = price ? `1 ${asset} ≈ $${fmtRate(price)}` : current?.stale ? 'Курс устарел' : 'Курс недоступен';
+  $('receive').textContent = '—';
+  if (!price || !amount) return;
+  cryptoQuoteTimer = setTimeout(async () => { try { const result = await api(`/crypto/quote?asset=${encodeURIComponent(asset)}&uah=${encodeURIComponent(amount)}`); if (version !== cryptoQuoteVersion) return; $('receive').textContent = `${fmtCrypto(result.cryptoAmount)} ${asset}`; } catch(error) { if (version === cryptoQuoteVersion) $('receive').textContent = 'Курс недоступен'; } }, 250);
+}
+function updateStarsQuote() {
+  clearTimeout(starsQuoteTimer);
+  const version = ++starsQuoteVersion;
+  const raw = $('stars-uah-input').value.trim();
+  const amount = parseUah(raw);
+  if (!amount) { $('stars-result').textContent = '—'; $('stars-note').textContent = raw ? 'Введите сумму от 1 до 10 000 000 UAH, до двух знаков после запятой.' : 'Введите сумму, чтобы узнать количество звёзд.'; return; }
+  $('stars-note').textContent = 'Считаем…';
+  starsQuoteTimer = setTimeout(async () => {
+    try {
+      const result = await api(`/stars/quote?uah=${encodeURIComponent(amount)}`);
+      if (version !== starsQuoteVersion) return;
+      $('stars-result').textContent = result.available ? `${Math.floor(result.stars).toLocaleString('ru-RU')} Stars` : '—';
+      $('stars-note').textContent = result.available ? 'Количество и сумма фиксируются при создании заявки.' : 'Этой суммы недостаточно для минимальных 50 Stars.';
+    } catch (error) { if (version === starsQuoteVersion) { $('stars-result').textContent = '—'; $('stars-note').textContent = error.message; } }
+  }, 300);
+}
+function showTab(name) {
+  if (name === 'box' && !state?.boxEnabled) return notice('Бокс скоро вернётся. Пока он недоступен.');
+  closeAccountSheet();
+  $('exchange-tab').classList.toggle('hidden', name !== 'exchange');
+  $('box-tab').classList.toggle('hidden', name !== 'box');
+  $('account-tab').classList.toggle('hidden', name !== 'account');
+  $('admin-tab').classList.toggle('hidden', name !== 'admin');
+  $('tab-exchange').classList.toggle('active', name === 'exchange');
+  $('tab-box').classList.toggle('active', name === 'box');
+  $('tab-account').classList.toggle('active', name === 'account' || name === 'admin');
+  if (name !== 'exchange') document.body.classList.remove('stars-mode');
+  if (name === 'box') refreshCase().catch(error => notice(error.message,true));
+  if (name === 'admin') refreshAdmin().catch(error => notice(error.message,true));
+}
+function setupAdminSections() {
+  const root = $('admin-tab');
+  const cards = [...root.children].filter(element => element.classList.contains('glass'));
+  const sections = cards.map(card => {
+    const heading = card.querySelector('h2');
+    const section = document.createElement('details');
+    section.className = 'glass admin-section';
+    const summary = document.createElement('summary');
+    summary.textContent = heading?.textContent || 'Настройки';
+    if (card.querySelector('#admin-orders')) { section.id = 'admin-orders-section'; section.open = true; }
+    if (card.querySelector('#admin-prizes')) section.id = 'admin-prizes-section';
+    if (card.querySelector('#admin-case-withdrawals')) section.id = 'admin-case-withdrawals-section';
+    if (card.querySelector('#admin-promos')) section.id = 'admin-promos-section';
+    const content = document.createElement('div'); content.className = 'admin-section-content';
+    while (card.firstChild) content.append(card.firstChild);
+    section.append(summary, content);
+    card.replaceWith(section);
+    return section;
+  });
+  const anchor = root.querySelector('.page-title');
+  for (const section of sections.filter(item => ['admin-orders-section','admin-case-withdrawals-section','admin-prizes-section'].includes(item.id)).reverse()) anchor.after(section);
+}
+function updateNetwork() {
+  const usdt = asset === 'USDT';
+  $('network-field').classList.toggle('hidden', !usdt);
+  const network = usdt ? $('network').value : fixedNetworks[asset];
+  $('recipient').placeholder = !network ? 'Сначала выберите сеть' : network === 'TRC20' ? 'T… (адрес Tron)' : network === 'BEP20' ? '0x… (адрес BNB Smart Chain)' : network === 'TON' ? 'UQ… или EQ… (адрес TON)' : network === 'SOL' ? 'Адрес Solana' : 'Адрес Dash';
+  $('network-hint').textContent = network === 'TON' ? 'Введите адрес TON-кошелька, который поддерживает USDT в сети TON. Не вводите адрес контракта токена.' : network === 'TRC20' ? 'Введите адрес Tron (начинается с T). Выбирайте TRC20 и в кошельке получателя.' : network === 'BEP20' ? 'Введите адрес BNB Smart Chain (0x…). Выбирайте BEP20 и в кошельке получателя.' : 'Сеть должна совпадать с сетью кошелька получателя. Иначе перевод может быть потерян.';
+  $('recipient').disabled = !network;
+}
+function showFlow(name) {
+  const visible = ['payment','review'].includes(name) ? (name === 'payment' ? 'payment' : `${name}-view`) : `${name}-view`;
+  for (const id of ['home-view', 'crypto-view', 'stars-view', 'payment', 'review-view']) $(id).classList.toggle('hidden', id !== visible);
+  if (!['payment','review'].includes(name)) flow = name;
+  showTab('exchange');
+  document.body.classList.toggle('stars-mode', name === 'stars' || (['payment','review'].includes(name) && flow === 'stars'));
+  window.scrollTo(0, 0);
+}
+function showPayment(order) {
+  activeOrder = order;
+  flow = order.asset === 'STARS' ? 'stars' : 'crypto';
+  $('pay-id').textContent = `#${order.public_code || order.id}`;
+  $('pay-amount').textContent = `${fmt(order.uah_amount)} UAH`;
+  $('pay-crypto').textContent = `${order.asset === 'STARS' ? Number(order.crypto_amount).toLocaleString('ru-RU') : fmtCrypto(order.crypto_amount)} ${order.asset}`;
+  $('pay-card').textContent = order.card_number || state.card;
+  showFlow('payment');
+}
+function showSuccess(order, warning = '') {
+  activeOrder = order;
+  $('status-code').textContent = order.public_code;
+  $('status-view').classList.toggle('is-warning', !!warning);
+  $('success-title').textContent = warning ? 'Чек принят, нужна помощь' : 'Заявка создана';
+  $('status-description').textContent = warning ? 'Заявка сохранена, но уведомление администратору не доставлено. Свяжитесь с поддержкой и назовите номер заявки.' : 'Ваша заявка успешно создана, ожидайте несколько минут.';
+  $('status-support').classList.toggle('hidden', !warning);
+  $('success-icon-path').setAttribute('d',warning ? 'M32 17v20m0 10v.1' : 'm18 32 10 10 18-20');
+  showFlow('home');
+  showOverlay($('status-view'));
+  $('status-home').focus();
+}
+function fillRewardCoins() {
+  const host=$('reward-coins'); host.replaceChildren();
+  for (let i=0;i<30;i++) {
+    const coin=document.createElement('span'); coin.className='reward-coin'; coin.textContent='T';
+    coin.style.setProperty('--coin-x',`${(i*37+11)%100}%`);
+    coin.style.setProperty('--coin-delay',`${(i%10)*0.11}s`);
+    coin.style.setProperty('--coin-duration',`${1.45+(i%5)*0.14}s`);
+    coin.style.setProperty('--coin-size',`${18+(i%4)*7}px`);
+    host.append(coin);
+  }
+}
+function showNextReward() {
+  if (rewardActive || !rewardQueue.length || document.hidden || !$('status-view').classList.contains('hidden') || !$('box-player').classList.contains('hidden')) return;
+  rewardActive=rewardQueue.shift();
+  $('reward-amount').textContent=`+${fmtTinerex(rewardActive.cashback_florcoin_tenths/10)} Tinerex`;
+  fillRewardCoins(); showOverlay($('reward-modal')); $('reward-close').focus();
+}
+function queueRewards(rows) {
+  for (const item of rows || []) if (item.cashback_florcoin_tenths>0 && rewardActive?.id!==item.id && !rewardQueue.some(queued=>queued.id===item.id)) rewardQueue.push(item);
+  showNextReward();
+}
+async function finishReward(openBox=false) {
+  if (!rewardActive) return;
+  $('reward-close').disabled=true; $('reward-box').disabled=true;
+  try {
+    await api(`/orders/${rewardActive.id}/reward-seen`,{method:'POST'});
+    hideOverlay($('reward-modal'),()=>{ rewardActive=null; showNextReward(); });
+    if (openBox) showTab(state?.boxEnabled ? 'box' : 'account');
+  } catch(error) { notice(error.message,true); }
+  finally { $('reward-close').disabled=false; $('reward-box').disabled=false; }
+}
+function renderHistory(orders) {
+  const host = $('history'); host.replaceChildren();
+  if (!orders.length) { const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = 'Заявок пока нет'; host.append(empty); return; }
+  for (const order of orders) {
+    const row = document.createElement('div'); row.className = 'history-item';
+    const top = document.createElement('div'); top.className = 'history-top';
+    const title = document.createElement('strong'); title.textContent = `#${order.public_code || order.id} · ${order.asset}${order.network ? ' · ' + order.network : ''}`;
+    const status = document.createElement('span'); status.className = `status ${order.status}`; status.textContent = labels[order.status] || order.status;
+    top.append(title, status);
+    const bottom = document.createElement('div'); bottom.className = 'history-bottom';
+    const detail = document.createElement('span'); detail.textContent = `${fmt(order.uah_amount)} UAH → ${order.asset === 'STARS' ? Number(order.crypto_amount) : fmtCrypto(order.crypto_amount)} ${order.asset}`;
+    const date = document.createElement('span'); date.textContent = order.created_at?.slice(0, 10) || '';
+    bottom.append(detail, date); row.append(top, bottom);
+    if (order.status === 'pending_payment') { row.style.cursor = 'pointer'; row.addEventListener('click', () => showPayment(order)); }
+    host.append(row);
+  }
+}
+async function refresh() {
+  state = await api('/bootstrap');
+  renderAvailability(state.availability);
+  $('minimum').textContent = fmt(state.minOrder, 0);
+  $('profile-name').textContent = state.user.username ? '@' + state.user.username : state.user.first_name || 'Пользователь';
+  $('profile-id').textContent = `Telegram ID: ${state.user.tg_id}`;
+  $('avatar').textContent = (state.user.first_name || state.user.username || 'T').slice(0, 1).toUpperCase();
+  $('invited').textContent = state.invited;
+  $('balance').textContent = state.case.bonus_opens;
+  $('cashback-balance').textContent = `${fmtTinerex((state.user.florcoin_balance_tenths || 0)/10)} Tinerex`;
+  $('ref-link').textContent = state.botUsername ? `https://t.me/${state.botUsername}?start=ref_${state.user.tg_id}` : 'BOT_USERNAME не настроен';
+  $('support-handle').textContent = `@${state.supportUsername || 'TinerexSupportBot'}`;
+  $('admin-panel').classList.toggle('hidden', !state.isAdmin);
+  $('tab-box').disabled = !state.boxEnabled;
+  $('tab-box').setAttribute('aria-disabled', String(!state.boxEnabled));
+  $('reward-box').firstChild.textContent = state.boxEnabled ? 'К боксам ' : 'В кабинет ';
+  renderCase(state.case);
+  renderHistory(state.orders);
+  queueRewards(state.rewardPending);
+  updateQuote();
+  updateNetwork();
+  updateStarsQuote();
+}
+function renderAvailability(status) {
+  const online = Boolean(status?.online && status.until > Date.now());
+  $('admin-availability-state').textContent = online ? `Онлайн до ${new Date(status.until).toLocaleString('ru-RU', {hour:'2-digit',minute:'2-digit',timeZone:'Europe/Kyiv'})} (Киев)` : 'Офлайн';
+  $('admin-availability-state').classList.toggle('is-offline', !online);
+  $('admin-availability-toggle').textContent = online ? 'Перейти в офлайн' : 'Включить онлайн на 8 часов';
+}
+async function copy(text) { try { await navigator.clipboard.writeText(text); notice('Скопировано'); } catch { notice('Не удалось скопировать', true); } }
+function renderPrizeBalances(data) {
+  const host = $('prize-balances'); host.replaceChildren();
+  for (const asset of prizeAssets) {
+    const balance = Number(data.prize_balances?.[asset] || 0);
+    const minimum = Number(data.case_minimums?.[asset] || 0);
+    const card = document.createElement('div'); card.className = `prize-balance prize-${asset.toLowerCase()}`;
+    const top = document.createElement('div'); top.className = 'prize-balance-top';
+    const name = document.createElement('strong'); name.textContent = asset;
+    const amount = document.createElement('b'); amount.textContent = prizeAmount(balance);
+    top.append(name,amount);
+    const meter = document.createElement('div'); meter.className = 'prize-meter';
+    const fill = document.createElement('i'); fill.style.width = `${minimum ? Math.min(100,balance/minimum*100) : 0}%`; meter.append(fill);
+    const foot = document.createElement('div'); foot.className = 'prize-balance-foot';
+    const threshold = document.createElement('span'); threshold.textContent = `Вывод от ${prizeAmount(minimum)} ${asset}`;
+    const action = document.createElement('button'); action.type = 'button'; action.textContent = 'Вывести'; action.disabled = !minimum || balance < minimum;
+    action.addEventListener('click',()=>{ selectedWithdrawalAsset=asset; $('case-withdraw-label').textContent=`TON-адрес для вывода ${prizeAmount(balance)} ${asset}`; $('case-withdraw-address').value=''; $('case-withdraw-form').classList.remove('hidden'); $('case-withdraw-address').scrollIntoView({block:'nearest',behavior:'smooth'}); $('case-withdraw-address').focus(); });
+    foot.append(threshold,action); card.append(top,meter,foot); host.append(card);
+  }
+  const history = $('case-withdraw-history'); history.replaceChildren();
+  for (const item of data.withdrawals || []) { const row=document.createElement('div'); row.className='case-withdraw-row'; row.textContent=`Вывод #${item.id} · ${prizeAmount(item.amount)} ${item.asset} · ${item.status === 'delivered' ? 'Отправлено' : item.status === 'rejected' ? 'Отклонено, возвращено' : 'На проверке'}`; history.append(row); }
+}
+function renderCase(data) {
+  if (Number.isFinite(data.server_now) && data.server_now !== caseServerTimestamp) {
+    caseServerTimestamp = data.server_now;
+    caseClockOffsetMs = data.server_now - Date.now();
+  }
+  const free = Date.now() + caseClockOffsetMs >= data.next_free_at;
+  $('box-free').textContent = `Бесплатно: ${free ? '1/1' : '0/1'}`;
+  $('box-bonus').textContent = `Бонусы: ${data.bonus_opens}`;
+  const cost = data.case_costs_tenths?.[selectedBoxId] || 0;
+  const useFree = selectedBoxId === 'daily' && free;
+  const useBonus = selectedBoxId === 'daily' && !free && data.bonus_opens > 0;
+  $('box-florcoin-balance').textContent = `${fmtTinerex((data.florcoin_balance_tenths || 0)/10)} Tinerex`;
+  $('cashback-balance').textContent = `${fmtTinerex((data.florcoin_balance_tenths || 0)/10)} Tinerex`;
+  for (const id of Object.keys(boxNames)) {
+    $(`box-cost-${id}`).textContent = id === 'daily' ? (free ? 'Бесплатно сегодня' : data.bonus_opens > 0 ? 'Бонусное открытие' : 'Идёт обратный отсчёт') : `${fmtTinerex((data.case_costs_tenths?.[id] || 0)/10)} Tinerex`;
+    const option = document.querySelector(`[data-box-id="${id}"]`);
+    option.classList.toggle('selected', selectedBoxId === id);
+    option.setAttribute('aria-pressed', String(selectedBoxId === id));
+  }
+  $('box-pool-note').textContent = boxPoolNotes[selectedBoxId];
+  $('open-box').disabled = selectedBoxId === 'daily' ? !useFree && !useBonus : (data.florcoin_balance_tenths || 0) < cost;
+  $('open-box').textContent = useFree ? 'Открыть бесплатно' : useBonus ? 'Потратить бонусное открытие' : selectedBoxId === 'daily' ? '' : `Открыть за ${fmtTinerex(cost/10)} Tinerex`;
+  $('open-box').classList.toggle('is-countdown', selectedBoxId === 'daily' && !useFree && !useBonus);
+  $('box-next').textContent = '';
+  updateDailyCountdown();
+  renderPrizeBalances(data);
+  const host = $('box-history'); host.replaceChildren();
+  $('box-history-title').textContent = `Мои выигрыши (${data.history.length})`;
+  if (!data.history.length) { host.textContent = 'Выигрышей пока нет'; return; }
+  for (const item of data.history) { const row = document.createElement('div'); row.className = 'history-item'; row.textContent = `#${item.id} · ${(item.box_id === 'spark' && ['free','referral'].includes(item.payment_method) ? 'Сияние' : boxNames[item.box_id] || 'Сияние')} · ${prizeAmount(item.prize_amount)} ${item.prize_asset} · ${item.status === 'credited' ? 'На балансе' : item.status === 'delivered' ? 'Отправлено' : item.payout_address ? 'Ожидает выдачи' : 'Укажите адрес'}`; if (!item.payout_address && item.status === 'pending') { row.classList.add('actionable'); row.tabIndex=0; row.setAttribute('role','button'); const openWallet=()=>{boxOpening=item; $('box-prize').textContent=`Вы получили ${prizeAmount(item.prize_amount)} ${item.prize_asset}`; $('box-recipient-note').textContent=`Адрес будет закреплён за выигрышем #${item.id}.`; $('box-reveal-prize').textContent=`${prizeAmount(item.prize_amount)} ${item.prize_asset}`; $('box-reveal-coin-symbol').textContent={NIKO:'N',DOGS:'Ð',GRAM:'G'}[item.prize_asset] || 'N'; $('box-credited').classList.add('hidden'); $('box-legacy-claim').classList.remove('hidden'); $('box-reveal').classList.remove('hidden'); $('box-frame').src='about:blank'; showOverlay($('box-result')); showOverlay($('box-player'));}; row.addEventListener('click',openWallet); row.addEventListener('keydown',event=>{if(event.key==='Enter')openWallet();}); } host.append(row); }
+}
+function updateDailyCountdown() {
+  if (selectedBoxId !== 'daily' || !state?.case) return;
+  const data = state.case;
+  if (data.bonus_opens > 0 || !$('open-box').classList.contains('is-countdown')) return;
+  const seconds = Math.max(0, Math.ceil((data.next_free_at - Date.now() - caseClockOffsetMs) / 1000));
+  if (!seconds) { renderCase(data); return; }
+  const hours = String(Math.floor(seconds / 3600)).padStart(2, '0');
+  const minutes = String(Math.floor(seconds % 3600 / 60)).padStart(2, '0');
+  const remainder = String(seconds % 60).padStart(2, '0');
+  $('open-box').textContent = `До открытия · ${hours}:${minutes}:${remainder}`;
+}
+setInterval(updateDailyCountdown, 1000);
+async function refreshCase() { const data = await api('/cases/daily'); if (state) { state.case = data; renderCase(data); } }
+function adminButton(label, action, className = '') { const button = document.createElement('button'); button.type = 'button'; button.className = `admin-action ${className}`; button.textContent = label; button.addEventListener('click', action); return button; }
+const reputationLabels = { neutral:'Без оценки', trusted:'Надёжный', watch:'Проверять', blocked:'Не обслуживать' };
+function adminCustomerProfile(order) {
+  const customer = order.customer;
+  const details = document.createElement('details'); details.className = 'customer-profile';
+  if (!customer) return details;
+  const summary = document.createElement('summary');
+  const title = document.createElement('span'); title.textContent = `ID ${customer.tg_id} · ${customer.completed_orders} сделок`;
+  const badge = document.createElement('b'); badge.className = `customer-reputation ${customer.reputation}`; badge.textContent = reputationLabels[customer.reputation] || reputationLabels.neutral;
+  summary.append(title,badge);
+  const body = document.createElement('div'); body.className = 'customer-profile-body';
+  const stats = document.createElement('div'); stats.className = 'customer-stats';
+  for (const [label,value] of [['Выполнено',customer.completed_orders],['Оборот',`${fmt(customer.completed_uah)} UAH`],['Отклонено',customer.rejected_orders],['Всего заявок',customer.total_orders]]) {
+    const item=document.createElement('div'); const caption=document.createElement('span'); caption.textContent=label; const number=document.createElement('strong'); number.textContent=value; item.append(caption,number); stats.append(item);
+  }
+  const label = document.createElement('label'); label.textContent = 'Репутация';
+  const select = document.createElement('select'); select.setAttribute('aria-label',`Репутация клиента ${customer.tg_id}`);
+  for (const [value,text] of Object.entries(reputationLabels)) { const option=document.createElement('option'); option.value=value; option.textContent=text; select.append(option); }
+  select.value = customer.reputation;
+  const noteLabel = document.createElement('label'); noteLabel.textContent = 'Заметка для админа';
+  const note = document.createElement('textarea'); note.maxLength=300; note.rows=2; note.placeholder='Например: спорный платёж'; note.value=customer.admin_note || ''; note.setAttribute('aria-label',`Заметка о клиенте ${customer.tg_id}`);
+  const hint = document.createElement('small'); hint.textContent='«Не обслуживать» остановит создание новых заявок. Текущие заявки обработайте вручную.';
+  const save = adminButton('Сохранить репутацию', async () => {
+    save.disabled=true;
+    try {
+      await api(`/admin/users/${encodeURIComponent(customer.tg_id)}/reputation`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({reputation:select.value,note:note.value})});
+      notice('Репутация клиента сохранена.');
+      await refreshAdmin();
+    } catch(error) { notice(error.message,true); save.disabled=false; }
+  });
+  body.append(stats,label,select,noteLabel,note,hint,save); details.append(summary,body);
+  return details;
+}
+function renderAdminPromos(rows) {
+  const host = $('admin-promos'); host.replaceChildren();
+  for (const item of rows) {
+    const card = document.createElement('div'); card.className = 'admin-order promo-admin';
+    const heading = document.createElement('strong'); heading.textContent = `#${item.id} · ${item.active ? 'Показывается' : 'Скрыт'}`; card.append(heading);
+    const fields = {};
+    for (const [key, label, value] of [['title','Заголовок',item.title],['description','Описание',item.description],['cta','Кнопка',item.cta],['target','Переход',item.target],['position','Порядок',item.position]]) {
+      const caption = document.createElement('label'); caption.textContent = label;
+      const input = document.createElement('input'); input.value = value; input.type = key === 'position' ? 'number' : 'text';
+      if (key === 'position') input.step = '1';
+      const wrap = document.createElement('div'); wrap.className = 'input-wrap'; wrap.append(input); card.append(caption,wrap); fields[key] = input;
+    }
+    const imageLabel = document.createElement('label'); imageLabel.textContent = 'Изображение JPG, PNG или WebP · до 3 МБ';
+    const imageInput = document.createElement('input'); imageInput.type = 'file'; imageInput.accept = 'image/png,image/jpeg,image/webp';
+    card.append(imageLabel,imageInput);
+    if (item.imageUrl && item.active) { const img = document.createElement('img'); img.className = 'promo-admin-image'; img.src = `${item.imageUrl}?v=${Date.now()}`; img.alt = ''; card.append(img); }
+    imageInput.addEventListener('change', async () => {
+      const file = imageInput.files[0]; if (!file) return;
+      const body = new FormData(); body.append('image', file);
+      try { await api(`/admin/promos/${item.id}/image`, { method:'POST', body }); notice('Изображение баннера сохранено.'); await refresh(); await refreshAdmin(); }
+      catch(error) { notice(error.message,true); }
+    });
+    const actions = document.createElement('div'); actions.className = 'admin-actions';
+    const save = async active => {
+      try {
+        await api(`/admin/promos/${item.id}`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ title:fields.title.value, description:fields.description.value, cta:fields.cta.value, target:fields.target.value, position:Number(fields.position.value), active }) });
+        notice('Баннер сохранён.'); await refresh(); await refreshAdmin();
+      } catch(error) { notice(error.message,true); }
+    };
+    actions.append(adminButton('Сохранить', () => save(item.active), 'success'), adminButton(item.active ? 'Скрыть' : 'Показать', () => save(!item.active)));
+    card.append(actions); host.append(card);
+  }
+}
+function renderAdminCasePrizes(pools) {
+  const host = $('admin-case-prizes');
+  if (!host.children.length) {
+    for (const [id, name] of Object.entries(boxNames)) {
+      const card = document.createElement('div'); card.className = 'admin-prize-box'; card.dataset.boxId = id;
+      const heading = document.createElement('strong'); heading.textContent = name; card.append(heading);
+      const columns = document.createElement('div'); columns.className = 'admin-prize-columns';
+      for (const label of ['Монета','Количество','Шанс, %']) { const caption=document.createElement('span'); caption.textContent=label; columns.append(caption); }
+      card.append(columns);
+      for (let index = 0; index < 3; index++) {
+        const row = document.createElement('div'); row.className = 'admin-prize-row';
+        const asset = document.createElement('select'); asset.setAttribute('aria-label', `Актив приза ${index + 1} — ${name}`); asset.dataset.field = 'asset';
+        for (const value of prizeAssets) { const option = document.createElement('option'); option.value = value; option.textContent = value; asset.append(option); }
+        const amount = document.createElement('input'); amount.type = 'number'; amount.min = '0.000001'; amount.step = '0.000001'; amount.inputMode = 'decimal'; amount.placeholder = 'Количество'; amount.setAttribute('aria-label', `Количество приза ${index + 1} — ${name}`); amount.dataset.field = 'amount';
+        const weight = document.createElement('input'); weight.type = 'number'; weight.min = '1'; weight.max = '100'; weight.step = '1'; weight.inputMode = 'numeric'; weight.placeholder = 'Шанс %'; weight.setAttribute('aria-label', `Шанс приза ${index + 1} — ${name}`); weight.dataset.field = 'weight';
+        row.append(asset,amount,weight); row.addEventListener('input',()=>{card.dataset.dirty='true';}); card.append(row);
+      }
+      const total = document.createElement('small'); total.className = 'admin-prize-total'; card.append(total);
+      card.addEventListener('input',()=>{ const sum=[...card.querySelectorAll('[data-field="weight"]')].reduce((n,input)=>n+Number(input.value||0),0); total.textContent=`Сумма шансов: ${sum}% / 100%`; });
+      const save = adminButton('Сохранить призы',async()=>{
+        const prizes = [...card.querySelectorAll('.admin-prize-row')].map(row=>Object.fromEntries([...row.children].map(input=>[input.dataset.field,input.value])));
+        save.disabled=true;
+        try { const data=await api(`/admin/case-prizes/${id}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prizes})}); delete card.dataset.dirty; renderAdminCasePrizes(data.pools); notice(`Призы бокса «${name}» сохранены.`); }
+        catch(error) { notice(error.message,true); }
+        finally { save.disabled=false; }
+      });
+      card.append(save); host.append(card);
+    }
+  }
+  for (const card of host.children) {
+    if (card.dataset.dirty === 'true') continue;
+    const prizes = pools?.[card.dataset.boxId] || [];
+    [...card.querySelectorAll('.admin-prize-row')].forEach((row,index)=>{
+      const prize = prizes[index]; if (!prize) return;
+      row.querySelector('[data-field="asset"]').value = prize.asset;
+      row.querySelector('[data-field="amount"]').value = prize.amount;
+      row.querySelector('[data-field="weight"]').value = prize.weight;
+    });
+    card.querySelector('.admin-prize-total').textContent = `Сумма шансов: ${prizes.reduce((sum,item)=>sum+item.weight,0)}% / 100%`;
+  }
+}
+async function refreshAdmin() {
+  if (!state?.isAdmin) return;
+  const data = await api('/admin/dashboard');
+  renderAvailability(data.availability);
+  for (const [id, value] of [
+    ['admin-card', data.card],
+    ['admin-rate', data.rates.usdUahRate],
+    ['admin-cashback', data.rates.cashbackPercent],
+    ...paidBoxIds.map(id => [`admin-cost-${id}`, (data.caseCosts?.[id] || 0) / 10]),
+    ...prizeAssets.map(asset => [`admin-min-${asset}`, data.caseMinimums?.[asset] || ''])
+  ]) {
+    const input = $(id);
+    if (document.activeElement !== input && input.dataset.dirty !== 'true') input.value = value;
+  }
+  renderAdminPromos(data.promos || []);
+  renderAdminCasePrizes(data.casePrizePools);
+  $('admin-orders-section').querySelector('summary').textContent = `Заявки (${data.orders.length})`;
+  $('admin-case-withdrawals-section').querySelector('summary').textContent = `Вывод бонусов (${data.caseWithdrawals.length})`;
+  $('admin-prizes-section').querySelector('summary').textContent = `Призы бокса (${data.prizes.length})`;
+  const orders = $('admin-orders'); orders.replaceChildren();
+  if (!data.orders.length) orders.textContent = 'Активных заявок нет.';
+  for (const order of data.orders) {
+    const card = document.createElement('div'); card.className = 'admin-order'; card.dataset.orderId = order.id;
+    const title = document.createElement('strong'); title.textContent = `#${order.public_code || order.id} · ${order.crypto_amount} ${order.asset}${order.asset === 'STARS' ? '' : ' · ' + (order.network || 'сеть не указана')}`;
+    const info = document.createElement('p'); info.textContent = `${order.uah_amount} UAH · ${order.username ? '@'+order.username : order.user_id}`;
+    const status = document.createElement('p'); status.className = 'admin-order-status'; status.textContent = order.status === 'waiting_admin' ? 'На проверке · чек приложен' : 'Ожидает оплаты · чек не загружен';
+    const address = document.createElement('code'); address.textContent = order.recipient;
+    const actions = document.createElement('div'); actions.className = 'admin-actions';
+    if (order.has_receipt) actions.append(adminButton('Открыть чек', () => showAdminReceipt(order.id)));
+    actions.append(adminButton('Подтвердить выдачу', () => adminOrderAction(order, 'complete'), 'success'), adminButton('Отклонить', () => adminOrderAction(order, 'reject'), 'danger'));
+    if (order.customer?.reputation === 'blocked') card.classList.add('customer-blocked');
+    card.append(title, info, status, address, adminCustomerProfile(order), actions); orders.append(card);
+  }
+  const recent = $('admin-recent-orders'); recent.replaceChildren();
+  const recentSection = recent.parentElement;
+  recentSection.classList.toggle('hidden', !data.recentOrders?.length);
+  for (const order of data.recentOrders || []) {
+    const row = document.createElement('div'); row.className = 'admin-order admin-recent-order';
+    const title = document.createElement('strong'); title.textContent = `#${order.public_code || order.id} · ${order.crypto_amount} ${order.asset}`;
+    const status = document.createElement('span'); status.className = `status ${order.status}`; status.textContent = labels[order.status] || order.status;
+    const detail = document.createElement('p'); detail.textContent = `${fmt(order.uah_amount)} UAH · ${order.username ? '@'+order.username : order.user_id} · ID ${order.user_id}`;
+    row.append(title,status,detail); recent.append(row);
+  }
+  const prizes = $('admin-prizes'); prizes.replaceChildren();
+  if (!data.prizes.length) prizes.textContent = 'Призов на выдачу нет.';
+  for (const prize of data.prizes) {
+    const card = document.createElement('div'); card.className = 'admin-order';
+    const title = document.createElement('strong'); title.textContent = `#${prize.id} · ${prize.prize_amount} ${prize.prize_asset}`;
+    const info = document.createElement('p'); info.textContent = `Клиент ID ${prize.user_id}`;
+    const address = document.createElement('code'); address.textContent = prize.payout_address;
+    card.append(title, info, address, adminButton('Отправил приз', () => adminPrizeAction(prize), 'success')); prizes.append(card);
+  }
+  const withdrawals = $('admin-case-withdrawals'); withdrawals.replaceChildren();
+  if (!data.caseWithdrawals.length) withdrawals.textContent = 'Запросов на вывод нет.';
+  for (const item of data.caseWithdrawals) {
+    const card = document.createElement('div'); card.className = 'admin-order';
+    const title = document.createElement('strong'); title.textContent = `#${item.id} · ${prizeAmount(item.amount)} ${item.asset}`;
+    const info = document.createElement('p'); info.textContent = `Клиент ID ${item.user_id}`;
+    const address = document.createElement('code'); address.textContent = item.payout_address;
+    const actions = document.createElement('div'); actions.className = 'admin-actions';
+    actions.append(adminButton('Отправил бонусы',()=>adminCaseWithdrawalAction(item,'delivered'),'success'),adminButton('Отклонить',()=>adminCaseWithdrawalAction(item,'rejected'),'danger'));
+    card.append(title,info,address,actions); withdrawals.append(card);
+  }
+}
+async function showAdminReceipt(id) {
+  try {
+    const response = await fetch(`/api/admin/orders/${id}/receipt`, { headers:{'X-Telegram-Init-Data':tg?.initData || localInitData || ''} });
+    if (!response.ok) throw new Error('Не удалось открыть чек.');
+    if (adminReceiptUrl) URL.revokeObjectURL(adminReceiptUrl);
+    adminReceiptUrl = URL.createObjectURL(await response.blob());
+    $('admin-receipt-image').src = adminReceiptUrl;
+    showOverlay($('admin-receipt-view'));
+  } catch (error) { notice(error.message,true); }
+}
+async function searchAdminOrder() {
+  const code=$('admin-order-code').value.trim();
+  if (!/^\d{6}$/.test(code)) return notice('Введите шестизначный номер заявки.',true);
+  const button=$('admin-order-search'); button.disabled=true;
+  try {
+    const {order}=await api(`/admin/orders/by-code/${code}`);
+    const host=$('admin-order-search-result'); host.replaceChildren();
+    const card=document.createElement('div'); card.className='admin-order search-order-result';
+    const title=document.createElement('strong'); title.textContent=`#${order.public_code} · ${order.asset} · ${labels[order.status] || order.status}`;
+    const info=document.createElement('p'); info.textContent=`${fmt(order.uah_amount)} UAH → ${order.crypto_amount} ${order.asset} · ${order.username ? '@'+order.username : order.user_id}`;
+    const address=document.createElement('code'); address.textContent=order.recipient;
+    const actions=document.createElement('div'); actions.className='admin-actions';
+    if (order.has_receipt) actions.append(adminButton('Открыть чек',()=>showAdminReceipt(order.id)));
+    if (['pending_payment','waiting_admin'].includes(order.status)) actions.append(adminButton('Подтвердить выдачу',()=>adminOrderAction(order,'complete'),'success'),adminButton('Отклонить',()=>adminOrderAction(order,'reject'),'danger'));
+    card.append(title,info,address,adminCustomerProfile(order),actions); host.append(card);
+  } catch(error) { $('admin-order-search-result').replaceChildren(); notice(error.message,true); }
+  finally { button.disabled=false; }
+}
+async function adminOrderAction(order, action) {
+  const delivered = order.asset === 'STARS' ? `купили ${order.crypto_amount} Stars для ${order.recipient}` : `отправили ${order.crypto_amount} ${order.asset} в сети ${order.network || 'не указана'} на ${order.recipient}`;
+  const message = action === 'complete' ? `Подтвердите, что оплата #${order.id} поступила на карту и вы уже ${delivered}. Статус клиента станет «Выполнена».` : `Отклонить заявку #${order.id}? Статус клиента станет «Отклонена».`;
+  if (!window.confirm(message)) return;
+  const activeCard = [...$('admin-orders').children].find(card => card.dataset.orderId === String(order.id));
+  if (activeCard) for (const button of activeCard.querySelectorAll('button')) button.disabled = true;
+  try {
+    await api(`/admin/orders/${order.id}/${action}`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({verifiedPayment: action === 'complete'})});
+    notice(action === 'complete' ? 'Заявка выполнена.' : 'Заявка отклонена.');
+    $('admin-order-search-result').replaceChildren();
+    await refreshAdmin();
+    await refresh();
+  } catch(error) {
+    await refreshAdmin().catch(() => {});
+    notice(error.message,true);
+  }
+}
+async function adminPrizeAction(prize) {
+  if (!window.confirm(`Подтвердите, что вы отправили ${prize.prize_amount} ${prize.prize_asset} на ${prize.payout_address}.`)) return;
+  try { await api(`/admin/cases/${prize.id}/deliver`, {method:'POST'}); notice('Приз отмечен как отправленный.'); await refreshAdmin(); }
+  catch(error) { notice(error.message,true); }
+}
+async function adminCaseWithdrawalAction(item,action) {
+  const question = action === 'delivered' ? `Подтвердите отправку ${prizeAmount(item.amount)} ${item.asset} на ${item.payout_address}.` : `Отклонить вывод #${item.id}? Сумма вернётся на бонусный баланс клиента.`;
+  if (!window.confirm(question)) return;
+  try { await api(`/admin/case-withdrawals/${item.id}/${action}`,{method:'POST'}); notice(action === 'delivered' ? 'Вывод отмечен как отправленный.' : 'Вывод отклонён, баланс возвращён.'); await refreshAdmin(); await refreshCase(); }
+  catch(error) { notice(error.message,true); }
+}
+tg?.ready(); tg?.expand();
+document.querySelectorAll('[data-asset]').forEach(button => button.addEventListener('click', () => {
+  asset = button.dataset.asset;
+  document.querySelectorAll('[data-asset]').forEach(item => item.classList.toggle('selected', item === button));
+  $('recipient').value = '';
+  $('network').value = '';
+  updateNetwork();
+  updateQuote();
+}));
+$('network').addEventListener('change', () => { $('recipient').value = ''; updateNetwork(); });
+$('amount').addEventListener('input', updateQuote);
+$('stars-uah-input').addEventListener('input', updateStarsQuote);
+$('stars-self').addEventListener('click', () => { if (state?.user.username) $('stars-recipient').value = '@' + state.user.username; else notice('У вашего профиля нет username. Введите username получателя.', true); });
+$('open-stars').addEventListener('click', () => showFlow('stars'));
+$('open-crypto').addEventListener('click', () => showFlow('crypto'));
+document.querySelectorAll('[data-back-home]').forEach(button => button.addEventListener('click', () => showFlow('home')));
+$('tab-exchange').addEventListener('click', () => showFlow('home'));
+$('tab-box').addEventListener('click', () => { if (state?.boxEnabled) showTab('box'); });
+$('tab-account').addEventListener('click', () => showTab('account'));
+$('admin-panel').addEventListener('click', () => showTab('admin'));
+function openSupport() {
+  const username = state?.supportUsername || 'TinerexSupportBot';
+  const url = `https://t.me/${username}`;
+  if (tg?.openTelegramLink) tg.openTelegramLink(url);
+  else window.open(url, '_blank', 'noopener,noreferrer');
+}
+$('support-link').addEventListener('click', openSupport);
+$('status-support').addEventListener('click', openSupport);
+$('admin-back').addEventListener('click', () => showTab('account'));
+document.querySelectorAll('[data-account-sheet]').forEach(button=>button.addEventListener('click',()=>openAccountSheet(button.dataset.accountSheet)));
+$('account-sheet-close').addEventListener('click',closeAccountSheet);
+$('account-sheet-backdrop').addEventListener('click',closeAccountSheet);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){closeAccountSheet(); if(!$('admin-receipt-view').classList.contains('hidden')) $('admin-receipt-close').click();}});
+$('admin-refresh').addEventListener('click', () => refreshAdmin().catch(error => notice(error.message,true)));
+$('admin-order-search').addEventListener('click',searchAdminOrder);
+$('admin-order-code').addEventListener('keydown',event=>{if(event.key==='Enter') searchAdminOrder();});
+$('admin-receipt-close').addEventListener('click', () => { hideOverlay($('admin-receipt-view'),()=>{ $('admin-receipt-image').src = ''; if (adminReceiptUrl) URL.revokeObjectURL(adminReceiptUrl); adminReceiptUrl = null; }); });
+$('back-exchange').addEventListener('click', () => showFlow(flow));
+$('create-order').addEventListener('click', async () => {
+  const uahAmount = parseUah($('amount').value), current = state?.rates.prices[asset], price = current?.stale ? null : current?.usd_price;
+  const recipient = $('recipient').value.trim();
+  const network = asset === 'USDT' ? $('network').value : fixedNetworks[asset];
+  if (!price || !uahAmount || recipient.length < 3 || !network) return notice('Проверьте сумму в UAH, сеть и адрес кошелька.', true);
+  if (asset === 'USDT' && !({TRC20:/^T[1-9A-HJ-NP-Za-km-z]{33}$/,BEP20:/^0x[a-fA-F0-9]{40}$/,TON:/^(?:[UE]Q[A-Za-z0-9_-]{46}|0:[a-fA-F0-9]{64})$/}[network]?.test(recipient))) return notice('Адрес USDT не соответствует выбранной сети.',true);
+  if (uahAmount < state.minOrder) return notice(`Минимальная сумма — ${state.minOrder} UAH.`, true);
+  const button = $('create-order'); button.disabled = true;
+  try {
+    const result = await api(`/crypto/quote?asset=${encodeURIComponent(asset)}&uah=${encodeURIComponent(uahAmount)}`);
+    if (!(result.cryptoAmount > 0)) throw new Error('Сумма слишком мала для выбранного актива.');
+    pendingQuote = { asset, network, uahAmount, recipient, expectedCryptoAmount:result.cryptoAmount };
+    $('review-crypto').textContent = `${fmtCrypto(result.cryptoAmount)} ${asset}`;
+    $('review-uah').textContent = `${fmt(uahAmount)} UAH`;
+    $('review-network').textContent = network;
+    $('review-network-row').classList.remove('hidden');
+    $('review-recipient-label').textContent = 'Кошелёк';
+    $('review-recipient').textContent = recipient;
+    showFlow('review');
+  } catch(error) { notice(error.message,true); } finally { button.disabled = false; }
+});
+$('create-stars-order').addEventListener('click', async () => {
+  const uahAmount = parseUah($('stars-uah-input').value);
+  let recipient = $('stars-recipient').value.trim();
+  if (recipient && !recipient.startsWith('@')) recipient = '@' + recipient;
+  if (!/^@[A-Za-z0-9_]{5,32}$/.test(recipient)) {
+    $('stars-recipient-hint').textContent = 'Проверьте username: после @ нужны 5–32 символа латиницей, цифрами или _.';
+    $('stars-recipient-hint').classList.add('invalid');
+    $('stars-recipient').focus();
+    return;
+  }
+  $('stars-recipient-hint').classList.remove('invalid');
+  if (!uahAmount) return notice('Введите сумму в UAH.', true);
+  const button = $('create-stars-order'); button.disabled = true;
+  try {
+    const result = await api(`/stars/quote?uah=${encodeURIComponent(uahAmount)}`);
+    if (!result.available) throw new Error('Этой суммы недостаточно для 50 Stars.');
+    pendingQuote = { asset:'STARS', network:'TELEGRAM', uahAmount, recipient, expectedCryptoAmount:result.stars };
+    $('stars-recipient').value = recipient;
+    $('review-crypto').textContent = `${Number(result.stars).toLocaleString('ru-RU')} Stars`;
+    $('review-uah').textContent = `${fmt(uahAmount)} UAH`;
+    $('review-network-row').classList.add('hidden');
+    $('review-recipient-label').textContent = 'Получатель Stars';
+    $('review-recipient').textContent = recipient;
+    flow = 'stars';
+    showFlow('review');
+  } catch(error) { notice(error.message,true); } finally { button.disabled = false; }
+});
+$('review-back').addEventListener('click', () => showFlow(flow));
+$('stars-recipient').addEventListener('input', () => {
+  $('stars-recipient-hint').textContent = 'Telegram username: латинские буквы, цифры и _ · от 5 до 32 символов.';
+  $('stars-recipient-hint').classList.remove('invalid');
+});
+$('confirm-order').addEventListener('click', async () => { const button = $('confirm-order'); button.disabled = true; try { const data = await api('/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(pendingQuote) }); await refresh(); showPayment(data.order); } catch(error) { notice(error.message,true); } finally { button.disabled = false; } });
+$('status-home').addEventListener('click', () => { hideOverlay($('status-view')); showTab('account'); setTimeout(()=>{openAccountSheet('history'); showNextReward();},650); });
+$('reward-close').addEventListener('click',()=>finishReward());
+$('reward-box').addEventListener('click',()=>finishReward(true));
+$('copy-card').addEventListener('click', () => copy($('pay-card').textContent));
+$('copy-ref').addEventListener('click', () => { if (state.botUsername) copy($('ref-link').textContent); });
+$('receipt').addEventListener('change', () => {
+  const file = $('receipt').files[0];
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  if (!file) { $('preview').classList.add('hidden'); return; }
+  if (file.size > 5 * 1024 * 1024 || !file.type.startsWith('image/')) { $('receipt').value = ''; $('preview').classList.add('hidden'); return notice('Выберите изображение до 5 МБ.', true); }
+  previewUrl = URL.createObjectURL(file); $('preview').src = previewUrl; $('preview').classList.remove('hidden');
+});
+$('submit-receipt').addEventListener('click', async () => {
+  const file = $('receipt').files[0];
+  if (!file || !activeOrder) return notice('Сначала выберите чек.', true);
+  const button = $('submit-receipt'); button.disabled = true;
+  try { const body = new FormData(); body.append('receipt', file); const data=await api(`/orders/${activeOrder.id}/receipt`, { method: 'POST', body, suppressWarning:true }); $('receipt').value = ''; $('preview').classList.add('hidden'); await refresh(); showSuccess(data.order,data.warning); }
+  catch (error) { notice(error.message, true); } finally { button.disabled = false; }
+});
+$('save-rate').addEventListener('click', async () => { const button=$('save-rate'); button.disabled=true; try { const data=await api('/admin/rate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usdUahRate:Number($('admin-rate').value)})}); state.rates=data.rates; delete $('admin-rate').dataset.dirty; updateQuote(); updateStarsQuote(); notice('Курс UAH/USDT сохранён.'); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
+$('admin-availability-toggle').addEventListener('click', async () => { const button=$('admin-availability-toggle'); button.disabled=true; try { const online = !(state.availability?.online && state.availability.until > Date.now()); const data=await api('/admin/availability',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({online})}); state.availability=data.availability; renderAvailability(data.availability); notice(online ? 'Вы онлайн на 8 часов.' : 'Вы офлайн.'); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
+for (const id of ['admin-card','admin-rate','admin-cashback']) $(id).addEventListener('input', () => { $(id).dataset.dirty = 'true'; });
+$('save-card').addEventListener('click', async () => { const button=$('save-card'); button.disabled=true; try { const data=await api('/admin/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card:$('admin-card').value})}); state.card=data.card; $('admin-card').value=data.card; delete $('admin-card').dataset.dirty; notice('Карта для новых заявок сохранена.'); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
+$('promo-add').addEventListener('click', async () => {
+  const button = $('promo-add'); button.disabled = true;
+  try {
+    await api('/admin/promos', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ title:$('promo-new-title').value, description:$('promo-new-description').value, cta:$('promo-new-cta').value, target:$('promo-new-target').value, position:Number($('promo-new-position').value) }) });
+    $('promo-new-title').value = ''; $('promo-new-description').value = ''; notice('Баннер добавлен. Теперь можно загрузить изображение.'); await refresh(); await refreshAdmin();
+  } catch(error) { notice(error.message,true); } finally { button.disabled = false; }
+});
+$('save-pricing').addEventListener('click', async () => { const button=$('save-pricing'); button.disabled=true; try { const data=await api('/admin/pricing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cashbackPercent:Number($('admin-cashback').value)})}); state.rates=data.rates; delete $('admin-cashback').dataset.dirty; updateQuote(); updateStarsQuote(); notice('Кешбэк сохранён.'); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
+$('save-case-costs').addEventListener('click', async () => {
+  const button = $('save-case-costs'); button.disabled = true;
+  try {
+    const costs = Object.fromEntries(paidBoxIds.map(id => [id, Number($(`admin-cost-${id}`).value)]));
+    const result = await api('/admin/case-costs', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(costs) });
+    for (const id of paidBoxIds) delete $(`admin-cost-${id}`).dataset.dirty;
+    state.case.case_costs_tenths = result.costs; renderCase(state.case); notice('Цены боксов сохранены.');
+  } catch (error) { notice(error.message, true); } finally { button.disabled = false; }
+});
+for (const id of paidBoxIds) $(`admin-cost-${id}`).addEventListener('input', () => { $(`admin-cost-${id}`).dataset.dirty = 'true'; });
+$('save-case-minimums').addEventListener('click',async()=>{
+  const button=$('save-case-minimums'); button.disabled=true;
+  try {
+    const values=Object.fromEntries(prizeAssets.map(asset=>[asset,$(`admin-min-${asset}`).value.trim()]));
+    await api('/admin/case-minimums',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});
+    for (const asset of prizeAssets) delete $(`admin-min-${asset}`).dataset.dirty;
+    await refreshCase(); await refreshAdmin(); notice('Минималки сохранены.');
+  } catch(error) { notice(error.message,true); } finally { button.disabled=false; }
+});
+for (const asset of prizeAssets) $(`admin-min-${asset}`).addEventListener('input',()=>{ $(`admin-min-${asset}`).dataset.dirty='true'; });
+$('case-withdraw-cancel').addEventListener('click',()=>{ selectedWithdrawalAsset=null; $('case-withdraw-form').classList.add('hidden'); });
+$('case-withdraw-submit').addEventListener('click',async()=>{
+  if (!selectedWithdrawalAsset) return;
+  const button=$('case-withdraw-submit'); button.disabled=true;
+  try {
+    const data=await api('/cases/withdraw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset:selectedWithdrawalAsset,address:$('case-withdraw-address').value.trim()})});
+    state.case=data.status; renderCase(data.status); selectedWithdrawalAsset=null; $('case-withdraw-form').classList.add('hidden'); notice(`Вывод #${data.withdrawal.id} создан. Статус виден в кабинете.`);
+  } catch(error) { notice(error.message,true); } finally { button.disabled=false; }
+});
+document.querySelectorAll('[data-box-id]').forEach(button => {
+  button.addEventListener('click', () => {
+    selectedBoxId = button.dataset.boxId;
+    if (state?.case) renderCase(state.case);
+    button.classList.remove('spring');
+    void button.offsetWidth;
+    button.classList.add('spring');
+  });
+  button.addEventListener('animationend', event => { if (event.animationName === 'box-spring') button.classList.remove('spring'); });
+});
+$('open-box').addEventListener('click', async () => {
+  const button=$('open-box'); button.disabled=true;
+  caseAudio.unlock();
+  const requestId=crypto.randomUUID();
+  try { const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})}); state.case=result.status; renderCase(result.status); boxOpening=result.opening; $('box-prize').textContent=`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-prize').textContent=`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-coin-symbol').textContent={NIKO:'N',DOGS:'Ð',GRAM:'G'}[result.opening.prize_asset] || 'N'; $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); showOverlay($('box-player')); const index = ({daily:0,spark:1,pulse:2,legend:4}[result.opening.box_id] ?? 0); $('box-frame').src=`/cases/three/index.html?embed=1&case=${index}`; }
+  catch(error) { notice(error.message,true); await refreshCase().catch(()=>{}); }
+});
+$('box-frame').addEventListener('load',()=>{ try { const style=$('box-frame').contentDocument.createElement('style'); style.textContent='#result{display:none!important}'; $('box-frame').contentDocument.head.append(style); } catch {} });
+window.addEventListener('message',event=>{
+  if(event.origin!==location.origin || event.source!==$('box-frame').contentWindow || !boxOpening) return;
+  if(event.data?.type==='gacha-ready') { const index = ({daily:0,spark:1,pulse:2,legend:4}[boxOpening.box_id] ?? 0); $('box-frame').contentWindow.postMessage({type:'gacha-open',index,prizeId:'stars-1'},location.origin); }
+  if(event.data?.type==='gacha-audio') caseAudio.cue(event.data.cue, event.data.index);
+  if(event.data?.type==='gacha-audio' && event.data.cue==='prize') { $('box-reveal').classList.remove('hidden'); clearTimeout(boxRevealTimer); boxRevealTimer=setTimeout(()=>{ if (boxOpening) showOverlay($('box-result')); },1800); }
+  if(event.data?.type==='gacha-error') { caseAudio.stop(); clearTimeout(boxRevealTimer); $('box-reveal').classList.add('hidden'); showOverlay($('box-result')); notice('3D-сцена недоступна, приз сохранён.',true); }
+});
+function closeBox(){ caseAudio.stop(); clearTimeout(boxRevealTimer); boxOpening=null; hideOverlay($('box-player'),()=>{ $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); $('box-result').classList.remove('is-open'); $('box-frame').src='about:blank'; showNextReward(); }); }
+$('box-sound').addEventListener('click',()=>{ boxMuted=!boxMuted; caseAudio.setMuted(boxMuted); caseAudio.unlock(); $('box-sound').setAttribute('aria-pressed',String(!boxMuted)); $('box-sound').setAttribute('aria-label',boxMuted?'Включить звук':'Выключить звук'); try { localStorage.setItem('tinerex-box-muted',boxMuted?'1':'0'); } catch {} });
+$('box-sound').setAttribute('aria-pressed',String(!boxMuted));
+$('box-sound').setAttribute('aria-label',boxMuted?'Включить звук':'Выключить звук');
+$('box-close').addEventListener('click',closeBox);
+$('box-account').addEventListener('click',()=>{ closeBox(); showTab('account'); setTimeout(()=>openAccountSheet('bonuses'),650); });
+$('box-done').addEventListener('click',async()=>{ if (!boxOpening) return; const button=$('box-done'); button.disabled=true; try { const data=await api(`/cases/${boxOpening.id}/wallet`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('box-wallet').value.trim()})}); state.case=data.status; renderCase(data.status); notice(`Адрес привязан к выигрышу #${boxOpening.id}. Приз ожидает выдачи.`); closeBox(); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
+setupAdminSections();
+setupAccountSheets();
+$('refresh').addEventListener('click', () => refresh().catch(error => notice(error.message, true)));
+refresh().catch(error => notice(error.message, true));
+setInterval(() => { if (!document.hidden && state) { refresh().catch(() => {}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(() => {}); } }, 15000);
+document.addEventListener('visibilitychange',()=>{if (!document.hidden && state) { refresh().catch(()=>{}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(()=>{}); }});
+setInterval(() => api('/rates').then(rates => { if (state) { state.rates = rates; updateQuote(); updateStarsQuote(); } }).catch(() => {}), 3 * 60 * 1000);

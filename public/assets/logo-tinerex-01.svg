@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 0 285 104" role="img" aria-labelledby="title">
+  <title id="title">TinerEX — холодный неон</title>
+  <defs>
+    <linearGradient id="ice" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#a7f3ff"/><stop offset=".48" stop-color="#34d9fa"/><stop offset="1" stop-color="#43a4ff"/></linearGradient>
+    <filter id="glow" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs>
+  <text x="12" y="75" fill="#53dfff" opacity=".38" filter="url(#glow)" font-family="Segoe UI,Arial,sans-serif" font-size="72" font-weight="900" letter-spacing="-4">TinerEX</text>
+  <text x="12" y="75" fill="#f4faff" font-family="Segoe UI,Arial,sans-serif" font-size="72" font-weight="900" letter-spacing="-4">Tiner<tspan fill="url(#ice)">EX</tspan></text>
+</svg>

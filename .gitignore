@@ -1,0 +1,10 @@
+node_modules/
+.env
+data/
+uploads/
+work/
+secrets/
+outputs/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

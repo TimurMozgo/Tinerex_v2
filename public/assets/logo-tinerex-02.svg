@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 104" role="img" aria-labelledby="title">
+  <title id="title">TinerEX — яркий градиент</title>
+  <defs>
+    <linearGradient id="prism" x1="0" x2="1" y1=".1" y2=".9"><stop stop-color="#46e8f9"/><stop offset=".42" stop-color="#7a8dff"/><stop offset=".78" stop-color="#b965ff"/><stop offset="1" stop-color="#ffa6d9"/></linearGradient>
+    <filter id="halo" x="-20%" y="-70%" width="140%" height="240%"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <text x="10" y="76" fill="#8c72ff" opacity=".42" filter="url(#halo)" font-family="Arial,Segoe UI,sans-serif" font-size="72" font-style="italic" font-weight="900" letter-spacing="-5">TinerEX</text>
+  <text x="10" y="76" fill="url(#prism)" font-family="Arial,Segoe UI,sans-serif" font-size="72" font-style="italic" font-weight="900" letter-spacing="-5">TinerEX</text>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 104" role="img" aria-labelledby="title">
+  <title id="title">TinerEX — тёплый металл</title>
+  <defs>
+    <linearGradient id="champagne" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff9db"/><stop offset=".46" stop-color="#fbdc84"/><stop offset="1" stop-color="#dca552"/></linearGradient>
+    <linearGradient id="silver" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#b9cbdf"/></linearGradient>
+    <filter id="shine" x="-15%" y="-65%" width="130%" height="230%"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>
+  <text x="12" y="75" fill="#f3c779" opacity=".35" filter="url(#shine)" font-family="Segoe UI,Arial,sans-serif" font-size="72" font-weight="800" letter-spacing="-3">TinerEX</text>
+  <text x="12" y="75" fill="url(#silver)" font-family="Segoe UI,Arial,sans-serif" font-size="72" font-weight="800" letter-spacing="-3">Tiner<tspan fill="url(#champagne)">EX</tspan></text>
+</svg>
