@@ -8,7 +8,7 @@ workers_dev = true
 FRONTEND_ORIGIN = "https://timurmozgo.github.io"
 FRONTEND_URL = "https://timurmozgo.github.io/Tinerex_v2/"
 SUPPORT_USERNAME = "TinerexSupportBot"
-BOT_USERNAME = ""
+BOT_USERNAME = "Tinerex_bot"
 ADMIN_IDS = "6088315974,1246079025"
 
 # Secrets to set with `wrangler secret put`:
