@@ -32,7 +32,7 @@ function pagesSheet_(name, headers) {
 
 function pagesRows_(sheet, width) {
   const last = sheet.getLastRow();
-  return last > 1 ? sheet.getRange(2,1,last-1,width).getDisplayValues() : [];
+  return last > 1 ? sheet.getRange(2,1,last-1,width).getValues() : [];
 }
 
 function pagesSettings_() {

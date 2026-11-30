@@ -1,4 +1,5 @@
 name = "tinerex-api"
+account_id = "7c1101ea386ffa0973902efe9994f51c"
 main = "src/index.js"
 compatibility_date = "2026-11-30"
 workers_dev = true

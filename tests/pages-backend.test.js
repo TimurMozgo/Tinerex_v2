@@ -56,10 +56,11 @@ test('sheet is the source of truth and decisions are one-time',()=>{
   assert.equal(call('settings',{}).ok,true);
   const settings=sheets.get('TinerEX Настройки');
   settings.rows.find(row=>row[0]==='MY_BANK_CARD')[1]='1234 5678 9012 3456';
-  const input={user,requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:100,cryptoAmount:92};
+  const input={user,requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:100.5,cryptoAmount:93};
   const created=call('create',input);
   assert.equal(created.ok,true);
   assert.match(created.data.order.public_code,/^\d{6}$/);
+  assert.equal(created.data.order.uah_amount,100.5);
   assert.equal(call('create',input).data.order.public_code,created.data.order.public_code);
   assert.equal(sheets.get('TinerEX Заявки').rows.length,2);
   const code=created.data.order.public_code;
