@@ -229,6 +229,17 @@ export default {
     if (request.method==='OPTIONS') return new Response(null,{status:204,headers});
     try {
       requireConfig(env);
+      if (url.pathname==='/telegram/setup') {
+        if (request.method!=='POST' || !equalHex(request.headers.get('X-Tinerex-Setup-Secret'),env.TELEGRAM_WEBHOOK_SECRET)) return bad('forbidden',403);
+        const me=await bot(env,'getMe',{});
+        if (String(me.username || '').toLowerCase()!==String(env.BOT_USERNAME || '').toLowerCase()) return bad('Токен принадлежит другому боту.',409);
+        const input=await request.json();
+        if (input.activate===true) {
+          const webhook=await bot(env,'setWebhook',{url:new URL('/telegram/webhook',request.url).href,secret_token:env.TELEGRAM_WEBHOOK_SECRET,allowed_updates:['message','callback_query'],drop_pending_updates:false});
+          return json({ok:Boolean(webhook),botUsername:me.username,webhookEnabled:true});
+        }
+        return json({ok:true,botUsername:me.username,webhookEnabled:false});
+      }
       if (url.pathname==='/telegram/webhook') {
         if (request.method!=='POST' || request.headers.get('X-Telegram-Bot-Api-Secret-Token')!==env.TELEGRAM_WEBHOOK_SECRET) return bad('forbidden',403);
         await webhook(await request.json(),env);

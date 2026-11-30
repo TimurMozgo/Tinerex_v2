@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { File } from 'node:buffer';
 import worker from '../cloudflare-worker/src/index.js';
 
-const env={BOT_TOKEN:'123456:test-token',APPS_SCRIPT_URL:'https://script.google.com/macros/s/test-script/exec',APPS_SCRIPT_SECRET:'a-secret-longer-than-32-characters-for-tests',TELEGRAM_WEBHOOK_SECRET:'webhook-secret',FRONTEND_ORIGIN:'https://timurmozgo.github.io',FRONTEND_URL:'https://timurmozgo.github.io/Tinerex_v2/',ADMIN_IDS:'6088315974,1246079025',BOT_USERNAME:'TinerEXBot'};
+const env={BOT_TOKEN:'123456:test-token',APPS_SCRIPT_URL:'https://script.google.com/macros/s/test-script/exec',APPS_SCRIPT_SECRET:'a-secret-longer-than-32-characters-for-tests',TELEGRAM_WEBHOOK_SECRET:'a'.repeat(64),FRONTEND_ORIGIN:'https://timurmozgo.github.io',FRONTEND_URL:'https://timurmozgo.github.io/Tinerex_v2/',ADMIN_IDS:'6088315974,1246079025',BOT_USERNAME:'TinerEXBot'};
 function initData(id=123456789) {
   const params=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),user:JSON.stringify({id,first_name:'Client',username:'client_name'})});
   const check=[...params.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>`${key}=${value}`).join('\n');
@@ -35,11 +35,15 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
       const method=url.split('/').at(-1);
       const body=options.body instanceof FormData?Object.fromEntries(options.body.entries()):JSON.parse(options.body);
       calls.push({type:'bot',method,body});
-      return answer({ok:true,result:method==='sendPhoto'?{message_id:10,photo:[{file_id:'photo-id'}]}:{message_id:11}});
+      return answer({ok:true,result:method==='sendPhoto'?{message_id:10,photo:[{file_id:'photo-id'}]}:method==='getMe'?{username:'TinerEXBot'}:{message_id:11}});
     }
     throw new Error(`Unexpected URL ${url}`);
   };
   try {
+    const setupDenied=await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/setup',{method:'POST',body:'{}'}),env);
+    assert.equal(setupDenied.status,403);
+    const setupCheck=await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/setup',{method:'POST',headers:{'X-Tinerex-Setup-Secret':env.TELEGRAM_WEBHOOK_SECRET},body:'{}'}),env);
+    assert.equal((await setupCheck.json()).botUsername,'TinerEXBot');
     const denied=await worker.fetch(request('/api/stars/quote?uah=100',{init:'invalid'}),env);
     assert.equal(denied.status,401);
     const quoted=await worker.fetch(request('/api/stars/quote?uah=100'),env);
