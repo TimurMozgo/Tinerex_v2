@@ -103,9 +103,31 @@ async function webApi(request,env,path) {
   const url=new URL(request.url);
   if (path==='/api/bootstrap') {
     const [data,rate]=await Promise.all([sheet(env,'bootstrap',identity),rates(env)]);
-    return {user:data.user,invited:data.invited,orders:data.orders,rewardPending:[],rates:publicRates(rate),availability:{online:false,until:0},case:emptyCase(),boxEnabled:false,isAdmin:false,card:rate.card,botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
+    return {user:data.user,invited:data.invited,orders:data.orders,rewardPending:[],rates:publicRates(rate),availability:{online:false,until:0},case:emptyCase(),boxEnabled:false,isAdmin:adminIds(env).has(String(identity.user.id)),card:rate.card,botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
   }
   if (path==='/api/rates') return publicRates(await rates(env));
+  if (path.startsWith('/api/admin/')) {
+    if (!adminIds(env).has(String(identity.user.id))) throw new Error('Нет доступа к админке.');
+    if (path==='/api/admin/settings' && request.method==='GET') {
+      const settings=await sheet(env,'settings',{});
+      return {card:settings.card,usdUahRate:settings.usdUahRate};
+    }
+    if (path==='/api/admin/card' && request.method==='POST') {
+      const input=await request.json();
+      const card=String(input.card || '').replace(/\s/g,'');
+      if (!/^\d{16,19}$/.test(card)) throw new Error('Номер карты должен содержать 16–19 цифр.');
+      const result=await sheet(env,'admin_setting',{adminId:identity.user.id,key:'MY_BANK_CARD',value:card});
+      return {card:result.value};
+    }
+    if (path==='/api/admin/rate' && request.method==='POST') {
+      const input=await request.json();
+      const value=Number(input.usdUahRate);
+      if (!Number.isFinite(value) || value<1 || value>1000 || Math.abs(value*100-Math.round(value*100))>1e-7) throw new Error('Введите курс от 1 до 1000, до двух знаков после запятой.');
+      await sheet(env,'admin_setting',{adminId:identity.user.id,key:'USD_UAH_RATE',value:String(value)});
+      return {rates:publicRates(await rates(env))};
+    }
+    throw new Error('Функция админки пока недоступна.');
+  }
   if (path==='/api/stars/quote') return quote('STARS',Number(url.searchParams.get('uah')),await rates(env));
   if (path==='/api/crypto/quote') return quote(url.searchParams.get('asset'),Number(url.searchParams.get('uah')),await rates(env));
   if (path==='/api/orders' && request.method==='POST') {
@@ -250,7 +272,7 @@ export default {
       return json(result,200,headers);
     } catch(error) {
       const message=String(error.message || 'Ошибка сервера');
-      const status=/подпись|Авторизация|Откройте приложение|Профиль Telegram/.test(message)?401:/Google Таблица|Telegram |Сервер ещё|Курс этого актива/.test(message)?503:400;
+      const status=/подпись|Авторизация|Откройте приложение|Профиль Telegram/.test(message)?401:/Нет доступа/.test(message)?403:/Google Таблица|Telegram |Сервер ещё|Курс этого актива/.test(message)?503:400;
       return bad(message,status,headers);
     }
   }

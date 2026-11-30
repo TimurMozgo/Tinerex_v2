@@ -21,13 +21,14 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
   const originalFetch=globalThis.fetch,originalFile=globalThis.File;
   globalThis.File=File;
   const calls=[];
+  const settingsValue={usdUahRate:60,card:'1234 5678 9012 3456',cashbackPercent:0};
   let order={id:'123456',public_code:'123456',user_id:'123456789',username:'client_name',first_name:'Client',asset:'STARS',network:'TELEGRAM',uah_amount:100,crypto_amount:92,recipient:'@friend_name',card_number:'1234 5678 9012 3456',status:'pending_payment',created_at:new Date().toISOString()};
   globalThis.fetch=async (input,options={})=>{
     const url=String(input);
     if(url.includes('script.google.com')) {
       const signed=JSON.parse(JSON.parse(options.body).signed);
       calls.push({type:'sheet',action:signed.action,payload:signed.payload});
-      const data=signed.action==='settings'?{usdUahRate:60,card:order.card_number,cashbackPercent:0}:signed.action==='bootstrap'?{user:{tg_id:'123456789',first_name:'Client',username:'client_name',florcoin_balance_tenths:0},invited:0,orders:[]}:signed.action==='create'?{order}:signed.action==='order'?{order}:signed.action==='paid'?{order:order={...order,status:'waiting_admin',receipt_file_id:'photo-id'}}:signed.action==='decision'?{order:order={...order,status:signed.payload.approved?'completed':'rejected',rejection_reason:signed.payload.reason || ''}}:null;
+      const data=signed.action==='settings'?settingsValue:signed.action==='admin_setting'?{value:settingsValue[signed.payload.key==='MY_BANK_CARD'?'card':'usdUahRate']=signed.payload.key==='MY_BANK_CARD'?signed.payload.value:Number(signed.payload.value)}:signed.action==='bootstrap'?{user:{tg_id:String(signed.payload.user.id),first_name:'Client',username:'client_name',florcoin_balance_tenths:0},invited:0,orders:[]}:signed.action==='create'?{order}:signed.action==='order'?{order}:signed.action==='paid'?{order:order={...order,status:'waiting_admin',receipt_file_id:'photo-id'}}:signed.action==='decision'?{order:order={...order,status:signed.payload.approved?'completed':'rejected',rejection_reason:signed.payload.reason || ''}}:null;
       return answer({ok:true,data});
     }
     if(url.includes('api.binance.com')) return answer({askPrice:'1'});
@@ -48,6 +49,15 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
     assert.equal(denied.status,401);
     const quoted=await worker.fetch(request('/api/stars/quote?uah=100'),env);
     assert.equal((await quoted.json()).stars,92);
+    const adminBootstrap=await worker.fetch(request('/api/bootstrap',{init:initData(6088315974)}),env);
+    assert.equal((await adminBootstrap.json()).isAdmin,true);
+    const forbiddenCard=await worker.fetch(request('/api/admin/card',{method:'POST',body:JSON.stringify({card:'1111222233334444'})}),env);
+    assert.equal(forbiddenCard.status,403);
+    const adminCard=await worker.fetch(request('/api/admin/card',{method:'POST',init:initData(1246079025),body:JSON.stringify({card:'1111 2222 3333 4444'})}),env);
+    assert.equal((await adminCard.json()).card,'1111222233334444');
+    assert.equal(settingsValue.card,'1111222233334444');
+    const adminSettings=await worker.fetch(request('/api/admin/settings',{init:initData(6088315974)}),env);
+    assert.equal((await adminSettings.json()).card,'1111222233334444');
     const created=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify({requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:100,expectedCryptoAmount:92})}),env);
     assert.equal((await created.json()).order.public_code,'123456');
     const form=new FormData();form.append('receipt',new File([Uint8Array.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,0,0,0,0,0])],'receipt.png',{type:'image/png'}));

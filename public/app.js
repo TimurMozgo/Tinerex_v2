@@ -1,5 +1,6 @@
 const tg = window.Telegram?.WebApp;
 const apiBase = (window.TINEREX_API_BASE || '').replace(/\/$/, '');
+const pagesMode = Boolean(apiBase);
 const localInitData = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('dev_init_data') : null;
 const $ = id => document.getElementById(id);
 let state = null;
@@ -155,6 +156,15 @@ function setupAdminSections() {
   });
   const anchor = root.querySelector('.page-title');
   for (const section of sections.filter(item => ['admin-orders-section','admin-case-withdrawals-section','admin-prizes-section'].includes(item.id)).reverse()) anchor.after(section);
+}
+function setupPagesAdmin() {
+  if (!pagesMode) return;
+  for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
+    const title=section.querySelector('h2')?.textContent;
+    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT'].includes(title));
+  }
+  $('admin-tab').querySelector('.page-title .muted').textContent='Меняйте карту и курс для новых заявок. Решения по заявкам принимайте в боте.';
+  $('admin-panel').querySelector('span').textContent='Карта и курс UAH/USDT ↗';
 }
 function updateNetwork() {
   const usdt = asset === 'USDT';
@@ -445,6 +455,14 @@ function renderAdminCasePrizes(pools) {
 }
 async function refreshAdmin() {
   if (!state?.isAdmin) return;
+  if (pagesMode) {
+    const settings=await api('/admin/settings');
+    for (const [id,value] of [['admin-card',settings.card],['admin-rate',settings.usdUahRate]]) {
+      const input=$(id);
+      if (document.activeElement!==input && input.dataset.dirty!=='true') input.value=value;
+    }
+    return;
+  }
   const data = await api('/admin/dashboard');
   renderAvailability(data.availability);
   for (const [id, value] of [
@@ -748,6 +766,7 @@ $('box-close').addEventListener('click',closeBox);
 $('box-account').addEventListener('click',()=>{ closeBox(); showTab('account'); setTimeout(()=>openAccountSheet('bonuses'),650); });
 $('box-done').addEventListener('click',async()=>{ if (!boxOpening) return; const button=$('box-done'); button.disabled=true; try { const data=await api(`/cases/${boxOpening.id}/wallet`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('box-wallet').value.trim()})}); state.case=data.status; renderCase(data.status); notice(`Адрес привязан к выигрышу #${boxOpening.id}. Приз ожидает выдачи.`); closeBox(); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
 setupAdminSections();
+setupPagesAdmin();
 setupAccountSheets();
 $('refresh').addEventListener('click', () => refresh().catch(error => notice(error.message, true)));
 refresh().catch(error => notice(error.message, true));
