@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "build:pages": "node scripts/build-pages.mjs",
     "check": "node --check server.js && node --check bot.js && node --check support.js && node --check db.js && node --check rates.js && node --check sheets.js && node --check public/app.js"
   },
   "dependencies": {

@@ -27,6 +27,7 @@ function safeCell_(value) {
 function doPost(e) {
   try {
     const payload = JSON.parse(e.postData.contents);
+    if (typeof payload.signed === 'string') return handlePagesRequest_(payload);
     const secret = PropertiesService.getScriptProperties().getProperty('TINEREX_SECRET');
     if (!validSignature_(payload, secret)) return reply_({ok:false,error:'unauthorized'});
     if (!Array.isArray(payload.rows) || payload.rows.length > 2000) return reply_({ok:false,error:'invalid rows'});

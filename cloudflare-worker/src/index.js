@@ -1,0 +1,246 @@
+const encoder = new TextEncoder();
+const validAssets = new Set(['USDT','DOGS','GRAM','TRUMP','DASH']);
+const fixedNetwork = {DOGS:'TON',GRAM:'TON',TRUMP:'SOL',DASH:'DASH'};
+const adminIds = env => new Set(String(env.ADMIN_IDS || '').split(',').map(id => id.trim()).filter(Boolean));
+let priceCache = {at:0,prices:null};
+
+function bytesToHex(bytes) { return [...bytes].map(byte=>byte.toString(16).padStart(2,'0')).join(''); }
+function base64url(bytes) { return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+async function hmac(key,data) {
+  const imported=await crypto.subtle.importKey('raw',typeof key==='string'?encoder.encode(key):key,{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC',imported,encoder.encode(data)));
+}
+function equalHex(left,right) {
+  if (!/^[0-9a-f]{64}$/i.test(left || '') || left.length!==right.length) return false;
+  let diff=0;for(let i=0;i<right.length;i++)diff|=left.charCodeAt(i)^right.charCodeAt(i);
+  return diff===0;
+}
+async function telegramUser(request,env) {
+  const raw=request.headers.get('X-Telegram-Init-Data') || '';
+  if (!raw || raw.length>8192) throw new Error('Откройте приложение внутри Telegram.');
+  const params=new URLSearchParams(raw);
+  const hash=params.get('hash');
+  const authDate=Number(params.get('auth_date'));
+  if (!Number.isSafeInteger(authDate) || Math.abs(Date.now()/1000-authDate)>86400) throw new Error('Авторизация Telegram устарела. Откройте приложение заново.');
+  params.delete('hash');
+  const check=[...params.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>`${key}=${value}`).join('\n');
+  const secret=await hmac('WebAppData',env.BOT_TOKEN);
+  if (!equalHex(hash,bytesToHex(await hmac(secret,check)))) throw new Error('Неверная подпись Telegram.');
+  const user=JSON.parse(params.get('user') || 'null');
+  if (!user || !Number.isSafeInteger(user.id) || user.id<=0) throw new Error('Профиль Telegram не найден.');
+  return {user,startParam:params.get('start_param') || ''};
+}
+function cors(origin,env) {
+  return origin===env.FRONTEND_ORIGIN ? {'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, X-Telegram-Init-Data','Vary':'Origin'} : {};
+}
+function json(data,status=200,headers={}) { return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}}); }
+function bad(message,status=400,headers={}) {return json({error:message},status,headers);}
+function requireConfig(env) {
+  if (!env.BOT_TOKEN || !env.APPS_SCRIPT_URL || !env.APPS_SCRIPT_SECRET || !env.TELEGRAM_WEBHOOK_SECRET) throw new Error('Сервер ещё не настроен.');
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(env.APPS_SCRIPT_URL)) throw new Error('Адрес Apps Script некорректен.');
+}
+async function sheet(env,action,payload) {
+  const signed=JSON.stringify({issuedAt:Date.now(),action,payload});
+  const signature=base64url(await hmac(env.APPS_SCRIPT_SECRET,signed));
+  const response=await fetch(env.APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({signed,signature}),redirect:'follow',signal:AbortSignal.timeout(25000)});
+  if (!response.ok) throw new Error('Google Таблица временно недоступна.');
+  const result=await response.json();
+  if (!result.ok) throw new Error(result.error || 'Не удалось записать данные в таблицу.');
+  return result.data;
+}
+async function bot(env,method,body) {
+  const response=await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,{method:'POST',body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20000)});
+  const data=await response.json();
+  if (!response.ok || !data.ok) throw new Error(`Telegram ${method}: ${String(data.description || 'ошибка').slice(0,120)}`);
+  return data.result;
+}
+function validMoney(value) {return Number.isFinite(value) && value>0 && value<=10000000 && Math.abs(Math.round(value*100)-value*100)<1e-7;}
+async function marketPrices() {
+  if (priceCache.prices && Date.now()-priceCache.at<180000) return priceCache.prices;
+  const prices={USDT:{usd_price:1,source:'fixed',stale:false}};
+  await Promise.all(['DOGS','GRAM','TRUMP','DASH'].map(async asset=>{
+    try {
+      const response=await fetch(`https://api.binance.com/api/v3/ticker/bookTicker?symbol=${asset}USDT`,{signal:AbortSignal.timeout(7000)});
+      if (!response.ok) throw new Error('unavailable');
+      const price=Number((await response.json()).askPrice);
+      if (!(price>0)) throw new Error('invalid');
+      prices[asset]={usd_price:price,source:'Binance ask',stale:false};
+    } catch {prices[asset]=null;}
+  }));
+  priceCache={at:Date.now(),prices};
+  return prices;
+}
+async function rates(env) {
+  const [settings,prices]=await Promise.all([sheet(env,'settings',{}),marketPrices()]);
+  if (!(settings.usdUahRate>0)) throw new Error('Курс UAH/USDT ещё не задан.');
+  return {usdUahRate:settings.usdUahRate,sellUsdUah:settings.usdUahRate,cashbackPercent:settings.cashbackPercent || 0,starsUsdtPerStar:0.018,tinerexPerUah:10,prices,card:settings.card};
+}
+function quote(asset,uah,rate) {
+  if (!validMoney(uah)) throw new Error('Введите сумму в UAH.');
+  if (asset==='STARS') {
+    const stars=Math.floor(uah/(rate.sellUsdUah*rate.starsUsdtPerStar));
+    return {uahAmount:uah,stars,available:stars>=50};
+  }
+  if (!validAssets.has(asset)) throw new Error('Актив не найден.');
+  const price=rate.prices[asset]?.usd_price;
+  if (!(price>0)) throw new Error('Курс этого актива временно недоступен.');
+  return {asset,uahAmount:uah,cryptoAmount:Math.floor((uah/rate.sellUsdUah/price)*1e8)/1e8};
+}
+function validRecipient(asset,network,recipient) {
+  if (asset==='STARS') return network==='TELEGRAM' && /^@[A-Za-z0-9_]{5,32}$/.test(recipient);
+  if (asset==='USDT') {
+    if (network==='TRC20') return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(recipient);
+    if (network==='BEP20') return /^0x[a-fA-F0-9]{40}$/.test(recipient);
+    if (network==='TON') return /^(?:[UE]Q[A-Za-z0-9_-]{46}|0:[a-fA-F0-9]{64})$/.test(recipient);
+    return false;
+  }
+  return network===fixedNetwork[asset] && recipient.length>=3 && recipient.length<=200;
+}
+function emptyCase() {return {server_now:Date.now(),next_free_at:Date.now()+86400000,bonus_opens:0,florcoin_balance_tenths:0,case_costs_tenths:{spark:500,pulse:1000,legend:2500},prize_balances:{NIKO:0,DOGS:0,GRAM:0},case_minimums:{NIKO:1000,DOGS:100,GRAM:2},withdrawals:[],history:[]};}
+function publicRates(rate) {const {card,...rest}=rate;return rest;}
+async function webApi(request,env,path) {
+  const identity=await telegramUser(request,env);
+  const url=new URL(request.url);
+  if (path==='/api/bootstrap') {
+    const [data,rate]=await Promise.all([sheet(env,'bootstrap',identity),rates(env)]);
+    return {user:data.user,invited:data.invited,orders:data.orders,rewardPending:[],rates:publicRates(rate),availability:{online:false,until:0},case:emptyCase(),boxEnabled:false,isAdmin:false,card:rate.card,botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
+  }
+  if (path==='/api/rates') return publicRates(await rates(env));
+  if (path==='/api/stars/quote') return quote('STARS',Number(url.searchParams.get('uah')),await rates(env));
+  if (path==='/api/crypto/quote') return quote(url.searchParams.get('asset'),Number(url.searchParams.get('uah')),await rates(env));
+  if (path==='/api/orders' && request.method==='POST') {
+    const data=await request.json();
+    const asset=String(data.asset || ''), network=String(data.network || ''), recipient=String(data.recipient || '').trim();
+    const uahAmount=Number(data.uahAmount);
+    if (!validRecipient(asset,network,recipient) || !validMoney(uahAmount) || (asset!=='STARS' && uahAmount<100)) throw new Error('Проверьте сумму, сеть и получателя.');
+    const current=quote(asset,uahAmount,await rates(env));
+    const amount=asset==='STARS'?current.stars:current.cryptoAmount;
+    if (!(amount>0) || (asset==='STARS' && !current.available)) throw new Error('Сумма слишком мала.');
+    if (Number(data.expectedCryptoAmount)!==amount) throw new Error('Курс изменился. Проверьте расчёт заново.');
+    const requestId=String(data.requestId || '');
+    if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error('Повторите создание заявки.');
+    return sheet(env,'create',{...identity,requestId,asset,network,recipient,uahAmount,cryptoAmount:amount});
+  }
+  const receipt=/^\/api\/orders\/(\d{6})\/receipt$/.exec(path);
+  if (receipt && request.method==='POST') return receiveReceipt(request,env,identity,receipt[1]);
+  throw new Error('Функция пока недоступна.');
+}
+function orderCaption(order) {
+  const who=order.username?`@${order.username}`:order.first_name || 'Клиент';
+  return `Заявка #${order.public_code}\nКлиент: ${who} · ID ${order.user_id}\nТовар: ${order.crypto_amount} ${order.asset}${order.asset==='STARS'?'':` · ${order.network}`}\nСумма: ${order.uah_amount} UAH\nПолучатель: ${order.recipient}\nЧек прикреплён. Проверьте оплату перед выдачей.`;
+}
+function decisionButtons(code) {return {inline_keyboard:[[{text:'✅ Одобрить',callback_data:`ok:${code}`},{text:'❌ Отклонить',callback_data:`no:${code}`}]]};}
+async function isImage(file) {
+  if (!file || file.size>5*1024*1024 || file.size<16) return false;
+  const b=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  return (b[0]===0xff&&b[1]===0xd8&&b[2]===0xff) || (b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47) || (String.fromCharCode(...b.slice(0,4))==='RIFF'&&String.fromCharCode(...b.slice(8,12))==='WEBP');
+}
+async function receiveReceipt(request,env,identity,code) {
+  const found=(await sheet(env,'order',{code,actorId:identity.user.id})).order;
+  if (found.status!=='pending_payment') throw new Error('Чек по этой заявке уже принят.');
+  const form=await request.formData();
+  const file=form.get('receipt');
+  if (!(file instanceof File) || !await isImage(file)) throw new Error('Выберите фото чека до 5 МБ.');
+  let first=null,firstAdmin=null;
+  for (const admin of adminIds(env)) {
+    try {
+      const body=new FormData();body.append('chat_id',admin);body.append('photo',file,'receipt.jpg');body.append('caption',`Чек заявки #${code}. Проверяем данные…`);
+      first=await bot(env,'sendPhoto',body);firstAdmin=admin;break;
+    } catch { /* Try the second administrator. */ }
+  }
+  if (!first) throw new Error('Не удалось доставить чек администратору. Повторите позже.');
+  const fileId=first.photo?.at(-1)?.file_id;
+  if (!fileId) throw new Error('Telegram не вернул ID чека.');
+  const result=await sheet(env,'paid',{code,actorId:identity.user.id,fileId});
+  const order=result.order;
+  const buttons=decisionButtons(code);
+  try {await bot(env,'editMessageCaption',{chat_id:firstAdmin,message_id:first.message_id,caption:orderCaption(order),reply_markup:buttons});}
+  catch {await bot(env,'sendMessage',{chat_id:firstAdmin,text:orderCaption(order),reply_markup:buttons});}
+  for (const admin of adminIds(env)) if (admin!==firstAdmin) {
+    try {await bot(env,'sendPhoto',{chat_id:admin,photo:fileId,caption:orderCaption(order),reply_markup:buttons});} catch { /* First admin has the actionable card. */ }
+  }
+  let warning='';
+  try {await bot(env,'sendMessage',{chat_id:order.user_id,text:`Ваша заявка #${code} на рассмотрении. Ожидайте ответа в течение 5 минут.`});}
+  catch {warning='Заявка принята, но бот не смог отправить уведомление. Откройте чат с ботом.';}
+  return {order,warning};
+}
+async function notifyDecision(env,order,approved,reason,adminId) {
+  const text=approved?`Заявка #${order.public_code} одобрена. Статус обновлён в TinerEX.`:`Заявка #${order.public_code} отклонена. Причина: ${reason}`;
+  await bot(env,'sendMessage',{chat_id:order.user_id,text}).catch(()=>{});
+  for(const admin of adminIds(env)) if(admin!==String(adminId)) await bot(env,'sendMessage',{chat_id:admin,text:`Заявка #${order.public_code}: ${approved?'одобрена':'отклонена'} администратором ${adminId}${reason?`. Причина: ${reason}`:''}.`}).catch(()=>{});
+}
+async function webhook(update,env) {
+  const callback=update.callback_query;
+  if (callback) {
+    const admin=String(callback.from?.id || '');
+    if (!adminIds(env).has(admin) || String(callback.message?.chat?.id)!==admin) return bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:'Нет доступа',show_alert:true});
+    const match=/^(ok|no):(\d{6})$/.exec(callback.data || '');
+    if (!match) return bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:'Кнопка устарела'});
+    await bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:match[1]==='ok'?'Обрабатываю':'Напишите причину отказа'});
+    if (match[1]==='no') return bot(env,'sendMessage',{chat_id:admin,text:`Причина отказа по заявке #${match[2]} · карточка ${callback.message.message_id}. Ответьте на это сообщение.`,reply_markup:{force_reply:true,selective:true}});
+    try {
+      const result=await sheet(env,'decision',{code:match[2],adminId:admin,approved:true});
+      await notifyDecision(env,result.order,true,'',admin);
+      if (callback.message?.photo) await bot(env,'editMessageCaption',{chat_id:admin,message_id:callback.message.message_id,caption:`${orderCaption(result.order)}\n\n✅ Одобрено`,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
+      else await bot(env,'editMessageReplyMarkup',{chat_id:admin,message_id:callback.message.message_id,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
+    } catch(error) {
+      if (error.message==='order already processed') await bot(env,'editMessageReplyMarkup',{chat_id:admin,message_id:callback.message.message_id,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
+      await bot(env,'sendMessage',{chat_id:admin,text:`Заявка #${match[2]}: ${error.message}`});
+    }
+    return;
+  }
+  const message=update.message;
+  if (!message?.from || String(message.chat?.id)!==String(message.from.id)) return;
+  const userId=String(message.from.id),text=String(message.text || '').trim();
+  const reasonCode=/^Причина отказа по заявке #(\d{6})/.exec(message.reply_to_message?.text || '')?.[1];
+  const reasonCard=/карточка (\d+)/.exec(message.reply_to_message?.text || '')?.[1];
+  if (reasonCode && adminIds(env).has(userId)) {
+    if (text.length<3) return bot(env,'sendMessage',{chat_id:userId,text:'Укажите конкретную причину отказа текстом.'});
+    try {
+      const result=await sheet(env,'decision',{code:reasonCode,adminId:userId,approved:false,reason:text});
+      await notifyDecision(env,result.order,false,text,userId);
+      if (reasonCard) await bot(env,'editMessageCaption',{chat_id:userId,message_id:Number(reasonCard),caption:`${orderCaption(result.order)}\n\n❌ Отклонено: ${text.slice(0,200)}`,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
+      return bot(env,'sendMessage',{chat_id:userId,text:`❌ Заявка #${reasonCode} отклонена. Причина отправлена клиенту.`});
+    } catch(error) {return bot(env,'sendMessage',{chat_id:userId,text:`Заявка #${reasonCode}: ${error.message}`});}
+  }
+  if (text.startsWith('/start')) {
+    const startParam=text.split(/\s+/,2)[1] || '';
+    await sheet(env,'bootstrap',{user:message.from,startParam});
+    return bot(env,'sendMessage',{chat_id:userId,text:'Откройте TinerEX, чтобы выбрать Stars или криптовалюту.',reply_markup:{inline_keyboard:[[{text:'Открыть TinerEX',web_app:{url:env.FRONTEND_URL}}]]}});
+  }
+  if (adminIds(env).has(userId) && /^\/setrate(?:\s|$)/.test(text)) {
+    const rate=Number(text.split(/\s+/,2)[1]?.replace(',','.'));
+    if (!Number.isFinite(rate) || rate<1 || rate>1000) return bot(env,'sendMessage',{chat_id:userId,text:'Формат: /setrate 60'});
+    const result=await sheet(env,'admin_setting',{adminId:userId,key:'USD_UAH_RATE',value:String(rate)});
+    return bot(env,'sendMessage',{chat_id:userId,text:`Курс сохранён: ${result.value} UAH за 1 USDT.`});
+  }
+  if (adminIds(env).has(userId) && /^\/setcard(?:\s|$)/.test(text)) {
+    const card=text.replace(/^\/setcard\s*/, '').replace(/\s/g,'');
+    if (!/^\d{16,19}$/.test(card)) return bot(env,'sendMessage',{chat_id:userId,text:'Формат: /setcard 1234567890123456 (16–19 цифр).'});
+    const result=await sheet(env,'admin_setting',{adminId:userId,key:'MY_BANK_CARD',value:card});
+    return bot(env,'sendMessage',{chat_id:userId,text:`Карта для новых заявок сохранена: •••• ${result.value.slice(-4)}.`});
+  }
+  if (text==='/help') return bot(env,'sendMessage',{chat_id:userId,text:`Поддержка: https://t.me/${env.SUPPORT_USERNAME || 'TinerexSupportBot'}`});
+}
+
+export default {
+  async fetch(request,env) {
+    const url=new URL(request.url),headers=cors(request.headers.get('Origin'),env);
+    if (request.method==='OPTIONS') return new Response(null,{status:204,headers});
+    try {
+      requireConfig(env);
+      if (url.pathname==='/telegram/webhook') {
+        if (request.method!=='POST' || request.headers.get('X-Telegram-Bot-Api-Secret-Token')!==env.TELEGRAM_WEBHOOK_SECRET) return bad('forbidden',403);
+        await webhook(await request.json(),env);
+        return json({ok:true});
+      }
+      if (request.headers.get('Origin')!==env.FRONTEND_ORIGIN) return bad('forbidden',403,headers);
+      const result=await webApi(request,env,url.pathname);
+      return json(result,200,headers);
+    } catch(error) {
+      const message=String(error.message || 'Ошибка сервера');
+      const status=/подпись|Авторизация|Откройте приложение|Профиль Telegram/.test(message)?401:/Google Таблица|Telegram |Сервер ещё|Курс этого актива/.test(message)?503:400;
+      return bad(message,status,headers);
+    }
+  }
+};

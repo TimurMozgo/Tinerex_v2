@@ -1,0 +1,14 @@
+name = "tinerex-api"
+main = "src/index.js"
+compatibility_date = "2026-11-30"
+workers_dev = true
+
+[vars]
+FRONTEND_ORIGIN = "https://timurmozgo.github.io"
+FRONTEND_URL = "https://timurmozgo.github.io/Tinerex_v2/"
+SUPPORT_USERNAME = "TinerexSupportBot"
+BOT_USERNAME = ""
+ADMIN_IDS = "6088315974,1246079025"
+
+# Secrets to set with `wrangler secret put`:
+# BOT_TOKEN, APPS_SCRIPT_URL, APPS_SCRIPT_SECRET, TELEGRAM_WEBHOOK_SECRET

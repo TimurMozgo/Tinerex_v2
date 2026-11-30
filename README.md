@@ -4,6 +4,18 @@
 
 Рекламная карусель временно скрыта в витрине и админке; сохранённые баннеры остаются в базе. Раздел «Бокс» временно недоступен: `BOX_ENABLED=0` отключает кнопку и новые открытия на сервере. Существующие бонусные балансы сохраняются. Когда раздел будет готов, установите `BOX_ENABLED=1` и перезапустите сервер.
 
+## Вариант без платного сервера: GitHub Pages + Google Таблица
+
+Этот вариант пока **подготовлен в коде, но не опубликован**: нужен аккаунт Cloudflare Workers Free и токен основного бота. GitHub Pages отдаёт только интерфейс, Cloudflare Worker проверяет подпись Telegram и принимает чеки, а существующая Google Таблица хранит пользователей, заявки, статусы и причины отказов. Фотография чека уходит в закрытый чат администраторов Telegram; в таблицу пишется только её `file_id`. Бокс пока отключён. Прежний Node/SQLite вариант ниже продолжает работать отдельно.
+
+1. В [текущей таблице TinerEX](https://docs.google.com/spreadsheets/d/1W1uuyIvwU-iBWM5Ed5cTqgGv_GFLdClWZpcL3sRmHHw/edit) откройте **Расширения → Apps Script**. Обновите `Code.gs` файлом [google-apps-script/Code.gs](google-apps-script/Code.gs) и добавьте файл `PagesBackend.gs` из [google-apps-script/PagesBackend.gs](google-apps-script/PagesBackend.gs). Скрипт привязан к этой таблице и помечен `@OnlyCurrentDoc`. Укажите в **Настройки проекта → Свойства скрипта** `TINEREX_SECRET` (случайная строка минимум 32 символа). Опубликуйте новую версию как веб-приложение: выполнение от владельца, доступ «Все»; сохраните URL `/exec`.
+2. Зарегистрируйте бесплатный аккаунт [Cloudflare](https://dash.cloudflare.com/sign-up) и установите Wrangler (`npm install -g wrangler`), затем из `cloudflare-worker/` выполните `wrangler login`, `wrangler secret put BOT_TOKEN`, `wrangler secret put APPS_SCRIPT_URL`, `wrangler secret put APPS_SCRIPT_SECRET`, `wrangler secret put TELEGRAM_WEBHOOK_SECRET`, `wrangler deploy`. `APPS_SCRIPT_SECRET` должен совпадать с `TINEREX_SECRET`. Не записывайте значения секретов в Git. В `wrangler.toml` задайте `BOT_USERNAME` основного бота без `@`. Полученный адрес `https://…workers.dev` — API Mini App. Оба администратора `6088315974` и `1246079025` должны нажать **Start** в основном боте, иначе Telegram не доставит им заявки.
+3. В появившемся листе `TinerEX Настройки` установите `MY_BANK_CARD` и проверьте `USD_UAH_RATE`. Позже администратор может менять их через `/setcard 1234567890123456` и `/setrate 60` в основном боте. Указанная карта фиксируется в новой заявке.
+4. Зарегистрируйте webhook основного бота по адресу `https://…workers.dev/telegram/webhook` с тем же `TELEGRAM_WEBHOOK_SECRET`, используя Telegram Bot API `setWebhook`. Токен и секрет передаются только из локальных переменных окружения, не через Git или чат. Проверка webhook защищена заголовком `X-Telegram-Bot-Api-Secret-Token`.
+5. В PowerShell из корня проекта: `$env:TINEREX_API_BASE='https://…workers.dev'; npm run build:pages`. Добавьте папку `docs/` в Git и отправьте в `main`. В GitHub Pages выберите источник **Deploy from a branch → main → /docs**. В BotFather назначьте Mini App URL `https://timurmozgo.github.io/Tinerex_v2/`.
+
+Проверка: тестовый клиент запускает основного бота, открывает Mini App, вводит сумму и получателя, создаёт заявку, видит карту и загружает фото чека. Администраторам приходят чек и кнопки. При **Отклонить** бот запрашивает причину ответом на сообщение. Клиенту приходят сообщения о проверке и решении, а в кабинете меняется статус. Нажатие **Одобрить** означает, что администратор проверил оплату и выполнил выдачу вручную. При недоставке бота клиент увидит предупреждение, а запись останется в таблице. До реального приёма денег проведите проверку с тестовой заявкой.
+
 ## Требования
 
 - Node.js 20 или новее

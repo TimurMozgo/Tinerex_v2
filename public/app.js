@@ -1,4 +1,5 @@
 const tg = window.Telegram?.WebApp;
+const apiBase = (window.TINEREX_API_BASE || '').replace(/\/$/, '');
 const localInitData = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('dev_init_data') : null;
 const $ = id => document.getElementById(id);
 let state = null;
@@ -83,7 +84,7 @@ function closeAccountSheet() {
 }
 async function api(path, options = {}) {
   const { suppressWarning = false, ...requestOptions } = options;
-  const response = await fetch('/api' + path, { ...requestOptions, headers: { 'X-Telegram-Init-Data': tg?.initData || localInitData || '', ...(requestOptions.headers || {}) } });
+  const response = await fetch(apiBase + '/api' + path, { ...requestOptions, headers: { 'X-Telegram-Init-Data': tg?.initData || localInitData || '', ...(requestOptions.headers || {}) } });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Ошибка запроса');
   if (data.warning && !suppressWarning) notice(data.warning, true);
@@ -233,7 +234,7 @@ function renderHistory(orders) {
     const status = document.createElement('span'); status.className = `status ${order.status}`; status.textContent = labels[order.status] || order.status;
     top.append(title, status);
     const bottom = document.createElement('div'); bottom.className = 'history-bottom';
-    const detail = document.createElement('span'); detail.textContent = `${fmt(order.uah_amount)} UAH → ${order.asset === 'STARS' ? Number(order.crypto_amount) : fmtCrypto(order.crypto_amount)} ${order.asset}`;
+    const detail = document.createElement('span'); detail.textContent = `${fmt(order.uah_amount)} UAH → ${order.asset === 'STARS' ? Number(order.crypto_amount) : fmtCrypto(order.crypto_amount)} ${order.asset}${order.status === 'rejected' && order.rejection_reason ? ` · Причина: ${order.rejection_reason}` : ''}`;
     const date = document.createElement('span'); date.textContent = order.created_at?.slice(0, 10) || '';
     bottom.append(detail, date); row.append(top, bottom);
     if (order.status === 'pending_payment') { row.style.cursor = 'pointer'; row.addEventListener('click', () => showPayment(order)); }
@@ -611,7 +612,7 @@ $('create-order').addEventListener('click', async () => {
   try {
     const result = await api(`/crypto/quote?asset=${encodeURIComponent(asset)}&uah=${encodeURIComponent(uahAmount)}`);
     if (!(result.cryptoAmount > 0)) throw new Error('Сумма слишком мала для выбранного актива.');
-    pendingQuote = { asset, network, uahAmount, recipient, expectedCryptoAmount:result.cryptoAmount };
+    pendingQuote = { requestId:crypto.randomUUID(), asset, network, uahAmount, recipient, expectedCryptoAmount:result.cryptoAmount };
     $('review-crypto').textContent = `${fmtCrypto(result.cryptoAmount)} ${asset}`;
     $('review-uah').textContent = `${fmt(uahAmount)} UAH`;
     $('review-network').textContent = network;
@@ -637,7 +638,7 @@ $('create-stars-order').addEventListener('click', async () => {
   try {
     const result = await api(`/stars/quote?uah=${encodeURIComponent(uahAmount)}`);
     if (!result.available) throw new Error('Этой суммы недостаточно для 50 Stars.');
-    pendingQuote = { asset:'STARS', network:'TELEGRAM', uahAmount, recipient, expectedCryptoAmount:result.stars };
+    pendingQuote = { requestId:crypto.randomUUID(), asset:'STARS', network:'TELEGRAM', uahAmount, recipient, expectedCryptoAmount:result.stars };
     $('stars-recipient').value = recipient;
     $('review-crypto').textContent = `${Number(result.stars).toLocaleString('ru-RU')} Stars`;
     $('review-uah').textContent = `${fmt(uahAmount)} UAH`;
@@ -750,6 +751,6 @@ setupAdminSections();
 setupAccountSheets();
 $('refresh').addEventListener('click', () => refresh().catch(error => notice(error.message, true)));
 refresh().catch(error => notice(error.message, true));
-setInterval(() => { if (!document.hidden && state) { refresh().catch(() => {}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(() => {}); } }, 15000);
+setInterval(() => { if (!document.hidden && state) { refresh().catch(() => {}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(() => {}); } }, 60000);
 document.addEventListener('visibilitychange',()=>{if (!document.hidden && state) { refresh().catch(()=>{}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(()=>{}); }});
 setInterval(() => api('/rates').then(rates => { if (state) { state.rates = rates; updateQuote(); updateStarsQuote(); } }).catch(() => {}), 3 * 60 * 1000);
