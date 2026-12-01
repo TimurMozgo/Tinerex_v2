@@ -259,7 +259,9 @@ export default {
         if (String(me.username || '').toLowerCase()!==String(env.BOT_USERNAME || '').toLowerCase()) return bad('Токен принадлежит другому боту.',409);
         const input=await request.json();
         if (input.profile===true) {
-          const avatarResponse=await fetch(new URL('assets/bot-avatar.jpg',env.FRONTEND_URL),{signal:AbortSignal.timeout(15000)});
+          const avatarUrl=new URL('assets/bot-avatar.jpg',env.FRONTEND_URL);
+          avatarUrl.searchParams.set('v','wordmark-20261202');
+          const avatarResponse=await fetch(avatarUrl,{signal:AbortSignal.timeout(15000)});
           if (!avatarResponse.ok) throw new Error('Аватар не опубликован на сайте.');
           const avatarBytes=await avatarResponse.arrayBuffer();
           if (avatarBytes.byteLength<1000 || avatarBytes.byteLength>1024*1024) throw new Error('Неверный размер аватара.');

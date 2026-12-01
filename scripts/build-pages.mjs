@@ -23,6 +23,7 @@ await copyFile(path.join(source, 'case-audio.js'), path.join(output, 'case-audio
 await mkdir(path.join(output, 'assets', 'coins'), { recursive: true });
 await copyFile(path.join(source, 'assets', 'logo-tinerex-01.svg'), path.join(output, 'assets', 'logo-tinerex-01.svg'));
 await copyFile(path.join(source, 'assets', 'bot-avatar.jpg'), path.join(output, 'assets', 'bot-avatar.jpg'));
+await copyFile(path.join(source, 'assets', 'support-avatar.jpg'), path.join(output, 'assets', 'support-avatar.jpg'));
 await cp(path.join(source, 'assets', 'coins'), path.join(output, 'assets', 'coins'), { recursive: true, force: true });
 await cp(path.join(source, 'cases', 'cards'), path.join(output, 'cases', 'cards'), { recursive: true, force: true });
 await writeFile(path.join(output, '.nojekyll'), '');
