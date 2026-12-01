@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">TinerEX — Telegram Mini App</title>
+  <defs>
+    <radialGradient id="backdrop"><stop stop-color="#13314b"/><stop offset=".58" stop-color="#0b1728"/><stop offset="1" stop-color="#070c16"/></radialGradient>
+    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a7f3ff"/><stop offset=".5" stop-color="#39d4fb"/><stop offset="1" stop-color="#5b79ff"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#233d5a" stop-opacity=".8"/><stop offset="1" stop-color="#0c192a" stop-opacity=".7"/></linearGradient>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="20"/></filter>
+    <filter id="text-glow" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#backdrop)"/>
+  <circle cx="512" cy="512" r="455" fill="none" stroke="#2bd5fa" stroke-width="34" opacity=".16" filter="url(#glow)"/>
+  <circle cx="512" cy="512" r="455" fill="none" stroke="url(#neon)" stroke-width="10" opacity=".88"/>
+  <circle cx="512" cy="512" r="424" fill="none" stroke="#a7f3ff" stroke-width="2" opacity=".32"/>
+  <path d="M512 170 795 330v357L512 850 229 687V330Z" fill="url(#glass)" stroke="#5bcfff" stroke-width="3" opacity=".58"/>
+  <path d="M512 225 746 358v300L512 792 278 658V358Z" fill="none" stroke="#71dfff" stroke-width="2" opacity=".16"/>
+  <path d="M512 265 535 343 612 366 535 389 512 467 489 389 412 366 489 343Z" fill="#57dbff" opacity=".35" filter="url(#text-glow)"/>
+  <path d="M512 265 535 343 612 366 535 389 512 467 489 389 412 366 489 343Z" fill="url(#neon)"/>
+  <circle cx="276" cy="277" r="5" fill="#b8f4ff" opacity=".8"/>
+  <circle cx="752" cy="745" r="6" fill="#67dfff" opacity=".7"/>
+  <circle cx="766" cy="300" r="3" fill="#67dfff" opacity=".6"/>
+  <text x="512" y="635" text-anchor="middle" fill="#59dcff" opacity=".65" filter="url(#text-glow)" font-family="Segoe UI,Arial,sans-serif" font-size="147" font-weight="900" letter-spacing="-8">TinerEX</text>
+  <text x="512" y="635" text-anchor="middle" fill="#f5fbff" font-family="Segoe UI,Arial,sans-serif" font-size="147" font-weight="900" letter-spacing="-8">Tiner<tspan fill="url(#neon)">EX</tspan></text>
+  <path d="M332 688h360" stroke="url(#neon)" stroke-width="3" opacity=".6"/>
+  <text x="512" y="743" text-anchor="middle" fill="#91adc4" font-family="Segoe UI,Arial,sans-serif" font-size="30" font-weight="700" letter-spacing="10">STARS • CRYPTO</text>
+</svg>

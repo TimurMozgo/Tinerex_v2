@@ -228,7 +228,9 @@ async function webhook(update,env) {
   if (text.startsWith('/start')) {
     const startParam=text.split(/\s+/,2)[1] || '';
     await sheet(env,'bootstrap',{user:message.from,startParam});
-    return bot(env,'sendMessage',{chat_id:userId,text:'Откройте TinerEX, чтобы выбрать Stars или криптовалюту.',reply_markup:{inline_keyboard:[[{text:'Открыть TinerEX',web_app:{url:env.FRONTEND_URL}}]]}});
+    const firstName=String(message.from.first_name || '').trim().slice(0,50);
+    const greeting=firstName?`Привет, ${firstName}!`:'Добро пожаловать!';
+    return bot(env,'sendMessage',{chat_id:userId,text:`✨ ${greeting}\n\nTinerEX — приложение для покупки Telegram Stars и криптовалюты за гривны.\n\nВыберите товар, укажите сумму и получателя, а статус заявки отслеживайте в кабинете.\n\nНажмите кнопку ниже, чтобы открыть приложение.`,reply_markup:{inline_keyboard:[[{text:'🚀 Открыть TinerEX',web_app:{url:env.FRONTEND_URL}}],[{text:'💬 Поддержка',url:`https://t.me/${env.SUPPORT_USERNAME || 'TinerexSupportBot'}`}]]}});
   }
   if (adminIds(env).has(userId) && /^\/setrate(?:\s|$)/.test(text)) {
     const rate=Number(text.split(/\s+/,2)[1]?.replace(',','.'));
@@ -256,6 +258,22 @@ export default {
         const me=await bot(env,'getMe',{});
         if (String(me.username || '').toLowerCase()!==String(env.BOT_USERNAME || '').toLowerCase()) return bad('Токен принадлежит другому боту.',409);
         const input=await request.json();
+        if (input.profile===true) {
+          const avatarResponse=await fetch(new URL('assets/bot-avatar.jpg',env.FRONTEND_URL),{signal:AbortSignal.timeout(15000)});
+          if (!avatarResponse.ok) throw new Error('Аватар не опубликован на сайте.');
+          const avatarBytes=await avatarResponse.arrayBuffer();
+          if (avatarBytes.byteLength<1000 || avatarBytes.byteLength>1024*1024) throw new Error('Неверный размер аватара.');
+          await bot(env,'setMyName',{name:'TinerEX'});
+          await bot(env,'setMyShortDescription',{short_description:'TinerEX — Stars и криптовалюта за гривны в Telegram Mini App.'});
+          await bot(env,'setMyDescription',{description:`TinerEX — приложение для покупки Telegram Stars и криптовалюты за гривны.\n\nВыберите товар, укажите сумму и получателя, затем оформите заявку. Статус заказа доступен в кабинете.\n\nПоддержка: @${env.SUPPORT_USERNAME || 'TinerexSupportBot'}`});
+          await bot(env,'setChatMenuButton',{menu_button:{type:'web_app',text:'Открыть TinerEX',web_app:{url:env.FRONTEND_URL}}});
+          await bot(env,'setMyCommands',{commands:[{command:'start',description:'Открыть TinerEX'},{command:'help',description:'Связаться с поддержкой'}]});
+          const form=new FormData();
+          form.append('photo',JSON.stringify({type:'static',photo:'attach://avatar'}));
+          form.append('avatar',new File([avatarBytes],'tinerex-avatar.jpg',{type:'image/jpeg'}));
+          await bot(env,'setMyProfilePhoto',form);
+          return json({ok:true,botUsername:me.username,profileUpdated:true});
+        }
         if (input.activate===true) {
           const webhook=await bot(env,'setWebhook',{url:new URL('/telegram/webhook',request.url).href,secret_token:env.TELEGRAM_WEBHOOK_SECRET,allowed_updates:['message','callback_query'],drop_pending_updates:false});
           return json({ok:Boolean(webhook),botUsername:me.username,webhookEnabled:true});

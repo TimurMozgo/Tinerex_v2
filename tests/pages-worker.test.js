@@ -32,6 +32,7 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
       return answer({ok:true,data});
     }
     if(url.includes('api.binance.com')) return answer({askPrice:'1'});
+    if(url.includes('timurmozgo.github.io/Tinerex_v2/assets/bot-avatar.jpg')) return new Response(Buffer.alloc(2048,0xff),{status:200,headers:{'Content-Type':'image/jpeg'}});
     if(url.includes('api.telegram.org')) {
       const method=url.split('/').at(-1);
       const body=options.body instanceof FormData?Object.fromEntries(options.body.entries()):JSON.parse(options.body);
@@ -45,6 +46,13 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
     assert.equal(setupDenied.status,403);
     const setupCheck=await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/setup',{method:'POST',headers:{'X-Tinerex-Setup-Secret':env.TELEGRAM_WEBHOOK_SECRET},body:'{}'}),env);
     assert.equal((await setupCheck.json()).botUsername,'TinerEXBot');
+    const setupProfile=await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/setup',{method:'POST',headers:{'X-Tinerex-Setup-Secret':env.TELEGRAM_WEBHOOK_SECRET},body:'{"profile":true}'}),env);
+    assert.equal((await setupProfile.json()).profileUpdated,true);
+    assert.ok(calls.some(call=>call.type==='bot'&&call.method==='setChatMenuButton'&&call.body.menu_button?.type==='web_app'));
+    assert.ok(calls.some(call=>call.type==='bot'&&call.method==='setMyProfilePhoto'));
+    const start=await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/webhook',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{from:{id:123456789,first_name:'Client'},chat:{id:123456789},text:'/start'}})}),env);
+    assert.equal(start.status,200);
+    assert.ok(calls.some(call=>call.type==='bot'&&call.method==='sendMessage'&&String(call.body.text).includes('Привет, Client!')&&call.body.reply_markup?.inline_keyboard?.[0]?.[0]?.web_app?.url===env.FRONTEND_URL));
     const denied=await worker.fetch(request('/api/stars/quote?uah=100',{init:'invalid'}),env);
     assert.equal(denied.status,401);
     const quoted=await worker.fetch(request('/api/stars/quote?uah=100'),env);
