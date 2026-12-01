@@ -90,6 +90,10 @@ GRAM, DOGS, TRUMP и DASH обновляются с публичного Binance
 
 Это MVP без автоматической проверки банковских платежей и отправки крипты. Если Telegram API недоступен во время уведомления, заявка остаётся в базе в статусе ожидания, а клиент видит предупреждение; администратору понадобится проверить такую заявку вручную. Для реальной эксплуатации добавьте резервное оповещение/очередь повторной доставки, бэкапы SQLite, мониторинг и правила обработки спорных платежей.
 
+## Профиль бота поддержки
+
+Краткое и полное описание @TinerexSupportBot задаются командой `node scripts/set-support-description.mjs`. Скрипт читает `SUPPORT_BOT_TOKEN` из локального `.env`, проверяет username бота и затем считывает оба описания обратно из Telegram для проверки. Аватар поддержки обновляется командой `node scripts/set-support-avatar.mjs`.
+
 ## Иконки активов
 
 Изображения сохранены локально в `public/assets/coins/`: [Tether USD₮](https://tether.to/en/media/), [нативный Gram](https://ton.org/media/), [DOGS](https://ton.app/jettons/EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS), [TRUMP](https://www.coingecko.com/en/coins/official-trump), [DASH](https://www.dash.org/brand-guidelines/). Эмблема DASH предоставлена по лицензии CC BY 4.0.
