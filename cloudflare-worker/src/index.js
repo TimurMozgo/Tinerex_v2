@@ -2,6 +2,7 @@ const encoder = new TextEncoder();
 const validAssets = new Set(['USDT','DOGS','GRAM','TRUMP','DASH']);
 const fixedNetwork = {DOGS:'TON',GRAM:'TON',TRUMP:'SOL',DASH:'DASH'};
 const adminIds = env => new Set(String(env.ADMIN_IDS || '').split(',').map(id => id.trim()).filter(Boolean));
+const boxEnabled = env => env.BOX_ENABLED === '1';
 let priceCache = {at:0,prices:null};
 
 function bytesToHex(bytes) { return [...bytes].map(byte=>byte.toString(16).padStart(2,'0')).join(''); }
@@ -103,7 +104,8 @@ async function webApi(request,env,path) {
   const url=new URL(request.url);
   if (path==='/api/bootstrap') {
     const [data,rate]=await Promise.all([sheet(env,'bootstrap',identity),rates(env)]);
-    return {user:data.user,invited:data.invited,orders:data.orders,rewardPending:data.rewardPending || [],rates:publicRates(rate),availability:{online:false,until:0},case:{...emptyCase(),bonus_opens:data.user.bonus_opens || 0,florcoin_balance_tenths:data.user.florcoin_balance_tenths || 0},boxEnabled:false,isAdmin:adminIds(env).has(String(identity.user.id)),card:rate.card,botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
+    const caseData=boxEnabled(env)?await sheet(env,'case_status',{userId:identity.user.id}):{...emptyCase(),bonus_opens:data.user.bonus_opens || 0,florcoin_balance_tenths:data.user.florcoin_balance_tenths || 0};
+    return {user:data.user,invited:data.invited,orders:data.orders,rewardPending:data.rewardPending || [],rates:publicRates(rate),availability:{online:false,until:0},case:caseData,boxEnabled:boxEnabled(env),isAdmin:adminIds(env).has(String(identity.user.id)),card:rate.card,botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
   }
   if (path==='/api/rates') return publicRates(await rates(env));
   if (path.startsWith('/api/admin/')) {
@@ -133,10 +135,41 @@ async function webApi(request,env,path) {
       await sheet(env,'admin_setting',{adminId:identity.user.id,key:'CASHBACK_PERCENT',value:String(value)});
       return {rates:publicRates(await rates(env))};
     }
+    if (path==='/api/admin/box' && request.method==='GET') return sheet(env,'case_admin',{adminId:identity.user.id});
+    if (path==='/api/admin/case-costs' && request.method==='POST') return sheet(env,'case_costs',{adminId:identity.user.id,costs:await request.json()});
+    if (path==='/api/admin/case-minimums' && request.method==='POST') return sheet(env,'case_minimums',{adminId:identity.user.id,minimums:await request.json()});
+    const prizePath=/^\/api\/admin\/case-prizes\/(daily|spark|pulse|legend)$/.exec(path);
+    if (prizePath && request.method==='POST') return sheet(env,'case_prizes',{adminId:identity.user.id,boxId:prizePath[1],prizes:(await request.json()).prizes});
+    const withdrawalPath=/^\/api\/admin\/case-withdrawals\/(\d{6})\/(delivered|rejected)$/.exec(path);
+    if (withdrawalPath && request.method==='POST') {
+      const result=await sheet(env,'case_finish_withdrawal',{adminId:identity.user.id,id:withdrawalPath[1],result:withdrawalPath[2]});
+      await notifyBoxWithdrawal(env,result.withdrawal,identity.user.id);
+      return result;
+    }
     throw new Error('Функция админки пока недоступна.');
   }
   if (path==='/api/stars/quote') return quote('STARS',Number(url.searchParams.get('uah')),await rates(env));
   if (path==='/api/crypto/quote') return quote(url.searchParams.get('asset'),Number(url.searchParams.get('uah')),await rates(env));
+  if (path==='/api/cases/daily' && request.method==='GET') {
+    if (!boxEnabled(env)) throw new Error('Бокс временно недоступен.');
+    return sheet(env,'case_status',{userId:identity.user.id});
+  }
+  if (path==='/api/cases/open' && request.method==='POST') {
+    if (!boxEnabled(env)) throw new Error('Бокс временно недоступен.');
+    const input=await request.json();
+    const roll=crypto.getRandomValues(new Uint32Array(1))[0]%100;
+    return sheet(env,'case_open',{user:identity.user,boxId:input.boxId,requestId:input.requestId,roll});
+  }
+  if (path==='/api/cases/withdraw' && request.method==='POST') {
+    if (!boxEnabled(env)) throw new Error('Бокс временно недоступен.');
+    const input=await request.json();
+    const result=await sheet(env,'case_withdraw',{userId:identity.user.id,asset:input.asset,address:input.address});
+    let delivered=0;
+    for (const admin of adminIds(env)) {
+      try {await bot(env,'sendMessage',{chat_id:admin,text:`Вывод бонусов #${result.withdrawal.id}\nКлиент ID ${identity.user.id}\n${result.withdrawal.amount} ${result.withdrawal.asset}\nTON: ${result.withdrawal.payout_address}\nПроверьте перевод перед подтверждением.`,reply_markup:{inline_keyboard:[[{text:'✅ Отправил',callback_data:`box:del:${result.withdrawal.id}`},{text:'❌ Отклонить',callback_data:`box:rej:${result.withdrawal.id}`}]]}});delivered++;} catch {}
+    }
+    return {...result,warning:delivered?'':'Заявка сохранена, но уведомление админу не доставлено. Свяжитесь с поддержкой.'};
+  }
   if (path==='/api/orders' && request.method==='POST') {
     const data=await request.json();
     const asset=String(data.asset || ''), network=String(data.network || ''), recipient=String(data.recipient || '').trim();
@@ -200,11 +233,26 @@ async function notifyDecision(env,order,approved,reason,adminId) {
   await bot(env,'sendMessage',{chat_id:order.user_id,text}).catch(()=>{});
   for(const admin of adminIds(env)) if(admin!==String(adminId)) await bot(env,'sendMessage',{chat_id:admin,text:`Заявка #${order.public_code}: ${approved?'одобрена':'отклонена'} администратором ${adminId}${reason?`. Причина: ${reason}`:''}.`}).catch(()=>{});
 }
+async function notifyBoxWithdrawal(env,item,adminId) {
+  const result=item.status==='delivered'?'отправлен':'отклонён; сумма возвращена на бонусный баланс';
+  await bot(env,'sendMessage',{chat_id:item.user_id,text:`Вывод бонусов #${item.id}: ${result}. ${item.amount} ${item.asset}.`}).catch(()=>{});
+  for (const admin of adminIds(env)) if (admin!==String(adminId)) await bot(env,'sendMessage',{chat_id:admin,text:`Вывод #${item.id}: ${result}. Решение администратора ${adminId}.`}).catch(()=>{});
+}
 async function webhook(update,env) {
   const callback=update.callback_query;
   if (callback) {
     const admin=String(callback.from?.id || '');
     if (!adminIds(env).has(admin) || String(callback.message?.chat?.id)!==admin) return bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:'Нет доступа',show_alert:true});
+    const boxMatch=/^box:(del|rej):(\d{6})$/.exec(callback.data || '');
+    if (boxMatch) {
+      await bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:'Обрабатываю'});
+      try {
+        const result=await sheet(env,'case_finish_withdrawal',{adminId:admin,id:boxMatch[2],result:boxMatch[1]==='del'?'delivered':'rejected'});
+        await notifyBoxWithdrawal(env,result.withdrawal,admin);
+        await bot(env,'editMessageReplyMarkup',{chat_id:admin,message_id:callback.message.message_id,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
+      } catch(error) {await bot(env,'sendMessage',{chat_id:admin,text:`Вывод #${boxMatch[2]}: ${error.message}`}).catch(()=>{});}
+      return;
+    }
     const match=/^(ok|no):(\d{6})$/.exec(callback.data || '');
     if (!match) return bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:'Кнопка устарела'});
     await bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:match[1]==='ok'?'Обрабатываю':'Напишите причину отказа'});

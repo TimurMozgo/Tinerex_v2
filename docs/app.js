@@ -161,10 +161,10 @@ function setupPagesAdmin() {
   if (!pagesMode) return;
   for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
     const title=section.querySelector('h2')?.textContent;
-    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT'].includes(title));
+    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT','Кешбэк','Цены боксов в Tinerex','Призы боксов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
   }
-  $('admin-tab').querySelector('.page-title .muted').textContent='Меняйте карту и курс для новых заявок. Решения по заявкам принимайте в боте.';
-  $('admin-panel').querySelector('span').textContent='Карта и курс UAH/USDT ↗';
+  $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и боксами. Решения по заказам принимайте в боте.';
+  $('admin-panel').querySelector('span').textContent='Панель администратора ↗';
 }
 function updateNetwork() {
   const usdt = asset === 'USDT';
@@ -266,6 +266,8 @@ async function refresh() {
   $('admin-panel').classList.toggle('hidden', !state.isAdmin);
   $('tab-box').disabled = !state.boxEnabled;
   $('tab-box').setAttribute('aria-disabled', String(!state.boxEnabled));
+  $('tab-box').setAttribute('aria-label', state.boxEnabled ? 'Бокс' : 'Бокс — скоро');
+  $('tab-box').querySelector('.box-nav-soon').classList.toggle('hidden',state.boxEnabled);
   $('reward-box').firstChild.textContent = state.boxEnabled ? 'К боксам ' : 'В кабинет ';
   renderCase(state.case);
   renderHistory(state.orders);
@@ -457,9 +459,23 @@ async function refreshAdmin() {
   if (!state?.isAdmin) return;
   if (pagesMode) {
     const settings=await api('/admin/settings');
-    for (const [id,value] of [['admin-card',settings.card],['admin-rate',settings.usdUahRate]]) {
+    const box=await api('/admin/box');
+    for (const [id,value] of [['admin-card',settings.card],['admin-rate',settings.usdUahRate],['admin-cashback',settings.cashbackPercent],...paidBoxIds.map(id=>[`admin-cost-${id}`,(box.costs?.[id] || 0)/10]),...prizeAssets.map(asset=>[`admin-min-${asset}`,box.minimums?.[asset] || ''])]) {
       const input=$(id);
       if (document.activeElement!==input && input.dataset.dirty!=='true') input.value=value;
+    }
+    renderAdminCasePrizes(box.pools);
+    $('admin-case-withdrawals-section').querySelector('summary').textContent=`Вывод бонусов (${box.withdrawals.length})`;
+    const host=$('admin-case-withdrawals');host.replaceChildren();
+    if (!box.withdrawals.length) host.textContent='Запросов на вывод нет.';
+    for (const item of box.withdrawals) {
+      const card=document.createElement('div');card.className='admin-order';
+      const title=document.createElement('strong');title.textContent=`#${item.id} · ${prizeAmount(item.amount)} ${item.asset}`;
+      const info=document.createElement('p');info.textContent=`Клиент ID ${item.user_id}`;
+      const address=document.createElement('code');address.textContent=item.payout_address;
+      const actions=document.createElement('div');actions.className='admin-actions';
+      actions.append(adminButton('Отправил бонусы',()=>adminCaseWithdrawalAction(item,'delivered'),'success'),adminButton('Отклонить',()=>adminCaseWithdrawalAction(item,'rejected'),'danger'));
+      card.append(title,info,address,actions);host.append(card);
     }
     return;
   }
@@ -730,7 +746,7 @@ $('case-withdraw-submit').addEventListener('click',async()=>{
   const button=$('case-withdraw-submit'); button.disabled=true;
   try {
     const data=await api('/cases/withdraw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset:selectedWithdrawalAsset,address:$('case-withdraw-address').value.trim()})});
-    state.case=data.status; renderCase(data.status); selectedWithdrawalAsset=null; $('case-withdraw-form').classList.add('hidden'); notice(`Вывод #${data.withdrawal.id} создан. Статус виден в кабинете.`);
+    state.case=data.status; renderCase(data.status); selectedWithdrawalAsset=null; $('case-withdraw-form').classList.add('hidden'); notice(data.warning || `Вывод #${data.withdrawal.id} создан. Статус виден в кабинете.`,Boolean(data.warning));
   } catch(error) { notice(error.message,true); } finally { button.disabled=false; }
 });
 document.querySelectorAll('[data-box-id]').forEach(button => {
@@ -747,7 +763,7 @@ $('open-box').addEventListener('click', async () => {
   const button=$('open-box'); button.disabled=true;
   caseAudio.unlock();
   const requestId=crypto.randomUUID();
-  try { const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})}); state.case=result.status; renderCase(result.status); boxOpening=result.opening; $('box-prize').textContent=`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-prize').textContent=`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-coin-symbol').textContent={NIKO:'N',DOGS:'Ð',GRAM:'G'}[result.opening.prize_asset] || 'N'; $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); showOverlay($('box-player')); const index = ({daily:0,spark:1,pulse:2,legend:4}[result.opening.box_id] ?? 0); $('box-frame').src=`/cases/three/index.html?embed=1&case=${index}`; }
+  try { const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})}); state.case=result.status; renderCase(result.status); boxOpening=result.opening; $('box-prize').textContent=`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-prize').textContent=`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-coin-symbol').textContent={NIKO:'N',DOGS:'Ð',GRAM:'G'}[result.opening.prize_asset] || 'N'; $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); showOverlay($('box-player')); const index = ({daily:0,spark:1,pulse:2,legend:4}[result.opening.box_id] ?? 0); $('box-frame').src=`./cases/three/index.html?embed=1&case=${index}`; }
   catch(error) { notice(error.message,true); await refreshCase().catch(()=>{}); }
 });
 $('box-frame').addEventListener('load',()=>{ try { const style=$('box-frame').contentDocument.createElement('style'); style.textContent='#result{display:none!important}'; $('box-frame').contentDocument.head.append(style); } catch {} });

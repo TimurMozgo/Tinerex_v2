@@ -1,5 +1,5 @@
 import { Bot, InlineKeyboard } from 'grammy';
-import { db } from './db.js';
+import { db } from './support-db.js';
 
 const token = process.env.SUPPORT_BOT_TOKEN?.trim();
 const username = (process.env.SUPPORT_USERNAME || 'TinerexSupportBot').replace(/^@/, '');

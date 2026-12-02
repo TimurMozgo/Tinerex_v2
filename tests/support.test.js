@@ -66,7 +66,7 @@ test('reply buttons route operator and customer messages to the right chats', as
     await supportBot.handleUpdate({ update_id: 8, message: followUp });
     assert.equal(calls.filter(call => call.method === 'copyMessage' && ['6088315974', '1246079025'].includes(String(call.payload.chat_id))).length, 6);
   } finally {
-    await import('../db.js').then(({ db }) => db.close());
+    await import('../support-db.js').then(({ db }) => db.close());
     if (path.dirname(directory) !== os.tmpdir() || !path.basename(directory).startsWith('tinerex-support-')) throw new Error('Unsafe test cleanup path');
     fs.rmSync(directory, { recursive: true, force: true });
   }

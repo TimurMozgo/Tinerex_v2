@@ -11,7 +11,7 @@ await mkdir(output, { recursive: true });
 
 let html = await readFile(path.join(source, 'index.html'), 'utf8');
 html = html.replace(/(src|href)="\/(?!\/)([^"]+)"/g, '$1="./$2"');
-html = html.replace('<script src="./app.js" defer></script>', `<script>window.TINEREX_API_BASE=${JSON.stringify(apiBase)};</script>\n  <script src="./app.js" defer></script>`);
+html = html.replace(/<script src="\.\/app\.js(?:\?[^\"]*)?" defer><\/script>/, match => `<script>window.TINEREX_API_BASE=${JSON.stringify(apiBase)};</script>\n  ${match}`);
 html = html.replace(/[ \t]+$/gm, '').replace(/\n+$/, '\n');
 await writeFile(path.join(output, 'index.html'), html);
 let css = await readFile(path.join(source, 'styles.css'), 'utf8');
@@ -26,5 +26,6 @@ await copyFile(path.join(source, 'assets', 'bot-avatar.jpg'), path.join(output, 
 await copyFile(path.join(source, 'assets', 'support-avatar.jpg'), path.join(output, 'assets', 'support-avatar.jpg'));
 await cp(path.join(source, 'assets', 'coins'), path.join(output, 'assets', 'coins'), { recursive: true, force: true });
 await cp(path.join(source, 'cases', 'cards'), path.join(output, 'cases', 'cards'), { recursive: true, force: true });
+await cp(path.join(source, 'cases', 'three'), path.join(output, 'cases', 'three'), { recursive: true, force: true });
 await writeFile(path.join(output, '.nojekyll'), '');
 console.log('GitHub Pages files updated in docs/');

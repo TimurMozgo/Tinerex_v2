@@ -4,18 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
+    "start": "node support-server.js",
+    "dev": "node --watch support-server.js",
     "build:pages": "node scripts/build-pages.mjs",
-    "check": "node --check server.js && node --check bot.js && node --check support.js && node --check db.js && node --check rates.js && node --check sheets.js && node --check public/app.js"
+    "check": "node --check support-server.js && node --check support.js && node --check support-db.js && node --check cloudflare-worker/src/index.js && node --check public/app.js",
+    "test": "node --test tests/pages-backend.test.js tests/pages-worker.test.js tests/support.test.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",
     "dotenv": "^16.5.0",
-    "express": "^5.1.0",
-    "google-auth-library": "^10.9.1",
-    "grammy": "^1.36.0",
-    "multer": "^2.0.0"
+    "grammy": "^1.36.0"
   },
   "engines": {
     "node": ">=20"

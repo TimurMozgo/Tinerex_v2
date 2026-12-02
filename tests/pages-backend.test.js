@@ -37,11 +37,10 @@ function backend() {
     LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
     Utilities:{computeHmacSha256Signature:(value,key)=>[...crypto.createHmac('sha256',key).update(value).digest()],base64EncodeWebSafe:bytes=>Buffer.from(bytes).toString('base64url')},
     ContentService:{MimeType:{JSON:'json'},createTextOutput(text){return {text,setMimeType(){return this;}};}},
-    console,Date,JSON,Math,Map,Set,Number,String,Array,Object,RegExp
+    console:{error(){}},Date,JSON,Math,Map,Set,Number,String,Array,Object,RegExp
   };
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync('google-apps-script/Code.gs','utf8'),context);
-  vm.runInContext(fs.readFileSync('google-apps-script/PagesBackend.gs','utf8'),context);
+  vm.runInContext(fs.readFileSync('google-apps-script/TinerexInstall.gs','utf8'),context);
   const call=(action,payload)=>{
     const signed=JSON.stringify({issuedAt:Date.now(),action,payload});
     const signature=crypto.createHmac('sha256',secret).update(signed).digest('base64url');
@@ -98,6 +97,9 @@ test('approved purchase credits Tinerex once and first referred purchase grants 
   assert.equal(state.user.florcoin_balance_tenths,200);
   assert.equal(state.rewardPending.length,1);
   assert.equal(call('bootstrap',{user:inviter}).data.user.bonus_opens,1);
+  assert.equal(call('case_open',{user:inviter,boxId:'daily',requestId:'11111111-1111-4111-8111-111111111111',roll:10}).data.opening.payment_method,'free');
+  assert.equal(call('case_open',{user:inviter,boxId:'daily',requestId:'22222222-2222-4222-8222-222222222222',roll:50}).data.opening.payment_method,'referral');
+  assert.equal(call('case_status',{userId:inviter.id}).data.bonus_opens,0);
   assert.equal(call('reward_seen',{code:first.public_code,actorId:buyer.id}).ok,true);
   assert.equal(call('bootstrap',{user:buyer}).data.rewardPending.length,0);
   const second=create('bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb');
@@ -106,4 +108,42 @@ test('approved purchase credits Tinerex once and first referred purchase grants 
   state=call('bootstrap',{user:buyer}).data;
   assert.equal(state.user.florcoin_balance_tenths,400);
   assert.equal(call('bootstrap',{user:inviter}).data.user.bonus_opens,1);
+});
+
+test('live box ledger spends Tinerex once, enforces daily cooldown, and reserves withdrawals',()=>{
+  const {call,sheets}=backend();
+  const user={id:777001,username:'box_owner',first_name:'Box'};
+  call('bootstrap',{user});call('settings',{});
+  sheets.get('TinerEX Настройки').rows.find(row=>row[0]==='MY_BANK_CARD')[1]='1234567890123456';
+  const order=call('create',{user,requestId:'cccccccc-cccc-4ccc-cccc-cccccccccccc',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:1000,cryptoAmount:925}).data.order;
+  call('paid',{code:order.public_code,actorId:user.id,fileId:'photo'});
+  call('decision',{code:order.public_code,adminId:'6088315974',approved:true});
+  assert.equal(call('case_status',{userId:user.id}).data.florcoin_balance_tenths,2000);
+  const first=call('case_open',{user,boxId:'daily',requestId:'dddddddd-dddd-4ddd-dddd-dddddddddddd',roll:0});
+  assert.equal(first.data.opening.prize_asset,'NIKO');
+  assert.equal(first.data.opening.payment_method,'free');
+  assert.equal(first.data.status.prize_balances.NIKO,5);
+  assert.equal(call('case_open',{user,boxId:'daily',requestId:'eeeeeeee-eeee-4eee-eeee-eeeeeeeeeeee',roll:0}).ok,false);
+  const paid=call('case_open',{user,boxId:'spark',requestId:'ffffffff-ffff-4fff-ffff-ffffffffffff',roll:0});
+  assert.equal(paid.data.opening.payment_method,'tinerex');
+  assert.equal(paid.data.status.florcoin_balance_tenths,1500);
+  assert.equal(call('case_open',{user,boxId:'spark',requestId:'ffffffff-ffff-4fff-ffff-ffffffffffff',roll:99}).data.opening.id,paid.data.opening.id);
+  assert.equal(call('case_status',{userId:user.id}).data.florcoin_balance_tenths,1500);
+  const secondOrder=call('create',{user,requestId:'33333333-3333-4333-8333-333333333333',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:1000,cryptoAmount:925}).data.order;
+  call('paid',{code:secondOrder.public_code,actorId:user.id,fileId:'photo-2'});
+  call('decision',{code:secondOrder.public_code,adminId:'6088315974',approved:true});
+  assert.equal(call('case_open',{user,boxId:'pulse',requestId:'44444444-4444-4444-8444-444444444444',roll:50}).data.opening.prize_asset,'DOGS');
+  assert.equal(call('case_open',{user,boxId:'legend',requestId:'55555555-5555-4555-8555-555555555555',roll:99}).data.opening.prize_asset,'GRAM');
+  assert.equal(call('case_status',{userId:user.id}).data.florcoin_balance_tenths,0);
+  assert.equal(call('case_minimums',{adminId:'6088315974',minimums:{NIKO:'5',DOGS:'1',GRAM:'0.001'}}).ok,true);
+  const address='UQ'+'a'.repeat(46);
+  const withdrawal=call('case_withdraw',{userId:user.id,asset:'NIKO',address});
+  assert.equal(withdrawal.data.withdrawal.amount,'10');
+  assert.equal(withdrawal.data.status.prize_balances.NIKO,0);
+  assert.equal(call('case_finish_withdrawal',{adminId:'1246079025',id:withdrawal.data.withdrawal.id,result:'rejected'}).data.withdrawal.status,'rejected');
+  assert.equal(call('case_status',{userId:user.id}).data.prize_balances.NIKO,10);
+  assert.equal(call('case_finish_withdrawal',{adminId:'6088315974',id:withdrawal.data.withdrawal.id,result:'delivered'}).ok,false);
+  const second=call('case_withdraw',{userId:user.id,asset:'NIKO',address});
+  assert.equal(call('case_finish_withdrawal',{adminId:'6088315974',id:second.data.withdrawal.id,result:'delivered'}).data.withdrawal.status,'delivered');
+  assert.equal(call('case_status',{userId:user.id}).data.prize_balances.NIKO,0);
 });

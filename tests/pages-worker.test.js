@@ -79,5 +79,47 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
     await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/webhook',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{from:{id:6088315974},chat:{id:6088315974},text:'Оплата не поступила',reply_to_message:{text:'Причина отказа по заявке #123456 — ответьте на это сообщение.'}}})}),env);
     assert.equal(order.status,'rejected');
     assert.ok(calls.some(call=>call.type==='bot'&&call.method==='sendMessage'&&call.body.chat_id==='123456789'&&String(call.body.text).includes('Оплата не поступила')));
+    order={...order,public_code:'654321',id:'654321',status:'waiting_admin',rejection_reason:''};
+    const approval=await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/webhook',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({callback_query:{id:'approve',from:{id:1246079025},data:'ok:654321',message:{chat:{id:1246079025},message_id:20,photo:[{}]}}})}),env);
+    assert.equal(approval.status,200);
+    assert.equal(order.status,'completed');
+    assert.ok(calls.some(call=>call.type==='bot'&&call.method==='sendMessage'&&call.body.chat_id==='123456789'&&String(call.body.text).includes('#654321 одобрена')));
+    assert.ok(calls.some(call=>call.type==='bot'&&call.method==='sendMessage'&&String(call.body.chat_id)==='6088315974'&&String(call.body.text).includes('#654321')));
   } finally {globalThis.fetch=originalFetch;globalThis.File=originalFile;}
+});
+
+test('production box API opens cases and routes withdrawals to both admins',async()=>{
+  const originalFetch=globalThis.fetch;
+  const calls=[];
+  const boxEnv={...env,BOX_ENABLED:'1'};
+  const caseState={server_now:Date.now(),next_free_at:0,bonus_opens:1,florcoin_balance_tenths:2000,case_costs_tenths:{spark:500,pulse:1000,legend:2500},prize_balances:{NIKO:5,DOGS:0,GRAM:0},case_minimums:{NIKO:'5',DOGS:'100',GRAM:'2'},withdrawals:[],history:[]};
+  const withdrawal={id:'654321',user_id:'123456789',asset:'NIKO',amount:'5',payout_address:'UQ'+'a'.repeat(46),status:'waiting_admin'};
+  globalThis.fetch=async (input,options={})=>{
+    const url=String(input);
+    if (url.includes('script.google.com')) {
+      const signed=JSON.parse(JSON.parse(options.body).signed);calls.push({type:'sheet',...signed});
+      const result={settings:{usdUahRate:60,card:'1234567890123456',cashbackPercent:2},bootstrap:{user:{tg_id:'123456789',florcoin_balance_tenths:2000,bonus_opens:1},invited:0,orders:[],rewardPending:[]},case_status:caseState,case_open:{opening:{id:'123456',box_id:'spark',prize_asset:'NIKO',prize_amount:'5'},status:{...caseState,florcoin_balance_tenths:1500}},case_withdraw:{withdrawal,status:{...caseState,prize_balances:{...caseState.prize_balances,NIKO:0}}},case_admin:{costs:caseState.case_costs_tenths,minimums:caseState.case_minimums,pools:{},withdrawals:[withdrawal]},case_finish_withdrawal:{withdrawal:{...withdrawal,status:'delivered'}}}[signed.action];
+      return answer({ok:true,data:result});
+    }
+    if (url.includes('api.binance.com')) return answer({askPrice:'1'});
+    if (url.includes('api.telegram.org')) {const method=url.split('/').at(-1),body=JSON.parse(options.body);calls.push({type:'bot',method,body});return answer({ok:true,result:{message_id:10}});}
+    throw new Error(`Unexpected URL ${url}`);
+  };
+  try {
+    const bootstrap=await worker.fetch(request('/api/bootstrap'),boxEnv);
+    assert.equal((await bootstrap.json()).boxEnabled,true);
+    const denied=await worker.fetch(request('/api/admin/box'),boxEnv);
+    assert.equal(denied.status,403);
+    const opening=await worker.fetch(request('/api/cases/open',{method:'POST',body:JSON.stringify({boxId:'spark',requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'})}),boxEnv);
+    assert.equal((await opening.json()).opening.prize_asset,'NIKO');
+    assert.ok(calls.some(call=>call.type==='sheet'&&call.action==='case_open'&&call.payload.roll>=0&&call.payload.roll<100));
+    const withdrawalResponse=await worker.fetch(request('/api/cases/withdraw',{method:'POST',body:JSON.stringify({asset:'NIKO',address:withdrawal.payout_address})}),boxEnv);
+    assert.equal((await withdrawalResponse.json()).withdrawal.id,'654321');
+    assert.deepEqual(calls.filter(call=>call.type==='bot'&&call.method==='sendMessage'&&String(call.body.text).includes('Вывод бонусов #654321')).map(call=>String(call.body.chat_id)).sort(),['1246079025','6088315974']);
+    const admin=await worker.fetch(request('/api/admin/box',{init:initData(6088315974)}),boxEnv);
+    assert.equal((await admin.json()).withdrawals.length,1);
+    const finished=await worker.fetch(request('/api/admin/case-withdrawals/654321/delivered',{method:'POST',init:initData(1246079025)}),boxEnv);
+    assert.equal((await finished.json()).withdrawal.status,'delivered');
+    assert.ok(calls.some(call=>call.type==='bot'&&String(call.body.chat_id)==='123456789'&&String(call.body.text).includes('#654321')));
+  } finally {globalThis.fetch=originalFetch;}
 });
