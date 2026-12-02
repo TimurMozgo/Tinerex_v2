@@ -8,14 +8,14 @@
   <style>
     body.app-loading{margin:0;background:#090d16;color:#f8fafc}
     body.app-loading>.shell{visibility:hidden}
-    .app-splash{position:fixed;z-index:100;inset:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 43%,#193b63 0%,#111c36 31%,#090d16 72%);opacity:1;visibility:visible;transition:opacity .65s ease,visibility .65s ease}
+    .app-splash{position:fixed;z-index:100;inset:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 43%,#193b63 0%,#111c36 31%,#090d16 72%);opacity:1;visibility:visible;transition:opacity .38s ease,visibility .38s ease}
     .app-splash::before{content:"";position:absolute;width:min(75vw,370px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,.16),transparent 68%);filter:blur(28px)}
     .app-splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
     .app-splash-content{position:relative;width:min(82vw,310px);display:flex;flex-direction:column;align-items:center;text-align:center;transform:translateY(-8px)}
     .app-splash-logo{width:min(72vw,276px);height:auto;filter:drop-shadow(0 0 22px rgba(52,217,250,.44))}
     .app-splash-label{margin:26px 0 12px;color:#a9b9d7;font:700 10px -apple-system,BlinkMacSystemFont,'SF Pro Display','Inter',sans-serif;letter-spacing:.22em;text-transform:uppercase}
     .app-splash-track{width:100%;height:8px;overflow:hidden;border:1px solid rgba(105,204,255,.3);border-radius:999px;background:rgba(6,15,32,.78);box-shadow:inset 0 2px 5px rgba(0,0,0,.35),0 0 18px rgba(56,189,248,.13)}
-    .app-splash-fill{display:block;width:5%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#78a8ff 55%,#a882ff);box-shadow:0 0 14px rgba(105,198,255,.75);animation:splash-loading 5s ease-out forwards;transition:width .4s ease}
+    .app-splash-fill{display:block;width:5%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#78a8ff 55%,#a882ff);box-shadow:0 0 14px rgba(105,198,255,.75);animation:splash-loading 5s ease-out forwards;transition:width .18s ease}
     .app-splash.is-complete .app-splash-fill{animation:none;width:100%}
     .app-splash.is-error .app-splash-fill{animation-play-state:paused}
     .app-splash-message{min-height:19px;margin:15px 0 0;color:#b8c8e3;font:500 12px -apple-system,BlinkMacSystemFont,'SF Pro Display','Inter',sans-serif}
@@ -25,11 +25,11 @@
     @keyframes splash-loading{from{width:5%}to{width:88%}}
     @media(prefers-reduced-motion:reduce){.app-splash,.app-splash-fill{transition-duration:.01ms}.app-splash-fill{animation:none;width:88%}}
   </style>
-  <link rel="stylesheet" href="./styles.css?v=20261202c">
+  <link rel="stylesheet" href="./styles.css?v=20261202d">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="./case-audio.js" defer></script>
   <script>window.TINEREX_API_BASE="https://tinerex-api.tinerex-tinellab.workers.dev";</script>
-  <script src="./app.js?v=20261202f" defer></script>
+  <script src="./app.js?v=20261202g" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -124,10 +124,10 @@
   <div class="box-meta"><span id="box-free">Бесплатно: —</span><span id="box-bonus">Бонусы: —</span><span class="box-wallet">Баланс <strong id="box-florcoin-balance">0 Tinerex</strong></span></div>
   <p class="box-picker-label">Выберите бокс</p>
   <div class="box-options" role="group" aria-label="Выбор бокса">
-    <button class="box-option box-option-daily selected" data-box-id="daily" type="button" aria-pressed="true"><img src="./cases/cards/spark-white.png" alt="" width="1254" height="1254"><span class="box-option-copy"><small>ЕЖЕДНЕВНЫЙ БОКС</small><strong>Сияние</strong><span id="box-cost-daily">Бесплатно раз в день</span></span></button>
-    <button class="box-option box-option-spark" data-box-id="spark" type="button" aria-pressed="false"><img src="./cases/cards/spark.png" alt="" width="1254" height="1254"><span class="box-option-copy"><strong>Искра</strong><span id="box-cost-spark">50 Tinerex</span></span></button>
-    <button class="box-option box-option-pulse" data-box-id="pulse" type="button" aria-pressed="false"><img src="./cases/cards/pulse.png" alt="" width="1254" height="1254"><span class="box-option-copy"><strong>Импульс</strong><span id="box-cost-pulse">100 Tinerex</span></span></button>
-    <button class="box-option box-option-legend" data-box-id="legend" type="button" aria-pressed="false"><img src="./cases/cards/legend.png" alt="" width="1254" height="1254"><span class="box-option-copy"><strong>Легенда</strong><span id="box-cost-legend">250 Tinerex</span></span></button>
+    <button class="box-option box-option-daily selected" data-box-id="daily" type="button" aria-pressed="true"><img src="./cases/cards/spark-white.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><small>ЕЖЕДНЕВНЫЙ БОКС</small><strong>Сияние</strong><span id="box-cost-daily">Бесплатно раз в день</span></span></button>
+    <button class="box-option box-option-spark" data-box-id="spark" type="button" aria-pressed="false"><img src="./cases/cards/spark.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Искра</strong><span id="box-cost-spark">50 Tinerex</span></span></button>
+    <button class="box-option box-option-pulse" data-box-id="pulse" type="button" aria-pressed="false"><img src="./cases/cards/pulse.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Импульс</strong><span id="box-cost-pulse">100 Tinerex</span></span></button>
+    <button class="box-option box-option-legend" data-box-id="legend" type="button" aria-pressed="false"><img src="./cases/cards/legend.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Легенда</strong><span id="box-cost-legend">250 Tinerex</span></span></button>
   </div>
   <div class="glass box-action"><p id="box-pool-note" class="muted">Открой «Сияние» — и узнай, какой приз ждёт тебя сегодня!</p><button id="open-box" class="primary" type="button">Открыть бесплатно</button><small id="box-next"></small></div>
   <details class="glass box-history-panel"><summary id="box-history-title">Мои выигрыши</summary><div id="box-history" class="history"></div></details>
@@ -152,7 +152,7 @@
     <div id="box-player" class="box-player hidden" role="dialog" aria-modal="true" aria-label="Открытие бокса"><iframe id="box-frame" title="3D-бокс" allow="autoplay"></iframe><div id="box-reveal" class="box-reveal hidden" aria-live="polite"><div class="box-reveal-coin"><span id="box-reveal-coin-symbol">N</span></div><small>ТВОЙ ПРИЗ</small><strong id="box-reveal-prize"></strong></div><button id="box-sound" class="box-sound" type="button" aria-label="Выключить звук" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4ZM17 9a5 5 0 0 1 0 6M19.5 6a9 9 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="box-close" class="box-close" type="button" aria-label="Закрыть">×</button><div id="box-result" class="box-result hidden"><strong id="box-prize"></strong><div id="box-credited"><span>Приз добавлен в ваш бонусный баланс.</span><button id="box-account" class="primary" type="button">Посмотреть баланс</button></div><div id="box-legacy-claim" class="hidden"><span id="box-recipient-note">Адрес будет закреплён за этим выигрышем.</span><label for="box-wallet">Адрес TON для получения</label><div class="input-wrap"><input id="box-wallet" type="text" placeholder="UQ... или EQ..." autocomplete="off"></div><button id="box-done" class="primary" type="button">Подтвердить адрес</button></div></div></div>
     <nav class="tabbar" aria-label="Основная навигация">
       <button id="tab-exchange" class="active" type="button"><span class="nav-orb"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Главная</button>
-      <button id="tab-box" class="box-nav" type="button" disabled aria-disabled="true" aria-label="Бокс — скоро"><span class="box-nav-circle"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9h16v12H4V9Zm-2-4h20v4H2V5Zm10 0v16M10 5C2 3 6-2 12 5Zm4 0c8-2 4-7-2 0Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="box-nav-soon">Скоро</span></span>Бокс</button>
+      <button id="tab-box" class="box-nav" type="button" disabled aria-disabled="true" aria-label="Бокс — скоро"><span class="box-nav-circle"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M5 16.5 20 11l15 5.5-15 6L5 16.5Z" fill="#bcecff" stroke="#ebf9ff" stroke-width="1.5" stroke-linejoin="round"/><path d="M5 16.5 20 22.5v13L7 30.5a3 3 0 0 1-2-2.8V16.5Z" fill="#3767a9" stroke="#a1d9f8" stroke-width="1.5" stroke-linejoin="round"/><path d="M35 16.5 20 22.5v13l13-5a3 3 0 0 0 2-2.8V16.5Z" fill="#184277" stroke="#8bcdf5" stroke-width="1.5" stroke-linejoin="round"/><path d="m14 13.2 15 5.6v5.5l-4 1.5v-5.5l-15-5.6" fill="#59dfff" stroke="#e4fbff" stroke-width="1.2" stroke-linejoin="round"/><path d="M7 27.5 18 32m15-4.5L22 32" stroke="#9cdaff" stroke-opacity=".55" stroke-width="1.2" stroke-linecap="round"/></svg><span class="box-nav-soon">Скоро</span></span>Бокс</button>
       <button id="tab-account" type="button"><span class="nav-orb"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Кабинет</button>
     </nav>
   </main>

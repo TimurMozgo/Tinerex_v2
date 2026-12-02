@@ -22,10 +22,6 @@ let selectedWithdrawalAsset = null;
 let rewardActive = null;
 const rewardQueue = [];
 let adminReceiptUrl = null;
-let starsQuoteTimer = null;
-let starsQuoteVersion = 0;
-let cryptoQuoteTimer = null;
-let cryptoQuoteVersion = 0;
 const fixedNetworks = { DOGS:'TON', GRAM:'TON', TRUMP:'SOL', DASH:'DASH' };
 const labels = { pending_payment: 'Ожидает оплаты', waiting_admin: 'На проверке', completed: 'Выполнена', rejected: 'Отклонена' };
 const fmt = (n, digits = 2) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: digits });
@@ -54,7 +50,7 @@ function hideOverlay(element, after) {
   element.openFrame = null;
   element.classList.remove('is-open');
   clearTimeout(element.hideTimer);
-  element.hideTimer = setTimeout(() => { if (!element.classList.contains('is-open')) { element.classList.add('hidden'); after?.(); } }, 640);
+  element.hideTimer = setTimeout(() => { if (!element.classList.contains('is-open')) { element.classList.add('hidden'); after?.(); } }, 400);
 }
 let accountSheetReturnFocus = null;
 function setupAccountSheets() {
@@ -91,35 +87,32 @@ async function api(path, options = {}) {
   if (data.warning && !suppressWarning) notice(data.warning, true);
   return data;
 }
+function calculateQuote(selectedAsset, amount) {
+  const rate = state?.rates;
+  if (!amount || !(rate?.sellUsdUah > 0)) return null;
+  if (selectedAsset === 'STARS') return Math.floor(amount / (rate.sellUsdUah * rate.starsUsdtPerStar));
+  const current = rate.prices?.[selectedAsset];
+  const price = current?.stale ? null : current?.usd_price;
+  return price > 0 ? Math.floor((amount / rate.sellUsdUah / price) * 1e8) / 1e8 : null;
+}
 function updateQuote() {
   if (!state) return;
-  clearTimeout(cryptoQuoteTimer);
-  const version = ++cryptoQuoteVersion;
   const current = state.rates.prices[asset];
   const price = current?.stale ? null : current?.usd_price;
   const amount = parseUah($('amount').value);
   $('rate-label').textContent = asset === 'GRAM' ? 'Цена GRAM/USDT на Binance' : 'Цена покупки на Binance';
   $('rate-status').textContent = current?.stale || !current ? '● Курс недоступен' : '● Курсы онлайн';
   $('rate').textContent = price ? `1 ${asset} ≈ $${fmtRate(price)}` : current?.stale ? 'Курс устарел' : 'Курс недоступен';
-  $('receive').textContent = '—';
-  if (!price || !amount) return;
-  cryptoQuoteTimer = setTimeout(async () => { try { const result = await api(`/crypto/quote?asset=${encodeURIComponent(asset)}&uah=${encodeURIComponent(amount)}`); if (version !== cryptoQuoteVersion) return; $('receive').textContent = `${fmtCrypto(result.cryptoAmount)} ${asset}`; } catch(error) { if (version === cryptoQuoteVersion) $('receive').textContent = 'Курс недоступен'; } }, 250);
+  const result = calculateQuote(asset, amount);
+  $('receive').textContent = result > 0 ? `${fmtCrypto(result)} ${asset}` : '—';
 }
 function updateStarsQuote() {
-  clearTimeout(starsQuoteTimer);
-  const version = ++starsQuoteVersion;
   const raw = $('stars-uah-input').value.trim();
   const amount = parseUah(raw);
   if (!amount) { $('stars-result').textContent = '—'; $('stars-note').textContent = raw ? 'Введите сумму от 1 до 10 000 000 UAH, до двух знаков после запятой.' : 'Введите сумму, чтобы узнать количество звёзд.'; return; }
-  $('stars-note').textContent = 'Считаем…';
-  starsQuoteTimer = setTimeout(async () => {
-    try {
-      const result = await api(`/stars/quote?uah=${encodeURIComponent(amount)}`);
-      if (version !== starsQuoteVersion) return;
-      $('stars-result').textContent = result.available ? `${Math.floor(result.stars).toLocaleString('ru-RU')} Stars` : '—';
-      $('stars-note').textContent = result.available ? 'Количество и сумма фиксируются при создании заявки.' : 'Этой суммы недостаточно для минимальных 50 Stars.';
-    } catch (error) { if (version === starsQuoteVersion) { $('stars-result').textContent = '—'; $('stars-note').textContent = error.message; } }
-  }, 300);
+  const stars = calculateQuote('STARS', amount);
+  $('stars-result').textContent = stars >= 50 ? `${stars.toLocaleString('ru-RU')} Stars` : '—';
+  $('stars-note').textContent = stars == null ? 'Курс временно недоступен.' : stars >= 50 ? 'Количество и сумма фиксируются при создании заявки.' : 'Этой суммы недостаточно для минимальных 50 Stars.';
 }
 function showTab(name) {
   if (name === 'box' && !state?.boxEnabled) return notice('Бокс скоро вернётся. Пока он недоступен.');
@@ -175,6 +168,7 @@ function updateNetwork() {
   $('recipient').disabled = !network;
 }
 function showFlow(name) {
+  if (document.activeElement?.matches?.('input,textarea')) document.activeElement.blur();
   const visible = ['payment','review'].includes(name) ? (name === 'payment' ? 'payment' : `${name}-view`) : `${name}-view`;
   for (const id of ['home-view', 'crypto-view', 'stars-view', 'payment', 'review-view']) $(id).classList.toggle('hidden', id !== visible);
   if (!['payment','review'].includes(name)) flow = name;
@@ -635,28 +629,25 @@ $('admin-order-search').addEventListener('click',searchAdminOrder);
 $('admin-order-code').addEventListener('keydown',event=>{if(event.key==='Enter') searchAdminOrder();});
 $('admin-receipt-close').addEventListener('click', () => { hideOverlay($('admin-receipt-view'),()=>{ $('admin-receipt-image').src = ''; if (adminReceiptUrl) URL.revokeObjectURL(adminReceiptUrl); adminReceiptUrl = null; }); });
 $('back-exchange').addEventListener('click', () => showFlow(flow));
-$('create-order').addEventListener('click', async () => {
+$('create-order').addEventListener('click', () => {
   const uahAmount = parseUah($('amount').value), current = state?.rates.prices[asset], price = current?.stale ? null : current?.usd_price;
   const recipient = $('recipient').value.trim();
   const network = asset === 'USDT' ? $('network').value : fixedNetworks[asset];
   if (!price || !uahAmount || recipient.length < 3 || !network) return notice('Проверьте сумму в UAH, сеть и адрес кошелька.', true);
   if (asset === 'USDT' && !({TRC20:/^T[1-9A-HJ-NP-Za-km-z]{33}$/,BEP20:/^0x[a-fA-F0-9]{40}$/,TON:/^(?:[UE]Q[A-Za-z0-9_-]{46}|0:[a-fA-F0-9]{64})$/}[network]?.test(recipient))) return notice('Адрес USDT не соответствует выбранной сети.',true);
   if (uahAmount < state.minOrder) return notice(`Минимальная сумма — ${state.minOrder} UAH.`, true);
-  const button = $('create-order'); button.disabled = true;
-  try {
-    const result = await api(`/crypto/quote?asset=${encodeURIComponent(asset)}&uah=${encodeURIComponent(uahAmount)}`);
-    if (!(result.cryptoAmount > 0)) throw new Error('Сумма слишком мала для выбранного актива.');
-    pendingQuote = { requestId:crypto.randomUUID(), asset, network, uahAmount, recipient, expectedCryptoAmount:result.cryptoAmount };
-    $('review-crypto').textContent = `${fmtCrypto(result.cryptoAmount)} ${asset}`;
-    $('review-uah').textContent = `${fmt(uahAmount)} UAH`;
-    $('review-network').textContent = network;
-    $('review-network-row').classList.remove('hidden');
-    $('review-recipient-label').textContent = 'Кошелёк';
-    $('review-recipient').textContent = recipient;
-    showFlow('review');
-  } catch(error) { notice(error.message,true); } finally { button.disabled = false; }
+  const cryptoAmount = calculateQuote(asset, uahAmount);
+  if (!(cryptoAmount > 0)) return notice('Сумма слишком мала для выбранного актива.', true);
+  pendingQuote = { requestId:crypto.randomUUID(), asset, network, uahAmount, recipient, expectedCryptoAmount:cryptoAmount };
+  $('review-crypto').textContent = `${fmtCrypto(cryptoAmount)} ${asset}`;
+  $('review-uah').textContent = `${fmt(uahAmount)} UAH`;
+  $('review-network').textContent = network;
+  $('review-network-row').classList.remove('hidden');
+  $('review-recipient-label').textContent = 'Кошелёк';
+  $('review-recipient').textContent = recipient;
+  showFlow('review');
 });
-$('create-stars-order').addEventListener('click', async () => {
+$('create-stars-order').addEventListener('click', () => {
   const uahAmount = parseUah($('stars-uah-input').value);
   let recipient = $('stars-recipient').value.trim();
   if (recipient && !recipient.startsWith('@')) recipient = '@' + recipient;
@@ -668,28 +659,25 @@ $('create-stars-order').addEventListener('click', async () => {
   }
   $('stars-recipient-hint').classList.remove('invalid');
   if (!uahAmount) return notice('Введите сумму в UAH.', true);
-  const button = $('create-stars-order'); button.disabled = true;
-  try {
-    const result = await api(`/stars/quote?uah=${encodeURIComponent(uahAmount)}`);
-    if (!result.available) throw new Error('Этой суммы недостаточно для 50 Stars.');
-    pendingQuote = { requestId:crypto.randomUUID(), asset:'STARS', network:'TELEGRAM', uahAmount, recipient, expectedCryptoAmount:result.stars };
-    $('stars-recipient').value = recipient;
-    $('review-crypto').textContent = `${Number(result.stars).toLocaleString('ru-RU')} Stars`;
-    $('review-uah').textContent = `${fmt(uahAmount)} UAH`;
-    $('review-network-row').classList.add('hidden');
-    $('review-recipient-label').textContent = 'Получатель Stars';
-    $('review-recipient').textContent = recipient;
-    flow = 'stars';
-    showFlow('review');
-  } catch(error) { notice(error.message,true); } finally { button.disabled = false; }
+  const stars = calculateQuote('STARS', uahAmount);
+  if (!(stars >= 50)) return notice('Этой суммы недостаточно для 50 Stars.', true);
+  pendingQuote = { requestId:crypto.randomUUID(), asset:'STARS', network:'TELEGRAM', uahAmount, recipient, expectedCryptoAmount:stars };
+  $('stars-recipient').value = recipient;
+  $('review-crypto').textContent = `${stars.toLocaleString('ru-RU')} Stars`;
+  $('review-uah').textContent = `${fmt(uahAmount)} UAH`;
+  $('review-network-row').classList.add('hidden');
+  $('review-recipient-label').textContent = 'Получатель Stars';
+  $('review-recipient').textContent = recipient;
+  flow = 'stars';
+  showFlow('review');
 });
 $('review-back').addEventListener('click', () => showFlow(flow));
 $('stars-recipient').addEventListener('input', () => {
   $('stars-recipient-hint').textContent = 'Telegram username: латинские буквы, цифры и _ · от 5 до 32 символов.';
   $('stars-recipient-hint').classList.remove('invalid');
 });
-$('confirm-order').addEventListener('click', async () => { const button = $('confirm-order'); button.disabled = true; try { const data = await api('/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(pendingQuote) }); await refresh(); showPayment(data.order); } catch(error) { notice(error.message,true); } finally { button.disabled = false; } });
-$('status-home').addEventListener('click', () => { hideOverlay($('status-view')); showTab('account'); setTimeout(()=>{openAccountSheet('history'); showNextReward();},650); });
+$('confirm-order').addEventListener('click', async () => { const button = $('confirm-order'); button.disabled = true; try { const data = await api('/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(pendingQuote) }); state.orders = [data.order, ...(state.orders || []).filter(order => order.id !== data.order.id)]; renderHistory(state.orders); showPayment(data.order); refresh().catch(() => {}); } catch(error) { notice(error.message,true); if (error.message.includes('Курс изменился')) api('/rates').then(rates => { state.rates = rates; updateQuote(); updateStarsQuote(); }).catch(() => {}); } finally { button.disabled = false; } });
+$('status-home').addEventListener('click', () => { hideOverlay($('status-view')); showTab('account'); setTimeout(()=>{openAccountSheet('history'); showNextReward();},410); });
 $('reward-close').addEventListener('click',()=>finishReward());
 $('reward-box').addEventListener('click',()=>finishReward(true));
 $('copy-card').addEventListener('click', () => copy($('pay-card').textContent));
@@ -705,7 +693,7 @@ $('submit-receipt').addEventListener('click', async () => {
   const file = $('receipt').files[0];
   if (!file || !activeOrder) return notice('Сначала выберите чек.', true);
   const button = $('submit-receipt'); button.disabled = true;
-  try { const body = new FormData(); body.append('receipt', file); const data=await api(`/orders/${activeOrder.id}/receipt`, { method: 'POST', body, suppressWarning:true }); $('receipt').value = ''; $('preview').classList.add('hidden'); await refresh(); showSuccess(data.order,data.warning); }
+  try { const body = new FormData(); body.append('receipt', file); const data=await api(`/orders/${activeOrder.id}/receipt`, { method: 'POST', body, suppressWarning:true }); $('receipt').value = ''; $('preview').classList.add('hidden'); state.orders = (state.orders || []).map(order => order.id === data.order.id ? data.order : order); renderHistory(state.orders); showSuccess(data.order,data.warning); refresh().catch(() => {}); }
   catch (error) { notice(error.message, true); } finally { button.disabled = false; }
 });
 $('save-rate').addEventListener('click', async () => { const button=$('save-rate'); button.disabled=true; try { const data=await api('/admin/rate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usdUahRate:Number($('admin-rate').value)})}); state.rates=data.rates; delete $('admin-rate').dataset.dirty; updateQuote(); updateStarsQuote(); notice('Курс UAH/USDT сохранён.'); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
@@ -779,7 +767,10 @@ $('box-sound').addEventListener('click',()=>{ boxMuted=!boxMuted; caseAudio.setM
 $('box-sound').setAttribute('aria-pressed',String(!boxMuted));
 $('box-sound').setAttribute('aria-label',boxMuted?'Включить звук':'Выключить звук');
 $('box-close').addEventListener('click',closeBox);
-$('box-account').addEventListener('click',()=>{ closeBox(); showTab('account'); setTimeout(()=>openAccountSheet('bonuses'),650); });
+$('box-account').addEventListener('click',()=>{ closeBox(); showTab('account'); setTimeout(()=>openAccountSheet('bonuses'),410); });
+const isTextField = element => element?.matches?.('textarea,input:not([type="file"]):not([type="checkbox"]):not([type="radio"])');
+document.addEventListener('focusin', event => { if (isTextField(event.target)) document.body.classList.add('keyboard-open'); });
+document.addEventListener('focusout', () => requestAnimationFrame(() => { if (!isTextField(document.activeElement)) document.body.classList.remove('keyboard-open'); }));
 $('box-done').addEventListener('click',async()=>{ if (!boxOpening) return; const button=$('box-done'); button.disabled=true; try { const data=await api(`/cases/${boxOpening.id}/wallet`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('box-wallet').value.trim()})}); state.case=data.status; renderCase(data.status); notice(`Адрес привязан к выигрышу #${boxOpening.id}. Приз ожидает выдачи.`); closeBox(); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
 setupAdminSections();
 setupPagesAdmin();
@@ -788,7 +779,7 @@ $('refresh').addEventListener('click', () => refresh().catch(error => notice(err
 const splashStartedAt = performance.now();
 refresh().then(() => {
   const splash = $('app-splash');
-  const wait = Math.max(0, 700 - (performance.now() - splashStartedAt));
+  const wait = Math.max(0, 350 - (performance.now() - splashStartedAt));
   setTimeout(() => {
     splash.classList.remove('is-error');
     splash.classList.add('is-complete');
@@ -797,8 +788,8 @@ refresh().then(() => {
     setTimeout(() => {
       document.body.classList.remove('app-loading');
       splash.classList.add('is-leaving');
-      setTimeout(() => { splash.remove(); showNextReward(); }, 650);
-    }, 430);
+      setTimeout(() => { splash.remove(); showNextReward(); }, 380);
+    }, 180);
   }, wait);
 }).catch(error => {
   $('app-splash').classList.add('is-error');

@@ -17,3 +17,9 @@ test('published 3D scene can load every prize image from its relative path', asy
   assert.ok(published.length >= 20);
   for (const name of published) assert.ok((await stat(path.join(root, 'docs/cases/prizes', name))).size > 0, name);
 });
+
+test('published box cards stay below the mobile image budget', async () => {
+  const cards = await readdir(path.join(root, 'docs/cases/cards'));
+  assert.deepEqual(cards.sort(), ['legend.jpg', 'pulse.jpg', 'spark-white.jpg', 'spark.jpg']);
+  for (const name of cards) assert.ok((await stat(path.join(root, 'docs/cases/cards', name))).size < 100_000, name);
+});
