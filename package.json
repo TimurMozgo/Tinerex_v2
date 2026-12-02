@@ -8,7 +8,7 @@
     "dev": "node --watch support-server.js",
     "build:pages": "node scripts/build-pages.mjs",
     "check": "node --check support-server.js && node --check support.js && node --check support-db.js && node --check cloudflare-worker/src/index.js && node --check public/app.js",
-    "test": "node --test tests/pages-backend.test.js tests/pages-worker.test.js tests/support.test.js"
+    "test": "node --test tests/pages-assets.test.js tests/pages-backend.test.js tests/pages-worker.test.js tests/support.test.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",
