@@ -103,14 +103,14 @@ async function webApi(request,env,path) {
   const url=new URL(request.url);
   if (path==='/api/bootstrap') {
     const [data,rate]=await Promise.all([sheet(env,'bootstrap',identity),rates(env)]);
-    return {user:data.user,invited:data.invited,orders:data.orders,rewardPending:[],rates:publicRates(rate),availability:{online:false,until:0},case:emptyCase(),boxEnabled:false,isAdmin:adminIds(env).has(String(identity.user.id)),card:rate.card,botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
+    return {user:data.user,invited:data.invited,orders:data.orders,rewardPending:data.rewardPending || [],rates:publicRates(rate),availability:{online:false,until:0},case:{...emptyCase(),bonus_opens:data.user.bonus_opens || 0,florcoin_balance_tenths:data.user.florcoin_balance_tenths || 0},boxEnabled:false,isAdmin:adminIds(env).has(String(identity.user.id)),card:rate.card,botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
   }
   if (path==='/api/rates') return publicRates(await rates(env));
   if (path.startsWith('/api/admin/')) {
     if (!adminIds(env).has(String(identity.user.id))) throw new Error('Нет доступа к админке.');
     if (path==='/api/admin/settings' && request.method==='GET') {
       const settings=await sheet(env,'settings',{});
-      return {card:settings.card,usdUahRate:settings.usdUahRate};
+      return {card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent};
     }
     if (path==='/api/admin/card' && request.method==='POST') {
       const input=await request.json();
@@ -124,6 +124,13 @@ async function webApi(request,env,path) {
       const value=Number(input.usdUahRate);
       if (!Number.isFinite(value) || value<1 || value>1000 || Math.abs(value*100-Math.round(value*100))>1e-7) throw new Error('Введите курс от 1 до 1000, до двух знаков после запятой.');
       await sheet(env,'admin_setting',{adminId:identity.user.id,key:'USD_UAH_RATE',value:String(value)});
+      return {rates:publicRates(await rates(env))};
+    }
+    if (path==='/api/admin/pricing' && request.method==='POST') {
+      const input=await request.json();
+      const value=Number(input.cashbackPercent);
+      if (!Number.isFinite(value) || value<0 || value>=50 || Math.abs(value*10-Math.round(value*10))>1e-7) throw new Error('Введите кешбэк от 0 до 49,9%, до одного знака после запятой.');
+      await sheet(env,'admin_setting',{adminId:identity.user.id,key:'CASHBACK_PERCENT',value:String(value)});
       return {rates:publicRates(await rates(env))};
     }
     throw new Error('Функция админки пока недоступна.');
@@ -145,6 +152,8 @@ async function webApi(request,env,path) {
   }
   const receipt=/^\/api\/orders\/(\d{6})\/receipt$/.exec(path);
   if (receipt && request.method==='POST') return receiveReceipt(request,env,identity,receipt[1]);
+  const rewardSeen=/^\/api\/orders\/(\d{6})\/reward-seen$/.exec(path);
+  if (rewardSeen && request.method==='POST') return sheet(env,'reward_seen',{code:rewardSeen[1],actorId:identity.user.id});
   throw new Error('Функция пока недоступна.');
 }
 function orderCaption(order) {

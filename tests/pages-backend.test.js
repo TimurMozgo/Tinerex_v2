@@ -22,7 +22,8 @@ function backend() {
             setNumberFormat(){return this;},
             getDisplayValues(){return Array.from({length:height},(_,offset)=>Array.from({length:width},(_,index)=>String(rows[start-1+offset]?.[column-1+index] ?? '')));},
             getValues(){return Array.from({length:height},(_,offset)=>Array.from({length:width},(_,index)=>rows[start-1+offset]?.[column-1+index] ?? ''));},
-            setValues(values){values.forEach((row,offset)=>{if(!rows[start-1+offset]) rows[start-1+offset]=[];row.forEach((value,index)=>{rows[start-1+offset][column-1+index]=value;});});return this;}
+            setValues(values){values.forEach((row,offset)=>{if(!rows[start-1+offset]) rows[start-1+offset]=[];row.forEach((value,index)=>{rows[start-1+offset][column-1+index]=value;});});return this;},
+            setValue(value){return this.setValues([[value]]);}
           };
         }
       };
@@ -74,4 +75,35 @@ test('sheet is the source of truth and decisions are one-time',()=>{
   assert.equal(history[0].status,'rejected');
   assert.equal(history[0].rejection_reason,'Оплата не поступила');
   assert.ok(sheets.get('TinerEX События').rows.some(row=>row[2]==='rejected'));
+});
+
+test('approved purchase credits Tinerex once and first referred purchase grants one opening',()=>{
+  const {call,sheets}=backend();
+  const inviter={id:900001,username:'inviter',first_name:'Inviter'};
+  const buyer={id:900002,username:'buyer',first_name:'Buyer'};
+  call('bootstrap',{user:inviter});
+  call('bootstrap',{user:buyer,startParam:'ref_900001'});
+  call('settings',{});
+  const settings=sheets.get('TinerEX Настройки');
+  settings.rows.find(row=>row[0]==='MY_BANK_CARD')[1]='1234567890123456';
+  assert.equal(call('admin_setting',{adminId:'6088315974',key:'CASHBACK_PERCENT',value:'2'}).ok,true);
+  const create=(requestId)=>call('create',{user:buyer,requestId,asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:100,cryptoAmount:92}).data.order;
+  const first=create('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');
+  assert.equal(first.cashback_florcoin_tenths,200);
+  assert.equal(call('bootstrap',{user:buyer}).data.user.florcoin_balance_tenths,0);
+  call('paid',{code:first.public_code,actorId:buyer.id,fileId:'photo-1'});
+  assert.equal(call('decision',{code:first.public_code,adminId:'6088315974',approved:true}).ok,true);
+  assert.equal(call('decision',{code:first.public_code,adminId:'1246079025',approved:true}).ok,false);
+  let state=call('bootstrap',{user:buyer}).data;
+  assert.equal(state.user.florcoin_balance_tenths,200);
+  assert.equal(state.rewardPending.length,1);
+  assert.equal(call('bootstrap',{user:inviter}).data.user.bonus_opens,1);
+  assert.equal(call('reward_seen',{code:first.public_code,actorId:buyer.id}).ok,true);
+  assert.equal(call('bootstrap',{user:buyer}).data.rewardPending.length,0);
+  const second=create('bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb');
+  call('paid',{code:second.public_code,actorId:buyer.id,fileId:'photo-2'});
+  call('decision',{code:second.public_code,adminId:'1246079025',approved:true});
+  state=call('bootstrap',{user:buyer}).data;
+  assert.equal(state.user.florcoin_balance_tenths,400);
+  assert.equal(call('bootstrap',{user:inviter}).data.user.bonus_opens,1);
 });

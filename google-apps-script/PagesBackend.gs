@@ -1,6 +1,6 @@
 // Bound to the existing TinerEX spreadsheet. Code.gs keeps the legacy sync working.
-const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Создан UTC'];
-const PAGES_ORDERS = ['Код','Request ID','Telegram ID','Username','Имя','Товар','Сеть','Сумма UAH','Количество','Получатель','Карта','Статус','Telegram file_id чека','Причина отказа','Создан UTC','Обновлен UTC'];
+const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Создан UTC','Баланс Tinerex (десятые)','Реферальное открытие начислено','Бонусные открытия'];
+const PAGES_ORDERS = ['Код','Request ID','Telegram ID','Username','Имя','Товар','Сеть','Сумма UAH','Количество','Получатель','Карта','Статус','Telegram file_id чека','Причина отказа','Создан UTC','Обновлен UTC','Кешбэк Tinerex (десятые)','Кешбэк начислен','Награда показана'];
 const PAGES_EVENTS = ['Время UTC','Код','Действие','Telegram ID','Описание'];
 const PAGES_ADMINS = ['6088315974','1246079025'];
 
@@ -26,6 +26,8 @@ function pagesSheet_(name, headers) {
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1,1,1,headers.length).setValues([headers]);
     sheet.setFrozenRows(1);
+  } else if (name==='TinerEX Пользователи' || name==='TinerEX Заявки') {
+    sheet.getRange(1,1,1,headers.length).setValues([headers]);
   }
   return sheet;
 }
@@ -38,7 +40,7 @@ function pagesRows_(sheet, width) {
 function pagesSettings_() {
   const sheet = pagesSheet_('TinerEX Настройки',['Параметр','Значение']);
   const rows = pagesRows_(sheet,2);
-  const defaults = [['USD_UAH_RATE','60'],['MY_BANK_CARD',''],['CASHBACK_PERCENT','0']];
+  const defaults = [['USD_UAH_RATE','60'],['MY_BANK_CARD',''],['CASHBACK_PERCENT','2']];
   for (const [key,value] of defaults) if (!rows.some(row=>row[0]===key)) sheet.appendRow([key,value]);
   return Object.fromEntries(pagesRows_(sheet,2).map(row=>[row[0],row[1]]));
 }
@@ -53,17 +55,17 @@ function pagesUser_(raw, startParam) {
   const index = rows.findIndex(row=>row[0]===id);
   const referrer = /^ref_(\d{1,20})$/.exec(String(startParam || ''))?.[1] || '';
   if (index < 0) {
-    sheet.appendRow([id,safeCell_(username),safeCell_(firstName),referrer && referrer!==id ? referrer : '',new Date().toISOString()]);
-    return {tg_id:id,username,first_name:firstName,referrer_id:referrer && referrer!==id ? referrer : '',florcoin_balance_tenths:0};
+    sheet.appendRow([id,safeCell_(username),safeCell_(firstName),referrer && referrer!==id ? referrer : '',new Date().toISOString(),0,0,0]);
+    return {tg_id:id,username,first_name:firstName,referrer_id:referrer && referrer!==id ? referrer : '',florcoin_balance_tenths:0,bonus_opens:0};
   }
   const row = rows[index];
   const savedRef = row[3] || (referrer && referrer!==id ? referrer : '');
   if (row[1]!==username || row[2]!==firstName || row[3]!==savedRef) sheet.getRange(index+2,2,1,3).setValues([[safeCell_(username),safeCell_(firstName),savedRef]]);
-  return {tg_id:id,username,first_name:firstName,referrer_id:savedRef,florcoin_balance_tenths:0};
+  return {tg_id:id,username,first_name:firstName,referrer_id:savedRef,florcoin_balance_tenths:Number(row[5]) || 0,bonus_opens:Number(row[7]) || 0};
 }
 
 function pagesOrder_(row) {
-  return {id:row[0],public_code:row[0],request_id:row[1],user_id:row[2],username:row[3],first_name:row[4],asset:row[5],network:row[6],uah_amount:Number(row[7]),crypto_amount:Number(row[8]),recipient:row[9],card_number:row[10],status:row[11],receipt_file_id:row[12],rejection_reason:row[13],created_at:row[14],updated_at:row[15]};
+  return {id:row[0],public_code:row[0],request_id:row[1],user_id:row[2],username:row[3],first_name:row[4],asset:row[5],network:row[6],uah_amount:Number(row[7]),crypto_amount:Number(row[8]),recipient:row[9],card_number:row[10],status:row[11],receipt_file_id:row[12],rejection_reason:row[13],created_at:row[14],updated_at:row[15],cashback_florcoin_tenths:Number(row[16]) || 0,cashback_rewarded:Number(row[17]) || 0,cashback_revealed:Number(row[18]) || 0};
 }
 
 function pagesOrderSheet_() { return pagesSheet_('TinerEX Заявки',PAGES_ORDERS); }
@@ -89,10 +91,11 @@ function pagesPublicOrder_(order) {
 function pagesAction_(action,p) {
   if (action==='admin_setting') return pagesLock_(()=>{
     if (!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
-    if (!['USD_UAH_RATE','MY_BANK_CARD'].includes(p.key)) throw new Error('invalid setting');
+    if (!['USD_UAH_RATE','MY_BANK_CARD','CASHBACK_PERCENT'].includes(p.key)) throw new Error('invalid setting');
     const value=String(p.value || '').trim();
     if (p.key==='USD_UAH_RATE' && (!(Number(value)>=1) || Number(value)>1000)) throw new Error('invalid rate');
     if (p.key==='MY_BANK_CARD' && !/^\d{16,19}$/.test(value)) throw new Error('invalid card');
+    if (p.key==='CASHBACK_PERCENT' && (!Number.isFinite(Number(value)) || Number(value)<0 || Number(value)>=50)) throw new Error('invalid cashback');
     pagesSettings_();
     const sheet=pagesSheet_('TinerEX Настройки',['Параметр','Значение']);
     const index=pagesRows_(sheet,2).findIndex(row=>row[0]===p.key);
@@ -108,7 +111,8 @@ function pagesAction_(action,p) {
     const user=pagesLock_(()=>pagesUser_(p.user,p.startParam));
     const all=pagesRows_(pagesOrderSheet_(),PAGES_ORDERS.length).map(pagesOrder_);
     const invited=pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).filter(row=>row[3]===user.tg_id).length;
-    return {user,invited,orders:all.filter(order=>order.user_id===user.tg_id).reverse().slice(0,50).map(pagesPublicOrder_)};
+    const orders=all.filter(order=>order.user_id===user.tg_id).reverse().slice(0,50);
+    return {user,invited,orders:orders.map(pagesPublicOrder_),rewardPending:orders.filter(order=>order.status==='completed' && order.cashback_rewarded && !order.cashback_revealed && order.cashback_florcoin_tenths>0).map(order=>({id:order.id,public_code:order.public_code,cashback_florcoin_tenths:order.cashback_florcoin_tenths}))};
   }
   if (action==='order') {
     const found=pagesFindOrder_(p.code);
@@ -128,7 +132,8 @@ function pagesAction_(action,p) {
     let code;
     do {code=String(Math.floor(100000+Math.random()*900000));} while(codes.has(code));
     const now=new Date().toISOString();
-    const row=[code,requestId,user.tg_id,safeCell_(user.username),safeCell_(user.first_name),p.asset,p.network,Number(p.uahAmount),Number(p.cryptoAmount),safeCell_(p.recipient),String(settings.MY_BANK_CARD),'pending_payment','','',now,now];
+    const cashback=Math.round(Math.round(Number(p.uahAmount)*100)*Number(settings.CASHBACK_PERCENT || 0)/100);
+    const row=[code,requestId,user.tg_id,safeCell_(user.username),safeCell_(user.first_name),p.asset,p.network,Number(p.uahAmount),Number(p.cryptoAmount),safeCell_(p.recipient),String(settings.MY_BANK_CARD),'pending_payment','','',now,now,cashback,0,0];
     sheet.appendRow(row);
     pagesEvent_(code,'created',user.tg_id,`${p.asset} ${p.uahAmount} UAH`);
     return {order:pagesPublicOrder_(pagesOrder_(row.map(String)))};
@@ -151,9 +156,32 @@ function pagesAction_(action,p) {
     const reason=approved?'':String(p.reason || '').trim().slice(0,500);
     if (!approved && reason.length<3) throw new Error('reason required');
     const now=new Date().toISOString();
+    if (approved && !found.order.cashback_rewarded) {
+      const users=pagesSheet_('TinerEX Пользователи',PAGES_USERS);
+      const rows=pagesRows_(users,PAGES_USERS.length);
+      const buyerIndex=rows.findIndex(row=>String(row[0])===String(found.order.user_id));
+      if (buyerIndex<0) throw new Error('buyer missing');
+      const cashback=found.order.cashback_florcoin_tenths;
+      users.getRange(buyerIndex+2,6,1,1).setValues([[Number(rows[buyerIndex][5] || 0)+cashback]]);
+      found.sheet.getRange(found.rowNumber,18,1,1).setValues([[1]]);
+      const referrer=String(rows[buyerIndex][3] || '');
+      if (referrer && !Number(rows[buyerIndex][6])) {
+        const referrerIndex=rows.findIndex(row=>String(row[0])===referrer);
+        if (referrerIndex>=0) {
+          users.getRange(referrerIndex+2,8,1,1).setValues([[Number(rows[referrerIndex][7] || 0)+1]]);
+          users.getRange(buyerIndex+2,7,1,1).setValues([[1]]);
+        }
+      }
+    }
     found.sheet.getRange(found.rowNumber,12,1,5).setValues([[approved?'completed':'rejected',found.order.receipt_file_id,safeCell_(reason),found.order.created_at,now]]);
     pagesEvent_(p.code,approved?'completed':'rejected',p.adminId,reason);
-    return {order:{...found.order,status:approved?'completed':'rejected',rejection_reason:reason,updated_at:now}};
+    return {order:{...found.order,status:approved?'completed':'rejected',rejection_reason:reason,updated_at:now,cashback_rewarded:approved?1:0}};
+  });
+  if (action==='reward_seen') return pagesLock_(()=>{
+    const found=pagesFindOrder_(p.code);
+    if (!found || found.order.user_id!==String(p.actorId) || found.order.status!=='completed') throw new Error('order not found');
+    if (!found.order.cashback_revealed) found.sheet.getRange(found.rowNumber,19,1,1).setValues([[1]]);
+    return {ok:true};
   });
   throw new Error('unknown action');
 }

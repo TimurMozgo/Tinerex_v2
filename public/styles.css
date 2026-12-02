@@ -291,5 +291,6 @@ html,body{background:var(--bg)}body{background:radial-gradient(circle at 75% 2%,
 .tabbar .box-nav:disabled{opacity:1;color:#aaa2b9;cursor:default;text-shadow:none}
 .tabbar .box-nav:disabled .box-nav-circle{opacity:.57;filter:saturate(.35);border-color:rgba(189,179,211,.38);box-shadow:inset 0 1px rgba(255,255,255,.13),0 6px 16px rgba(4,2,22,.35)}
 .tabbar .box-nav:disabled:active{transform:none}
-.box-nav-soon{position:absolute;top:2px;right:4px;z-index:1;padding:2px 5px;border:1px solid rgba(218,202,255,.3);border-radius:999px;background:#27223e;color:#d8ccec;font-size:8px;font-weight:800;letter-spacing:.3px;line-height:1}
+.box-nav-soon{position:absolute;top:48px;left:50%;z-index:1;transform:translateX(-50%);padding:3px 8px;border:1px solid rgba(204,226,255,.42);border-radius:999px;background:linear-gradient(145deg,#32304f,#22243f);box-shadow:0 3px 9px rgba(8,6,27,.55),inset 0 1px rgba(255,255,255,.16);color:#e5e9ff;font-size:9px;font-weight:750;letter-spacing:.2px;line-height:1;white-space:nowrap}
+button,a,input,select,textarea,[role="button"]{-webkit-tap-highlight-color:transparent}
 
