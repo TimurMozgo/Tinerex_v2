@@ -76,6 +76,28 @@ test('sheet is the source of truth and decisions are one-time',()=>{
   assert.ok(sheets.get('TinerEX События').rows.some(row=>row[2]==='rejected'));
 });
 
+test('numeric codes and Telegram IDs read from Google Sheets remain findable',()=>{
+  const {call,sheets}=backend();
+  const user={id:6088315974,username:'tinellar',first_name:'TINELLAR'};
+  call('bootstrap',{user});
+  call('settings',{});
+  sheets.get('TinerEX Настройки').rows.find(row=>row[0]==='MY_BANK_CARD')[1]='1234567890123456';
+  const input={user,requestId:'12345678-1234-4234-8234-123456789abc',asset:'STARS',network:'TELEGRAM',recipient:'@Tinellar',uahAmount:100,cryptoAmount:92};
+  const created=call('create',input).data.order;
+  const orderRow=sheets.get('TinerEX Заявки').rows[1];
+  orderRow[0]=Number(created.id);
+  orderRow[2]=Number(user.id);
+  sheets.get('TinerEX Пользователи').rows[1][0]=Number(user.id);
+
+  assert.equal(call('create',input).data.order.id,created.id);
+  assert.equal(sheets.get('TinerEX Заявки').rows.length,2);
+  assert.equal(call('bootstrap',{user}).data.orders[0].id,created.id);
+  assert.equal(sheets.get('TinerEX Пользователи').rows.length,2);
+  assert.equal(call('order',{code:created.id,actorId:user.id}).data.order.id,created.id);
+  assert.equal(call('paid',{code:created.id,actorId:user.id,fileId:'receipt-file-id'}).data.order.status,'waiting_admin');
+  assert.equal(call('decision',{code:created.id,adminId:String(user.id),approved:true}).data.order.status,'completed');
+});
+
 test('approved purchase credits Tinerex once and first referred purchase grants one opening',()=>{
   const {call,sheets}=backend();
   const inviter={id:900001,username:'inviter',first_name:'Inviter'};

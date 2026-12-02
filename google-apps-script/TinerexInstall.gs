@@ -123,27 +123,27 @@ function pagesUser_(raw, startParam) {
   const firstName = String(raw.first_name || '').slice(0,80);
   const sheet = pagesSheet_('TinerEX Пользователи',PAGES_USERS);
   const rows = pagesRows_(sheet,PAGES_USERS.length);
-  const index = rows.findIndex(row=>row[0]===id);
+  const index = rows.findIndex(row=>String(row[0])===id);
   const referrer = /^ref_(\d{1,20})$/.exec(String(startParam || ''))?.[1] || '';
   if (index < 0) {
     sheet.appendRow([id,safeCell_(username),safeCell_(firstName),referrer && referrer!==id ? referrer : '',new Date().toISOString(),0,0,0]);
     return {tg_id:id,username,first_name:firstName,referrer_id:referrer && referrer!==id ? referrer : '',florcoin_balance_tenths:0,bonus_opens:0};
   }
   const row = rows[index];
-  const savedRef = row[3] || (referrer && referrer!==id ? referrer : '');
+  const savedRef = String(row[3] || (referrer && referrer!==id ? referrer : ''));
   if (row[1]!==username || row[2]!==firstName || row[3]!==savedRef) sheet.getRange(index+2,2,1,3).setValues([[safeCell_(username),safeCell_(firstName),savedRef]]);
   return {tg_id:id,username,first_name:firstName,referrer_id:savedRef,florcoin_balance_tenths:Number(row[5]) || 0,bonus_opens:Number(row[7]) || 0};
 }
 
 function pagesOrder_(row) {
-  return {id:row[0],public_code:row[0],request_id:row[1],user_id:row[2],username:row[3],first_name:row[4],asset:row[5],network:row[6],uah_amount:Number(row[7]),crypto_amount:Number(row[8]),recipient:row[9],card_number:row[10],status:row[11],receipt_file_id:row[12],rejection_reason:row[13],created_at:row[14],updated_at:row[15],cashback_florcoin_tenths:Number(row[16]) || 0,cashback_rewarded:Number(row[17]) || 0,cashback_revealed:Number(row[18]) || 0};
+  return {id:String(row[0]),public_code:String(row[0]),request_id:String(row[1]),user_id:String(row[2]),username:row[3],first_name:row[4],asset:row[5],network:row[6],uah_amount:Number(row[7]),crypto_amount:Number(row[8]),recipient:row[9],card_number:row[10],status:row[11],receipt_file_id:row[12],rejection_reason:row[13],created_at:row[14],updated_at:row[15],cashback_florcoin_tenths:Number(row[16]) || 0,cashback_rewarded:Number(row[17]) || 0,cashback_revealed:Number(row[18]) || 0};
 }
 
 function pagesOrderSheet_() { return pagesSheet_('TinerEX Заявки',PAGES_ORDERS); }
 function pagesFindOrder_(code) {
   const sheet = pagesOrderSheet_();
   const rows = pagesRows_(sheet,PAGES_ORDERS.length);
-  const index = rows.findIndex(row=>row[0]===String(code));
+  const index = rows.findIndex(row=>String(row[0])===String(code));
   return index < 0 ? null : {sheet,rowNumber:index+2,order:pagesOrder_(rows[index])};
 }
 function pagesEvent_(code,action,actor,description) {
@@ -247,7 +247,7 @@ function pagesAction_(action,p) {
   if (action==='bootstrap') {
     const user=pagesLock_(()=>pagesUser_(p.user,p.startParam));
     const all=pagesRows_(pagesOrderSheet_(),PAGES_ORDERS.length).map(pagesOrder_);
-    const invited=pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).filter(row=>row[3]===user.tg_id).length;
+    const invited=pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).filter(row=>String(row[3])===user.tg_id).length;
     const orders=all.filter(order=>order.user_id===user.tg_id).reverse().slice(0,50);
     return {user,invited,orders:orders.map(pagesPublicOrder_),rewardPending:orders.filter(order=>order.status==='completed' && order.cashback_rewarded && !order.cashback_revealed && order.cashback_florcoin_tenths>0).map(order=>({id:order.id,public_code:order.public_code,cashback_florcoin_tenths:order.cashback_florcoin_tenths}))};
   }
@@ -265,7 +265,7 @@ function pagesAction_(action,p) {
     if (existing) return {order:pagesPublicOrder_(existing)};
     const settings=pagesSettings_();
     if (!/^\d{16,19}$/.test(String(settings.MY_BANK_CARD || '').replace(/\s/g,''))) throw new Error('bank card not set');
-    const codes=new Set(pagesRows_(sheet,1).map(row=>row[0]));
+    const codes=new Set(pagesRows_(sheet,1).map(row=>String(row[0])));
     let code;
     do {code=String(Math.floor(100000+Math.random()*900000));} while(codes.has(code));
     const now=new Date().toISOString();
