@@ -215,7 +215,7 @@ function fillRewardCoins() {
   }
 }
 function showNextReward() {
-  if (rewardActive || !rewardQueue.length || document.hidden || !$('status-view').classList.contains('hidden') || !$('box-player').classList.contains('hidden')) return;
+  if (rewardActive || !rewardQueue.length || document.hidden || document.body.classList.contains('app-loading') || !$('status-view').classList.contains('hidden') || !$('box-player').classList.contains('hidden')) return;
   rewardActive=rewardQueue.shift();
   $('reward-amount').textContent=`+${fmtTinerex(rewardActive.cashback_florcoin_tenths/10)} Tinerex`;
   fillRewardCoins(); showOverlay($('reward-modal')); $('reward-close').focus();
@@ -785,7 +785,25 @@ setupAdminSections();
 setupPagesAdmin();
 setupAccountSheets();
 $('refresh').addEventListener('click', () => refresh().catch(error => notice(error.message, true)));
-refresh().catch(error => notice(error.message, true));
+const splashStartedAt = performance.now();
+refresh().then(() => {
+  const splash = $('app-splash');
+  const wait = Math.max(0, 700 - (performance.now() - splashStartedAt));
+  setTimeout(() => {
+    splash.classList.remove('is-error');
+    splash.classList.add('is-complete');
+    splash.querySelector('[role="progressbar"]').setAttribute('aria-valuenow', '100');
+    $('app-splash-message').textContent = 'Готово';
+    setTimeout(() => {
+      document.body.classList.remove('app-loading');
+      splash.classList.add('is-leaving');
+      setTimeout(() => { splash.remove(); showNextReward(); }, 650);
+    }, 430);
+  }, wait);
+}).catch(error => {
+  $('app-splash').classList.add('is-error');
+  $('app-splash-message').textContent = error.message || 'Не удалось загрузить приложение.';
+});
 setInterval(() => { if (!document.hidden && state) { refresh().catch(() => {}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(() => {}); } }, 60000);
 document.addEventListener('visibilitychange',()=>{if (!document.hidden && state) { refresh().catch(()=>{}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(()=>{}); }});
 setInterval(() => api('/rates').then(rates => { if (state) { state.rates = rates; updateQuote(); updateStarsQuote(); } }).catch(() => {}), 3 * 60 * 1000);
