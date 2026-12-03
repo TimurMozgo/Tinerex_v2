@@ -25,10 +25,10 @@
     @keyframes splash-loading{from{width:5%}to{width:88%}}
     @media(prefers-reduced-motion:reduce){.app-splash,.app-splash-fill{transition-duration:.01ms}.app-splash-fill{animation:none;width:88%}}
   </style>
-  <link rel="stylesheet" href="/styles.css?v=20261202d">
+  <link rel="stylesheet" href="/styles.css?v=20261203a">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="/case-audio.js" defer></script>
-  <script src="/app.js?v=20261202g" defer></script>
+  <script src="/app.js?v=20261203b" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -81,7 +81,7 @@
           <button class="asset" data-asset="TRUMP" type="button"><img class="coin coin-img" src="/assets/coins/trump.png" alt=""><span>TRUMP</span></button>
           <button class="asset" data-asset="DASH" type="button"><img class="coin coin-img" src="/assets/coins/dash.png" alt=""><span>DASH</span></button>
         </div>
-        <div class="rate-line"><span id="rate-label">Цена покупки на Binance</span><strong id="rate">—</strong></div>
+        <div class="rate-line"><span id="rate-label">Цена за 1 монету в USD</span><strong id="rate">—</strong></div>
         <label for="amount">Сколько хотите потратить</label><div class="input-wrap"><input id="amount" type="text" inputmode="decimal" maxlength="16" placeholder="Например, 1 000,50" autocomplete="off" spellcheck="false"><b>UAH</b></div>
         <div class="receive"><span>Вы получите примерно</span><strong id="receive">—</strong></div>
         <div id="network-field"><label for="network">Сеть для перевода USDT</label><select id="network"><option value="" selected disabled>Выберите сеть</option><option value="TRC20">TRC20 · Tron</option><option value="BEP20">BEP20 · BNB Smart Chain</option><option value="TON">TON</option></select><p id="network-hint" class="network-hint">Сеть должна совпадать с сетью кошелька получателя. Иначе перевод может быть потерян.</p></div>

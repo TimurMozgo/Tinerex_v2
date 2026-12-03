@@ -3,7 +3,6 @@ const validAssets = new Set(['USDT','DOGS','GRAM','TRUMP','DASH']);
 const fixedNetwork = {DOGS:'TON',GRAM:'TON',TRUMP:'SOL',DASH:'DASH'};
 const adminIds = env => new Set(String(env.ADMIN_IDS || '').split(',').map(id => id.trim()).filter(Boolean));
 const boxEnabled = env => env.BOX_ENABLED === '1';
-let priceCache = {at:0,prices:null};
 
 function bytesToHex(bytes) { return [...bytes].map(byte=>byte.toString(16).padStart(2,'0')).join(''); }
 function base64url(bytes) { return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
@@ -56,24 +55,14 @@ async function bot(env,method,body) {
   return data.result;
 }
 function validMoney(value) {return Number.isFinite(value) && value>0 && value<=10000000 && Math.abs(Math.round(value*100)-value*100)<1e-7;}
-async function marketPrices() {
-  if (priceCache.prices && Date.now()-priceCache.at<180000) return priceCache.prices;
-  const prices={USDT:{usd_price:1,source:'fixed',stale:false}};
-  await Promise.all(['DOGS','GRAM','TRUMP','DASH'].map(async asset=>{
-    try {
-      const response=await fetch(`https://api.binance.com/api/v3/ticker/bookTicker?symbol=${asset}USDT`,{signal:AbortSignal.timeout(7000)});
-      if (!response.ok) throw new Error('unavailable');
-      const price=Number((await response.json()).askPrice);
-      if (!(price>0)) throw new Error('invalid');
-      prices[asset]={usd_price:price,source:'Binance ask',stale:false};
-    } catch {prices[asset]=null;}
-  }));
-  priceCache={at:Date.now(),prices};
-  return prices;
-}
 async function rates(env) {
-  const [settings,prices]=await Promise.all([sheet(env,'settings',{}),marketPrices()]);
+  const settings=await sheet(env,'settings',{});
   if (!(settings.usdUahRate>0)) throw new Error('Курс UAH/USDT ещё не задан.');
+  const prices={USDT:{usd_price:1,source:'fixed',stale:false}};
+  for (const asset of ['DOGS','GRAM','TRUMP','DASH']) {
+    const price=Number(settings.assetPrices?.[asset]);
+    prices[asset]=Number.isFinite(price) && price>0 ? {usd_price:price,source:'admin',stale:false} : null;
+  }
   return {usdUahRate:settings.usdUahRate,sellUsdUah:settings.usdUahRate,cashbackPercent:settings.cashbackPercent || 0,starsUsdtPerStar:0.018,tinerexPerUah:10,prices,card:settings.card};
 }
 function quote(asset,uah,rate) {
@@ -112,7 +101,7 @@ async function webApi(request,env,path) {
     if (!adminIds(env).has(String(identity.user.id))) throw new Error('Нет доступа к админке.');
     if (path==='/api/admin/settings' && request.method==='GET') {
       const settings=await sheet(env,'settings',{});
-      return {card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent};
+      return {card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices};
     }
     if (path==='/api/admin/card' && request.method==='POST') {
       const input=await request.json();
@@ -127,6 +116,14 @@ async function webApi(request,env,path) {
       if (!Number.isFinite(value) || value<1 || value>1000 || Math.abs(value*100-Math.round(value*100))>1e-7) throw new Error('Введите курс от 1 до 1000, до двух знаков после запятой.');
       await sheet(env,'admin_setting',{adminId:identity.user.id,key:'USD_UAH_RATE',value:String(value)});
       return {rates:publicRates(await rates(env))};
+    }
+    if (path==='/api/admin/asset-price' && request.method==='POST') {
+      const input=await request.json();
+      const asset=String(input.asset || '');
+      const value=String(input.usdPrice || '').trim().replace(',','.');
+      if (!['DOGS','GRAM','TRUMP','DASH'].includes(asset) || !/^\d+(?:\.\d{1,10})?$/.test(value) || !(Number(value)>0) || Number(value)>1000000) throw new Error('Введите цену в USD больше нуля, до 10 знаков после запятой.');
+      const result=await sheet(env,'admin_setting',{adminId:identity.user.id,key:`ASSET_USD_${asset}`,value});
+      return {asset,usdPrice:Number(result.value)};
     }
     if (path==='/api/admin/pricing' && request.method==='POST') {
       const input=await request.json();

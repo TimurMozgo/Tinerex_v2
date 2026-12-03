@@ -17,11 +17,44 @@ function request(path,{method='GET',body,init=initData()}={}) {
 }
 const answer=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
 
+test('all displayed assets use manual admin prices',async()=>{
+  const originalFetch=globalThis.fetch;
+  const settings={usdUahRate:60,card:'1234567890123456',cashbackPercent:0,assetPrices:{DOGS:0.000025,GRAM:0.9,TRUMP:1,DASH:32}};
+  globalThis.fetch=async (input,options={})=>{
+    const url=String(input);
+    if (url.includes('script.google.com')) {
+      const signed=JSON.parse(JSON.parse(options.body).signed);
+      if (signed.action==='admin_setting') {
+        const asset=signed.payload.key.replace('ASSET_USD_','');
+        settings.assetPrices[asset]=Number(signed.payload.value);
+        return answer({ok:true,data:{value:signed.payload.value}});
+      }
+      return answer({ok:true,data:settings});
+    }
+    throw new Error(`Unexpected URL ${url}`);
+  };
+  try {
+    const rates=await (await worker.fetch(request('/api/rates'),env)).json();
+    for (const asset of ['DOGS','GRAM','TRUMP','DASH']) assert.equal(rates.prices[asset].source,'admin');
+    for (const asset of ['USDT','DOGS','GRAM','TRUMP','DASH']) {
+      const response=await worker.fetch(request(`/api/crypto/quote?asset=${asset}&uah=100`),env);
+      assert.equal(response.status,200,asset);
+      assert.ok((await response.json()).cryptoAmount>0,asset);
+    }
+    const denied=await worker.fetch(request('/api/admin/asset-price',{method:'POST',body:JSON.stringify({asset:'GRAM',usdPrice:'1.1'})}),env);
+    assert.equal(denied.status,403);
+    const saved=await worker.fetch(request('/api/admin/asset-price',{method:'POST',init:initData(6088315974),body:JSON.stringify({asset:'GRAM',usdPrice:'1,1'})}),env);
+    assert.equal((await saved.json()).usdPrice,1.1);
+    const updated=await (await worker.fetch(request('/api/rates'),env)).json();
+    assert.equal(updated.prices.GRAM.usd_price,1.1);
+  } finally {globalThis.fetch=originalFetch;}
+});
+
 test('Pages flow accepts a receipt and notifies client after admin rejection',async()=>{
   const originalFetch=globalThis.fetch,originalFile=globalThis.File;
   globalThis.File=File;
   const calls=[];
-  const settingsValue={usdUahRate:60,card:'1234 5678 9012 3456',cashbackPercent:0};
+  const settingsValue={usdUahRate:60,card:'1234 5678 9012 3456',cashbackPercent:0,assetPrices:{DOGS:0.000025,GRAM:0.9,TRUMP:1,DASH:32}};
   let order={id:'123456',public_code:'123456',user_id:'123456789',username:'client_name',first_name:'Client',asset:'STARS',network:'TELEGRAM',uah_amount:100,crypto_amount:92,recipient:'@friend_name',card_number:'1234 5678 9012 3456',status:'pending_payment',created_at:new Date().toISOString()};
   globalThis.fetch=async (input,options={})=>{
     const url=String(input);

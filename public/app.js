@@ -23,9 +23,10 @@ let rewardActive = null;
 const rewardQueue = [];
 let adminReceiptUrl = null;
 const fixedNetworks = { DOGS:'TON', GRAM:'TON', TRUMP:'SOL', DASH:'DASH' };
+const manualPriceAssets = ['DOGS','GRAM','TRUMP','DASH'];
 const labels = { pending_payment: 'Ожидает оплаты', waiting_admin: 'На проверке', completed: 'Выполнена', rejected: 'Отклонена' };
 const fmt = (n, digits = 2) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: digits });
-const fmtRate = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 6 });
+const fmtRate = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 10 });
 const fmtGram = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 9 });
 const fmtCrypto = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 8 });
 const fmtTinerex = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
@@ -100,9 +101,9 @@ function updateQuote() {
   const current = state.rates.prices[asset];
   const price = current?.stale ? null : current?.usd_price;
   const amount = parseUah($('amount').value);
-  $('rate-label').textContent = asset === 'GRAM' ? 'Цена GRAM/USDT на Binance' : 'Цена покупки на Binance';
-  $('rate-status').textContent = current?.stale || !current ? '● Курс недоступен' : '● Курсы онлайн';
-  $('rate').textContent = price ? `1 ${asset} ≈ $${fmtRate(price)}` : current?.stale ? 'Курс устарел' : 'Курс недоступен';
+  $('rate-label').textContent = asset === 'USDT' ? 'Цена USDT' : 'Цена за 1 монету в USD';
+  $('rate-status').textContent = current?.stale || !current ? '● Цена не задана' : '● Цена задана';
+  $('rate').textContent = price ? `1 ${asset} = $${fmtRate(price)}` : 'Цена не задана';
   const result = calculateQuote(asset, amount);
   $('receive').textContent = result > 0 ? `${fmtCrypto(result)} ${asset}` : '—';
 }
@@ -149,6 +150,28 @@ function setupAdminSections() {
   });
   const anchor = root.querySelector('.page-title');
   for (const section of sections.filter(item => ['admin-orders-section','admin-case-withdrawals-section','admin-prizes-section'].includes(item.id)).reverse()) anchor.after(section);
+}
+function setupAssetPriceControls() {
+  const card=document.createElement('div');
+  card.className='glass';
+  card.innerHTML=`<h2>Цены криптовалют</h2><p class="muted">Укажите вашу цену в USD за 1 монету. Сумму в гривнах приложение рассчитает по курсу UAH/USDT выше. Новая цена действует для новых заявок.</p>${manualPriceAssets.map(asset=>`<div class="admin-asset-price-row"><label for="admin-asset-price-${asset}">${asset} · USD за 1</label><div class="input-wrap"><input id="admin-asset-price-${asset}" type="text" inputmode="decimal" autocomplete="off" placeholder="Цена в USD"></div><button class="secondary" data-save-asset-price="${asset}" type="button">Сохранить ${asset}</button></div>`).join('')}`;
+  $('admin-rate').closest('.glass').after(card);
+  for (const asset of manualPriceAssets) {
+    const input=$(`admin-asset-price-${asset}`);
+    input.addEventListener('input',()=>{input.dataset.dirty='true';});
+    card.querySelector(`[data-save-asset-price="${asset}"]`).addEventListener('click',async event=>{
+      const button=event.currentTarget;
+      button.disabled=true;
+      try {
+        const data=await api('/admin/asset-price',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset,usdPrice:input.value.trim()})});
+        input.value=String(data.usdPrice);
+        delete input.dataset.dirty;
+        state.rates.prices[asset]={usd_price:data.usdPrice,source:'admin',stale:false};
+        updateQuote();
+        notice(`Цена ${asset} сохранена.`);
+      } catch(error) {notice(error.message,true);} finally {button.disabled=false;}
+    });
+  }
 }
 function setupPagesAdmin() {
   if (!pagesMode) return;
@@ -452,9 +475,8 @@ function renderAdminCasePrizes(pools) {
 async function refreshAdmin() {
   if (!state?.isAdmin) return;
   if (pagesMode) {
-    const settings=await api('/admin/settings');
-    const box=await api('/admin/box');
-    for (const [id,value] of [['admin-card',settings.card],['admin-rate',settings.usdUahRate],['admin-cashback',settings.cashbackPercent],...paidBoxIds.map(id=>[`admin-cost-${id}`,(box.costs?.[id] || 0)/10]),...prizeAssets.map(asset=>[`admin-min-${asset}`,box.minimums?.[asset] || ''])]) {
+    const [settings,box]=await Promise.all([api('/admin/settings'),api('/admin/box')]);
+    for (const [id,value] of [['admin-card',settings.card],['admin-rate',settings.usdUahRate],['admin-cashback',settings.cashbackPercent],...manualPriceAssets.map(asset=>[`admin-asset-price-${asset}`,settings.assetPrices?.[asset] || '']),...paidBoxIds.map(id=>[`admin-cost-${id}`,(box.costs?.[id] || 0)/10]),...prizeAssets.map(asset=>[`admin-min-${asset}`,box.minimums?.[asset] || ''])]) {
       const input=$(id);
       if (document.activeElement!==input && input.dataset.dirty!=='true') input.value=value;
     }
@@ -479,6 +501,7 @@ async function refreshAdmin() {
     ['admin-card', data.card],
     ['admin-rate', data.rates.usdUahRate],
     ['admin-cashback', data.rates.cashbackPercent],
+    ...manualPriceAssets.map(asset => [`admin-asset-price-${asset}`,data.rates.prices?.[asset]?.usd_price || '']),
     ...paidBoxIds.map(id => [`admin-cost-${id}`, (data.caseCosts?.[id] || 0) / 10]),
     ...prizeAssets.map(asset => [`admin-min-${asset}`, data.caseMinimums?.[asset] || ''])
   ]) {
@@ -772,6 +795,7 @@ const isTextField = element => element?.matches?.('textarea,input:not([type="fil
 document.addEventListener('focusin', event => { if (isTextField(event.target)) document.body.classList.add('keyboard-open'); });
 document.addEventListener('focusout', () => requestAnimationFrame(() => { if (!isTextField(document.activeElement)) document.body.classList.remove('keyboard-open'); }));
 $('box-done').addEventListener('click',async()=>{ if (!boxOpening) return; const button=$('box-done'); button.disabled=true; try { const data=await api(`/cases/${boxOpening.id}/wallet`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('box-wallet').value.trim()})}); state.case=data.status; renderCase(data.status); notice(`Адрес привязан к выигрышу #${boxOpening.id}. Приз ожидает выдачи.`); closeBox(); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
+setupAssetPriceControls();
 setupAdminSections();
 setupPagesAdmin();
 setupAccountSheets();
@@ -797,4 +821,3 @@ refresh().then(() => {
 });
 setInterval(() => { if (!document.hidden && state) { refresh().catch(() => {}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(() => {}); } }, 60000);
 document.addEventListener('visibilitychange',()=>{if (!document.hidden && state) { refresh().catch(()=>{}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(()=>{}); }});
-setInterval(() => api('/rates').then(rates => { if (state) { state.rates = rates; updateQuote(); updateStarsQuote(); } }).catch(() => {}), 3 * 60 * 1000);

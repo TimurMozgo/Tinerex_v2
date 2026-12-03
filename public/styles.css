@@ -297,4 +297,7 @@ html,body{background:var(--bg)}body{background:radial-gradient(circle at 75% 2%,
 .tabbar{transition:opacity .2s ease,transform .2s ease}
 .keyboard-open .tabbar{opacity:0;pointer-events:none;transform:translate(-50%,calc(100% + 12px))}
 button,a,input,select,textarea,[role="button"]{-webkit-tap-highlight-color:transparent}
+.admin-asset-price-row{padding:11px 0 15px;border-top:1px solid rgba(164,193,241,.16)}
+.admin-asset-price-row label{margin:0 0 8px}
+.admin-asset-price-row .secondary{margin-top:9px;min-height:44px}
 

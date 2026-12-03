@@ -49,6 +49,17 @@ function backend() {
   return {call,sheets};
 }
 
+test('only admins can change manual crypto prices in the settings sheet',()=>{
+  const {call,sheets}=backend();
+  const initial=call('settings',{}).data.assetPrices;
+  assert.ok(initial.DOGS>0 && initial.GRAM>0 && initial.TRUMP>0 && initial.DASH>0);
+  assert.equal(call('admin_setting',{adminId:'123456789',key:'ASSET_USD_GRAM',value:'1.1'}).ok,false);
+  assert.equal(call('admin_setting',{adminId:'6088315974',key:'ASSET_USD_GRAM',value:'-1'}).ok,false);
+  assert.equal(call('admin_setting',{adminId:'6088315974',key:'ASSET_USD_GRAM',value:'1.1'}).data.value,'1.1');
+  assert.equal(call('settings',{}).data.assetPrices.GRAM,1.1);
+  assert.equal(sheets.get('TinerEX Настройки').rows.filter(row=>row[0]==='ASSET_USD_GRAM').length,1);
+});
+
 test('sheet is the source of truth and decisions are one-time',()=>{
   const {call,sheets}=backend();
   const user={id:123456789,username:'client_name',first_name:'Client'};

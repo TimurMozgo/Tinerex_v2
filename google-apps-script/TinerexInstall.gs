@@ -111,7 +111,7 @@ function pagesRows_(sheet, width) {
 function pagesSettings_() {
   const sheet = pagesSheet_('TinerEX Настройки',['Параметр','Значение']);
   const rows = pagesRows_(sheet,2);
-  const defaults = [['USD_UAH_RATE','60'],['MY_BANK_CARD',''],['CASHBACK_PERCENT','2']];
+  const defaults = [['USD_UAH_RATE','60'],['MY_BANK_CARD',''],['CASHBACK_PERCENT','2'],['ASSET_USD_DOGS','0.00002538'],['ASSET_USD_GRAM','0.897'],['ASSET_USD_TRUMP','0.873'],['ASSET_USD_DASH','33.12']];
   for (const [key,value] of defaults) if (!rows.some(row=>row[0]===key)) sheet.appendRow([key,value]);
   return Object.fromEntries(pagesRows_(sheet,2).map(row=>[row[0],row[1]]));
 }
@@ -228,11 +228,12 @@ function boxStatus_(id) {
 function pagesAction_(action,p) {
   if (action==='admin_setting') return pagesLock_(()=>{
     if (!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
-    if (!['USD_UAH_RATE','MY_BANK_CARD','CASHBACK_PERCENT'].includes(p.key)) throw new Error('invalid setting');
+    if (!['USD_UAH_RATE','MY_BANK_CARD','CASHBACK_PERCENT','ASSET_USD_DOGS','ASSET_USD_GRAM','ASSET_USD_TRUMP','ASSET_USD_DASH'].includes(p.key)) throw new Error('invalid setting');
     const value=String(p.value || '').trim();
     if (p.key==='USD_UAH_RATE' && (!(Number(value)>=1) || Number(value)>1000)) throw new Error('invalid rate');
     if (p.key==='MY_BANK_CARD' && !/^\d{16,19}$/.test(value)) throw new Error('invalid card');
     if (p.key==='CASHBACK_PERCENT' && (!Number.isFinite(Number(value)) || Number(value)<0 || Number(value)>=50)) throw new Error('invalid cashback');
+    if (p.key.indexOf('ASSET_USD_')===0 && (!/^\d+(?:\.\d{1,10})?$/.test(value) || !(Number(value)>0) || Number(value)>1000000)) throw new Error('invalid asset price');
     pagesSettings_();
     const sheet=pagesSheet_('TinerEX Настройки',['Параметр','Значение']);
     const index=pagesRows_(sheet,2).findIndex(row=>row[0]===p.key);
@@ -242,7 +243,7 @@ function pagesAction_(action,p) {
   });
   if (action==='settings') {
     const settings=pagesSettings_();
-    return {usdUahRate:Number(settings.USD_UAH_RATE),card:settings.MY_BANK_CARD || '',cashbackPercent:Number(settings.CASHBACK_PERCENT || 0)};
+    return {usdUahRate:Number(settings.USD_UAH_RATE),card:settings.MY_BANK_CARD || '',cashbackPercent:Number(settings.CASHBACK_PERCENT || 0),assetPrices:{DOGS:Number(settings.ASSET_USD_DOGS),GRAM:Number(settings.ASSET_USD_GRAM),TRUMP:Number(settings.ASSET_USD_TRUMP),DASH:Number(settings.ASSET_USD_DASH)}};
   }
   if (action==='bootstrap') {
     const user=pagesLock_(()=>pagesUser_(p.user,p.startParam));
