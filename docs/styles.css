@@ -292,8 +292,8 @@ html,body{background:var(--bg)}body{background:radial-gradient(circle at 75% 2%,
 .tabbar .box-nav:disabled .box-nav-circle{opacity:.9;filter:saturate(.75);border-color:rgba(189,179,211,.46);box-shadow:inset 0 1px rgba(255,255,255,.13),0 6px 16px rgba(4,2,22,.35)}
 .tabbar .box-nav:disabled:active{transform:none}
 .tabbar .box-nav-circle{position:relative}
-.tabbar .box-nav-circle svg{width:37px!important;height:37px!important;transform:translateY(-7px);filter:drop-shadow(0 3px 3px rgba(3,10,26,.45))}
-.box-nav-soon{position:absolute;bottom:6px;left:50%;z-index:1;transform:translateX(-50%);padding:3px 7px;border:1px solid rgba(204,226,255,.42);border-radius:999px;background:linear-gradient(145deg,#32304f,#22243f);box-shadow:0 3px 9px rgba(8,6,27,.55),inset 0 1px rgba(255,255,255,.16);color:#e5e9ff;font-size:9px;font-weight:750;letter-spacing:.2px;line-height:1;white-space:nowrap}
+.tabbar .box-nav-circle svg{width:40px!important;height:40px!important;transform:none;color:#ffe3a0;filter:drop-shadow(0 2px 4px rgba(255,174,56,.28))}
+.box-nav-soon{position:absolute;top:-5px;right:-13px;z-index:1;padding:3px 7px;border:1px solid rgba(204,226,255,.42);border-radius:999px;background:linear-gradient(145deg,#32304f,#22243f);box-shadow:0 3px 9px rgba(8,6,27,.55),inset 0 1px rgba(255,255,255,.16);color:#e5e9ff;font-size:9px;font-weight:750;letter-spacing:.2px;line-height:1;white-space:nowrap}
 .tabbar{transition:opacity .2s ease,transform .2s ease}
 .keyboard-open .tabbar{opacity:0;pointer-events:none;transform:translate(-50%,calc(100% + 12px))}
 button,a,input,select,textarea,[role="button"]{-webkit-tap-highlight-color:transparent}

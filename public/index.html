@@ -25,10 +25,10 @@
     @keyframes splash-loading{from{width:5%}to{width:88%}}
     @media(prefers-reduced-motion:reduce){.app-splash,.app-splash-fill{transition-duration:.01ms}.app-splash-fill{animation:none;width:88%}}
   </style>
-  <link rel="stylesheet" href="/styles.css?v=20261203a">
+  <link rel="stylesheet" href="/styles.css?v=20261205b">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="/case-audio.js" defer></script>
-  <script src="/app.js?v=20261205c" defer></script>
+  <script src="/app.js?v=20261205d" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -151,7 +151,7 @@
     <div id="box-player" class="box-player hidden" role="dialog" aria-modal="true" aria-label="Открытие бокса"><iframe id="box-frame" title="3D-бокс" allow="autoplay"></iframe><div id="box-reveal" class="box-reveal hidden" aria-live="polite"><div class="box-reveal-coin"><span id="box-reveal-coin-symbol">N</span></div><small>ТВОЙ ПРИЗ</small><strong id="box-reveal-prize"></strong></div><button id="box-sound" class="box-sound" type="button" aria-label="Выключить звук" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4ZM17 9a5 5 0 0 1 0 6M19.5 6a9 9 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="box-close" class="box-close" type="button" aria-label="Закрыть">×</button><div id="box-result" class="box-result hidden"><strong id="box-prize"></strong><div id="box-credited"><span>Приз добавлен в ваш бонусный баланс.</span><button id="box-account" class="primary" type="button">Посмотреть баланс</button></div><div id="box-legacy-claim" class="hidden"><span id="box-recipient-note">Адрес будет закреплён за этим выигрышем.</span><label for="box-wallet">Адрес TON для получения</label><div class="input-wrap"><input id="box-wallet" type="text" placeholder="UQ... или EQ..." autocomplete="off"></div><button id="box-done" class="primary" type="button">Подтвердить адрес</button></div></div></div>
     <nav class="tabbar" aria-label="Основная навигация">
       <button id="tab-exchange" class="active" type="button"><span class="nav-orb"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Главная</button>
-      <button id="tab-box" class="box-nav" type="button" disabled aria-disabled="true" aria-label="Бокс — скоро"><span class="box-nav-circle"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M5 16.5 20 11l15 5.5-15 6L5 16.5Z" fill="#bcecff" stroke="#ebf9ff" stroke-width="1.5" stroke-linejoin="round"/><path d="M5 16.5 20 22.5v13L7 30.5a3 3 0 0 1-2-2.8V16.5Z" fill="#3767a9" stroke="#a1d9f8" stroke-width="1.5" stroke-linejoin="round"/><path d="M35 16.5 20 22.5v13l13-5a3 3 0 0 0 2-2.8V16.5Z" fill="#184277" stroke="#8bcdf5" stroke-width="1.5" stroke-linejoin="round"/><path d="m14 13.2 15 5.6v5.5l-4 1.5v-5.5l-15-5.6" fill="#59dfff" stroke="#e4fbff" stroke-width="1.2" stroke-linejoin="round"/><path d="M7 27.5 18 32m15-4.5L22 32" stroke="#9cdaff" stroke-opacity=".55" stroke-width="1.2" stroke-linecap="round"/></svg><span class="box-nav-soon">Скоро</span></span>Бокс</button>
+      <button id="tab-box" class="box-nav" type="button" disabled aria-disabled="true" aria-label="Удача — скоро"><span class="box-nav-circle"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16h26v7H7z" fill="rgba(255,225,140,.16)"/><path d="M9.5 23v11h21V23M20 16v18"/><path d="M20 16c-4 0-8.5-2.4-8.5-6.4a4.1 4.1 0 0 1 7-2.8C19.7 8 20 11.2 20 16Zm0 0c4 0 8.5-2.4 8.5-6.4a4.1 4.1 0 0 0-7-2.8C20.3 8 20 11.2 20 16Z"/></svg><span class="box-nav-soon">Скоро</span></span>Удача</button>
       <button id="tab-account" type="button"><span class="nav-orb"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Кабинет</button>
     </nav>
   </main>

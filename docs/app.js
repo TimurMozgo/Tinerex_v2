@@ -283,7 +283,7 @@ async function refresh() {
   $('admin-panel').classList.toggle('hidden', !state.isAdmin);
   $('tab-box').disabled = !state.boxEnabled;
   $('tab-box').setAttribute('aria-disabled', String(!state.boxEnabled));
-  $('tab-box').setAttribute('aria-label', state.boxEnabled ? 'Бокс' : 'Бокс — скоро');
+  $('tab-box').setAttribute('aria-label', state.boxEnabled ? 'Удача' : 'Удача — скоро');
   $('tab-box').querySelector('.box-nav-soon').classList.toggle('hidden',state.boxEnabled);
   $('reward-box').firstChild.textContent = state.boxEnabled ? 'К боксам ' : 'В кабинет ';
   renderCase(state.case);
