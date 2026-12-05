@@ -17,6 +17,25 @@ function request(path,{method='GET',body,init=initData()}={}) {
 }
 const answer=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
 
+test('case prize endpoint exposes only current pools to authenticated users',async()=>{
+  const originalFetch=globalThis.fetch;
+  const pools={daily:[{asset:'NIKO',amount:5,weight:45},{asset:'DOGS',amount:1,weight:40},{asset:'GRAM',amount:0.001,weight:15}]};
+  globalThis.fetch=async (input,options={})=>{
+    assert.match(String(input),/script\.google\.com/);
+    const signed=JSON.parse(JSON.parse(options.body).signed);
+    assert.equal(signed.action,'case_admin');
+    assert.equal(signed.payload.adminId,6088315974);
+    return answer({ok:true,data:{pools,withdrawals:[{payout_address:'private'}],costs:{spark:500}}});
+  };
+  try {
+    const unauthenticated=await worker.fetch(request('/api/cases/prizes',{init:''}),{...env,BOX_ENABLED:'1'});
+    assert.notEqual(unauthenticated.status,200);
+    const response=await worker.fetch(request('/api/cases/prizes'),{...env,BOX_ENABLED:'1'});
+    assert.equal(response.status,200);
+    assert.deepEqual(await response.json(),{pools});
+  } finally {globalThis.fetch=originalFetch;}
+});
+
 test('all displayed assets use live spot ask prices, with Gate fallback for DASH',async()=>{
   const originalFetch=globalThis.fetch;
   const created=[];

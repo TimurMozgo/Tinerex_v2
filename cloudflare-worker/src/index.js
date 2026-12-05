@@ -196,6 +196,13 @@ async function webApi(request,env,path) {
     if (!boxEnabled(env)) throw new Error('Бокс временно недоступен.');
     return sheet(env,'case_status',{userId:identity.user.id});
   }
+  if (path==='/api/cases/prizes' && request.method==='GET') {
+    if (!boxEnabled(env)) throw new Error('Бокс временно недоступен.');
+    const adminId=Number(adminIds(env).values().next().value);
+    if (!Number.isSafeInteger(adminId)) throw new Error('Призы пока недоступны.');
+    const settings=await sheet(env,'case_admin',{adminId});
+    return {pools:settings.pools};
+  }
   if (path==='/api/cases/open' && request.method==='POST') {
     if (!boxEnabled(env)) throw new Error('Бокс временно недоступен.');
     const input=await request.json();

@@ -33,8 +33,9 @@ const fmtCrypto = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits
 const fmtTinerex = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
 const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда' };
 const paidBoxIds = ['spark','pulse','legend'];
-const boxPoolNotes = { daily:'Открой «Сияние» — и узнай, какой приз ждёт тебя сегодня!', spark:'Зажги «Искру» — вдруг редкий приз окажется твоим!', pulse:'Открой «Импульс» — твой редкий приз может быть здесь!', legend:'«Легенда» ждёт: попробуй сорвать главный приз!' };
 const prizeAssets = ['NIKO','DOGS','GRAM'];
+const caseImages = {daily:'spark-white-front.jpg',spark:'spark-front.jpg',pulse:'pulse-front.jpg',legend:'legend-front.jpg'};
+let casePrizePools = null;
 const prizeAmount = value => Number(value || 0).toLocaleString('ru-RU',{maximumFractionDigits:6});
 function parseUah(raw) { const cleaned = raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,2})?$/.test(cleaned)) return null; const value = Number(cleaned.replace(',','.')); return Number.isFinite(value) && value > 0 && value <= 10000000 ? value : null; }
 function parseCoins(raw) { const cleaned=raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,8})?$/.test(cleaned)) return null; const value=Number(cleaned.replace(',','.')); return Number.isFinite(value) && value>0 && value<=10000000000 ? value : null; }
@@ -378,11 +379,12 @@ function renderCase(data) {
     option.classList.toggle('selected', selectedBoxId === id);
     option.setAttribute('aria-pressed', String(selectedBoxId === id));
   }
-  $('box-pool-note').textContent = boxPoolNotes[selectedBoxId];
-  $('open-box').disabled = selectedBoxId === 'daily' ? !useFree && !useBonus : (data.florcoin_balance_tenths || 0) < cost;
-  $('open-box').textContent = useFree ? 'Открыть бесплатно' : useBonus ? 'Потратить бонусное открытие' : selectedBoxId === 'daily' ? '' : `Открыть за ${fmtTinerex(cost/10)} Tinerex`;
-  $('open-box').classList.toggle('is-countdown', selectedBoxId === 'daily' && !useFree && !useBonus);
-  $('box-next').textContent = '';
+  $('open-box').disabled = !casePrizePools?.[selectedBoxId] || (selectedBoxId === 'daily' ? !useFree && !useBonus : (data.florcoin_balance_tenths || 0) < cost);
+  $('open-box').textContent = 'Испытать удачу';
+  $('box-next').textContent = selectedBoxId === 'daily' ? (useFree ? 'Бесплатное открытие доступно' : useBonus ? 'Доступно бонусное открытие' : 'Следующее открытие после таймера') : `Стоимость: ${fmtTinerex(cost/10)} Tinerex`;
+  $('case-prizes-countdown').classList.toggle('hidden', selectedBoxId !== 'daily');
+  $('case-sheet-title').textContent = boxNames[selectedBoxId];
+  $('case-sheet-image').src = `./cases/cards/${caseImages[selectedBoxId]}`;
   updateDailyCountdown();
   renderPrizeBalances(data);
   const host = $('box-history'); host.replaceChildren();
@@ -393,16 +395,51 @@ function renderCase(data) {
 function updateDailyCountdown() {
   if (selectedBoxId !== 'daily' || !state?.case) return;
   const data = state.case;
-  if (data.bonus_opens > 0 || !$('open-box').classList.contains('is-countdown')) return;
+  const label=$('case-countdown-label'), value=$('case-countdown-value');
   const seconds = Math.max(0, Math.ceil((data.next_free_at - Date.now() - caseClockOffsetMs) / 1000));
-  if (!seconds) { renderCase(data); return; }
+  if (!seconds) { label.textContent='Бесплатный бокс'; value.textContent='Можно открыть сейчас'; $('open-box').disabled=!casePrizePools?.daily; $('box-next').textContent='Бесплатное открытие доступно'; return; }
+  if (data.bonus_opens > 0) { label.textContent='Бонусное открытие доступно'; } else { label.textContent='До бесплатного открытия'; }
   const hours = String(Math.floor(seconds / 3600)).padStart(2, '0');
   const minutes = String(Math.floor(seconds % 3600 / 60)).padStart(2, '0');
   const remainder = String(seconds % 60).padStart(2, '0');
-  $('open-box').textContent = `До открытия · ${hours}:${minutes}:${remainder}`;
+  value.textContent = `${hours}:${minutes}:${remainder}`;
 }
 setInterval(updateDailyCountdown, 1000);
 async function refreshCase() { const data = await api('/cases/daily'); if (state) { state.case = data; renderCase(data); } }
+function renderCasePrizes() {
+  const host=$('case-prizes-list'); host.replaceChildren();
+  const prizes=casePrizePools?.[selectedBoxId];
+  if (!Array.isArray(prizes) || !prizes.length) { host.textContent='Не удалось загрузить состав призов. Откройте карточку ещё раз.'; return; }
+  for (const prize of prizes) {
+    const asset=String(prize.asset || '').toUpperCase();
+    if (!prizeAssets.includes(asset)) continue;
+    const row=document.createElement('div'); row.className=`case-prize case-prize-${asset.toLowerCase()}`;
+    const icon=document.createElement('img'); icon.src=`./assets/coins/${asset.toLowerCase()}.${asset==='DOGS'?'jpg':'png'}`; icon.alt=''; icon.width=54; icon.height=54; icon.loading='lazy';
+    const description=document.createElement('div'); description.className='case-prize-copy';
+    const name=document.createElement('strong'); name.textContent=asset;
+    const amount=document.createElement('span'); amount.textContent=`${prizeAmount(prize.amount)} ${asset}`;
+    description.append(name,amount);
+    const odds=document.createElement('b'); odds.textContent=`${prize.weight}%`;
+    row.append(icon,description,odds); host.append(row);
+  }
+}
+let caseSheetReturnFocus=null;
+async function openCaseSheet() {
+  caseSheetReturnFocus=document.activeElement;
+  document.body.classList.add('sheet-open');
+  showOverlay($('case-sheet'));
+  $('case-sheet-close').focus();
+  $('case-prizes-list').textContent='Загружаем призы…';
+  $('open-box').disabled=true;
+  try { const result=await api('/cases/prizes'); casePrizePools=result.pools; renderCasePrizes(); if(state?.case) renderCase(state.case); }
+  catch(error) { casePrizePools=null; $('case-prizes-list').textContent='Не удалось загрузить призы. Закройте карточку и откройте снова.'; notice(error.message,true); }
+}
+function closeCaseSheet() {
+  if ($('case-sheet').classList.contains('hidden')) return;
+  hideOverlay($('case-sheet'),()=>{document.body.classList.remove('sheet-open');caseSheetReturnFocus?.focus?.();});
+}
+$('case-sheet-close').addEventListener('click',closeCaseSheet);
+$('case-sheet-backdrop').addEventListener('click',closeCaseSheet);
 function adminButton(label, action, className = '') { const button = document.createElement('button'); button.type = 'button'; button.className = `admin-action ${className}`; button.textContent = label; button.addEventListener('click', action); return button; }
 const reputationLabels = { neutral:'Без оценки', trusted:'Надёжный', watch:'Проверять', blocked:'Не обслуживать' };
 function adminCustomerProfile(order) {
@@ -807,6 +844,7 @@ document.querySelectorAll('[data-box-id]').forEach(button => {
     button.classList.remove('spring');
     void button.offsetWidth;
     button.classList.add('spring');
+    openCaseSheet();
   });
   button.addEventListener('animationend', event => { if (event.animationName === 'box-spring') button.classList.remove('spring'); });
 });
@@ -814,7 +852,7 @@ $('open-box').addEventListener('click', async () => {
   const button=$('open-box'); button.disabled=true;
   caseAudio.unlock();
   const requestId=crypto.randomUUID();
-  try { const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})}); state.case=result.status; renderCase(result.status); boxOpening=result.opening; $('box-prize').textContent=`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-prize').textContent=`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-coin-symbol').textContent={NIKO:'N',DOGS:'Ð',GRAM:'G'}[result.opening.prize_asset] || 'N'; $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); showOverlay($('box-player')); const index = ({daily:1,spark:1,pulse:2,legend:4}[result.opening.box_id] ?? 0); $('box-frame').src=`./cases/three/index.html?embed=1&case=${index}&v=20261202e`; }
+  try { const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})}); closeCaseSheet(); state.case=result.status; renderCase(result.status); boxOpening=result.opening; $('box-prize').textContent=`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-prize').textContent=`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-coin-symbol').textContent={NIKO:'N',DOGS:'Ð',GRAM:'G'}[result.opening.prize_asset] || 'N'; $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); showOverlay($('box-player')); const index = ({daily:1,spark:1,pulse:2,legend:4}[result.opening.box_id] ?? 0); $('box-frame').src=`./cases/three/index.html?embed=1&case=${index}&v=20261202e`; }
   catch(error) { notice(error.message,true); await refreshCase().catch(()=>{}); }
 });
 $('box-frame').addEventListener('load',()=>{ try { const style=$('box-frame').contentDocument.createElement('style'); style.textContent='#result{display:none!important}'; $('box-frame').contentDocument.head.append(style); } catch {} });
