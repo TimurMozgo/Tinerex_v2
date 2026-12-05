@@ -4,7 +4,7 @@ const fixedNetwork = {DOGS:'TON',GRAM:'TON',TRUMP:'SOL',DASH:'DASH'};
 const adminIds = env => new Set(String(env.ADMIN_IDS || '').split(',').map(id => id.trim()).filter(Boolean));
 const boxEnabled = env => env.BOX_ENABLED === '1';
 const marketAssets = ['DOGS','GRAM','TRUMP','DASH'];
-let marketCache = {until:0,prices:null,inflight:null};
+let marketCache = {until:0,prices:null,inflight:null,errors:{}};
 
 function bytesToHex(bytes) { return [...bytes].map(byte=>byte.toString(16).padStart(2,'0')).join(''); }
 function base64url(bytes) { return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
@@ -61,19 +61,26 @@ async function marketPrices() {
   if (marketCache.prices && Date.now()<marketCache.until) return marketCache.prices;
   if (marketCache.inflight) return marketCache.inflight;
   marketCache.inflight=(async()=>{
-    const prices={};
+    const prices={},errors={};
     await Promise.all(marketAssets.map(async asset=>{
-      const symbol=`${asset}USDT`;
-      try {
-        const response=await fetch(`https://data-api.binance.vision/api/v3/ticker/bookTicker?symbol=${symbol}`,{signal:AbortSignal.timeout(6500)});
-        if (!response.ok) throw new Error(`Binance HTTP ${response.status}`);
-        const ticker=await response.json();
-        const price=Number(ticker.askPrice);
-        if (ticker.symbol!==symbol || !Number.isFinite(price) || price<=0) throw new Error('Invalid Binance ticker');
-        prices[asset]={usd_price:price,source:'Binance',stale:false,updated_at:Date.now()};
-      } catch {prices[asset]=null;}
+      const sources=[
+        {name:'Bybit',url:`https://api.bybit.com/v5/market/tickers?category=spot&symbol=${asset}USDT`,read:data=>data.retCode===0 && data.result?.category==='spot' && data.result.list?.[0]?.symbol===`${asset}USDT` && data.result.list[0].ask1Price},
+        {name:'Gate',url:`https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${asset}_USDT`,read:data=>Array.isArray(data) && data[0]?.currency_pair===`${asset}_USDT` && data[0].lowest_ask},
+        {name:'MEXC',url:`https://api.mexc.com/api/v3/ticker/bookTicker?symbol=${asset}USDT`,read:data=>data.symbol===`${asset}USDT` && data.askPrice}
+      ];
+      for (const source of sources) {
+        try {
+          const response=await fetch(source.url,{signal:AbortSignal.timeout(5000)});
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const price=Number(source.read(await response.json()));
+          if (!Number.isFinite(price) || price<=0) throw new Error('No valid spot ask');
+          prices[asset]={usd_price:price,source:source.name,stale:false,updated_at:Date.now()};
+          break;
+        } catch(error) {errors[`${asset}_${source.name}`]=String(error.message || error).slice(0,120);}
+      }
+      if (!prices[asset]) prices[asset]=null;
     }));
-    marketCache={prices,until:Date.now()+(Object.values(prices).every(Boolean)?180000:30000),inflight:null};
+    marketCache={prices,errors,until:Date.now()+(Object.values(prices).every(Boolean)?180000:30000),inflight:null};
     return prices;
   })();
   return marketCache.inflight;
@@ -363,6 +370,9 @@ export default {
         if (request.method!=='POST' || request.headers.get('X-Telegram-Bot-Api-Secret-Token')!==env.TELEGRAM_WEBHOOK_SECRET) return bad('forbidden',403);
         await webhook(await request.json(),env);
         return json({ok:true});
+      }
+      if (url.pathname==='/market/health' && request.method==='GET') {
+        return json({prices:await marketPrices(),errors:marketCache.errors,checked_at:Date.now()});
       }
       if (request.headers.get('Origin')!==env.FRONTEND_ORIGIN) return bad('forbidden',403,headers);
       const result=await webApi(request,env,url.pathname);
