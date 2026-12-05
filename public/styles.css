@@ -103,7 +103,7 @@ html,body{background:var(--bg)}body{background:radial-gradient(circle at 75% 2%,
 .box-meta strong{color:#f8dc9d}
 .box-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:17px}
 .box-option{--box-accent:#39bdff;--box-tilt:0deg;position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;width:100%;min-height:0;overflow:hidden;padding:0;border:1px solid color-mix(in srgb,var(--box-accent) 47%,#435069);border-radius:19px;background:radial-gradient(ellipse at 50% 76%,color-mix(in srgb,var(--box-accent) 36%,transparent),transparent 76%),linear-gradient(180deg,#101626,#171628);color:#f8fafc;text-align:left;transform:perspective(700px) rotateY(var(--box-tilt)) rotateX(3deg);box-shadow:inset 0 2px 1px rgba(255,255,255,.18),inset 0 -6px 9px rgba(0,0,0,.37),0 5px 0 color-mix(in srgb,var(--box-accent) 16%,#0b0a1c),0 17px 24px -9px rgba(0,0,0,.7),0 20px 30px -20px color-mix(in srgb,var(--box-accent) 55%,transparent);transition:transform .3s cubic-bezier(.2,.9,.3,1),border-color .3s,box-shadow .3s;will-change:transform}
-.box-option-spark{--box-tilt:-5deg;--box-image:url('/cases/cards/spark.jpg')}.box-option-pulse{--box-accent:#c280ff;--box-image:url('/cases/cards/pulse.jpg')}.box-option-legend{--box-accent:#f4be63;--box-tilt:5deg;--box-image:url('/cases/cards/legend.jpg')}
+.box-option-spark{--box-tilt:-5deg;--box-image:url('/cases/cards/spark-front.jpg')}.box-option-pulse{--box-accent:#c280ff;--box-image:url('/cases/cards/pulse-front.jpg')}.box-option-legend{--box-accent:#f4be63;--box-tilt:5deg;--box-image:url('/cases/cards/legend-front.jpg')}
 .box-option::before{content:"";position:absolute;z-index:0;inset:38% -35% -15%;background:var(--box-image) center bottom/135% auto no-repeat;transform:scaleY(-1);opacity:.65;filter:blur(1px);mask-image:linear-gradient(to bottom,transparent,#000 24%,#000 63%,transparent 100%);pointer-events:none}
 .box-option img{position:relative;z-index:1;display:block;width:118%;max-width:none;height:auto;margin-left:-9%;object-fit:cover;object-position:center;aspect-ratio:1;mask-image:linear-gradient(to bottom,#000 0%,#000 78%,transparent 100%)}
 .box-option-copy{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-width:0;min-height:58px;margin-top:-28px;padding:5px 8px 11px;background:linear-gradient(to bottom,transparent,rgba(17,18,35,.2) 78%,rgba(17,18,35,.43))}
@@ -269,7 +269,7 @@ html,body{background:var(--bg)}body{background:radial-gradient(circle at 75% 2%,
 #box-tab .box-action #box-pool-note{margin:0 0 12px;font-size:12px;line-height:1.45}
 #box-tab .box-action .primary{margin:0}
 #box-tab .box-history-panel{margin-top:14px}
-.box-option-daily{--box-accent:#e9f8ff;--box-image:url('/cases/cards/spark-white.jpg');grid-column:1/-1}
+.box-option-daily{--box-accent:#e9f8ff;--box-image:url('/cases/cards/spark-white-front.jpg');grid-column:1/-1}
 #box-tab .box-option-daily{flex-direction:row;align-items:center;height:99px;background:radial-gradient(ellipse at 26% 78%,rgba(216,243,255,.25),transparent 49%),linear-gradient(115deg,#1c2c46,#17172e)}
 #box-tab .box-option-daily::before{display:none}
 #box-tab .box-option-daily img{flex:none;width:121px;height:121px;aspect-ratio:auto;margin:-11px 0 -11px -8px;object-fit:contain;mask-image:linear-gradient(90deg,#000 72%,transparent 100%)}
@@ -338,4 +338,32 @@ button,a,input,select,textarea,[role="button"]{-webkit-tap-highlight-color:trans
 #crypto-view #create-order{min-height:59px;margin-top:22px;border-radius:17px;background:linear-gradient(135deg,#5ae5ff,#5b95ff);font-size:18px;box-shadow:0 11px 25px rgba(40,125,220,.27)}
 #crypto-view .footnote{margin-bottom:12px}
 @media(max-width:360px){#crypto-view .assets{gap:1px;padding:5px}#crypto-view .asset{gap:2px;font-size:9px}#crypto-view .asset .coin-img{width:14px;height:14px}#crypto-view .crypto-mode-switch{width:156px;min-width:156px}#crypto-view .crypto-amount-heading h2{font-size:14px}}
+
+/* Four distinct prize chests, sized for two columns on a phone. */
+#box-tab .box-picker-label{margin:0 2px 12px;color:#e9e9ff;font-size:15px;letter-spacing:-.2px}
+#box-tab .box-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-bottom:20px}
+#box-tab .box-option{--box-accent:#68d9ff;isolation:isolate;min-height:210px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border:1px solid color-mix(in srgb,var(--box-accent) 53%,#526079);border-radius:21px;background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--box-accent) 25%,transparent),transparent 65%),linear-gradient(160deg,#17253e 0%,#10192d 70%,#121429 100%);box-shadow:inset 0 1px rgba(255,255,255,.22),inset 0 -1px color-mix(in srgb,var(--box-accent) 22%,transparent),0 5px 0 #090d1b,0 18px 25px -11px rgba(0,0,0,.76),0 18px 27px -20px var(--box-accent);transition:transform .33s cubic-bezier(.2,.85,.2,1),box-shadow .33s,border-color .33s}
+#box-tab .box-option-daily{--box-accent:#b4efff;grid-column:auto;height:auto;background:radial-gradient(ellipse at 50% 39%,rgba(150,228,255,.28),transparent 66%),linear-gradient(160deg,#1b3550,#111b31 72%,#13172a)}
+#box-tab .box-option-spark{--box-accent:#48bfff}
+#box-tab .box-option-pulse{--box-accent:#c982ff;background:radial-gradient(ellipse at 50% 39%,rgba(174,100,255,.34),transparent 66%),linear-gradient(160deg,#302047,#1b1636 72%,#19132b)}
+#box-tab .box-option-legend{--box-accent:#ffd178;background:radial-gradient(ellipse at 50% 39%,rgba(255,174,55,.33),transparent 66%),linear-gradient(160deg,#45301d,#281b22 72%,#1b1520)}
+#box-tab .box-option::before{inset:36% -32% -17%;background:var(--box-image) center bottom/125% auto no-repeat;opacity:.5;filter:blur(1.3px)}
+#box-tab .box-option-daily::before{display:block}
+#box-tab .box-option img,#box-tab .box-option-daily img{position:relative;z-index:1;flex:none;width:112%;height:auto;aspect-ratio:1;margin:-5px 0 -35px -6%;object-fit:cover;object-position:center;mask-image:linear-gradient(to bottom,#000 0%,#000 69%,transparent 94%)}
+#box-tab .box-option-copy,#box-tab .box-option-daily .box-option-copy{position:relative;z-index:2;flex:none;align-self:stretch;justify-content:center;min-height:75px;margin:0;padding:10px 13px 13px;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--box-accent) 8%,#0b1020) 17%,rgba(10,13,29,.9) 100%)}
+#box-tab .box-option-copy strong,#box-tab .box-option-daily .box-option-copy strong{margin:0;color:#fff;font-size:19px;font-weight:850;line-height:1.1;letter-spacing:-.5px;text-shadow:0 2px 13px color-mix(in srgb,var(--box-accent) 45%,transparent)}
+#box-tab .box-option-copy>span,#box-tab .box-option-daily .box-option-copy>span{margin-top:8px;color:var(--box-accent);font-size:12px;font-weight:800;line-height:1.2;white-space:normal}
+#box-tab .box-option-tag{position:absolute;z-index:3;top:10px;left:10px;padding:5px 7px;border:1px solid rgba(188,234,255,.44);border-radius:999px;background:rgba(12,34,52,.78);color:#e8faff;font-size:9px;font-weight:850;letter-spacing:.5px;line-height:1;backdrop-filter:blur(8px)}
+#box-tab .box-option.selected{border-color:var(--box-accent);transform:translateY(-4px);box-shadow:inset 0 1px rgba(255,255,255,.25),0 6px 0 color-mix(in srgb,var(--box-accent) 22%,#0b0b20),0 22px 30px -11px rgba(0,0,0,.82),0 0 24px -11px var(--box-accent)}
+#box-tab .box-option:active{transform:translateY(1px) scale(.975)}
+@media(max-width:360px){#box-tab .box-options{gap:9px}#box-tab .box-option{min-height:190px}#box-tab .box-option-copy,#box-tab .box-option-daily .box-option-copy{min-height:69px;padding:9px 10px 11px}#box-tab .box-option-copy strong,#box-tab .box-option-daily .box-option-copy strong{font-size:17px}#box-tab .box-option-copy>span,#box-tab .box-option-daily .box-option-copy>span{font-size:10px}}
+
+.account-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.account-action{min-height:91px;gap:4px}
+.account-action:nth-child(4){border-color:rgba(255,221,126,.45);background:linear-gradient(145deg,rgba(72,49,98,.9),rgba(30,26,63,.93))}
+.account-action:nth-child(4) svg{color:#ffdd7e}
+.sheet-content .box-history-panel{padding:0;border:0;background:transparent;box-shadow:none}
+.sheet-content .box-history-panel summary{display:none}
+.sheet-content .box-history-panel .history{max-height:none;overflow:visible;padding:0}
+.tabbar .box-nav,.tabbar .box-nav:disabled{color:#ffdd7e}
 

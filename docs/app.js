@@ -61,7 +61,8 @@ function setupAccountSheets() {
   const sections = {
     bonuses: [document.querySelector('#account-tab .bonus-wallet')],
     referrals: [$('referral-card')],
-    history: [document.querySelector('#account-tab .history-head'), $('history')]
+    history: [document.querySelector('#account-tab .history-head'), $('history')],
+    winnings: [document.querySelector('#account-tab .box-history-panel')]
   };
   for (const [name,nodes] of Object.entries(sections)) {
     const pane=document.createElement('div'); pane.className='account-sheet-pane hidden'; pane.dataset.pane=name;
@@ -69,7 +70,7 @@ function setupAccountSheets() {
   }
 }
 function openAccountSheet(name) {
-  const titles={bonuses:'Бонусы из боксов',referrals:'Рефералы',history:'История заявок'};
+  const titles={bonuses:'Бонусы из боксов',referrals:'Рефералы',history:'История заявок',winnings:'Мои выигрыши'};
   if (!titles[name]) return;
   accountSheetReturnFocus=document.activeElement;
   $('account-sheet-title').textContent=titles[name];
