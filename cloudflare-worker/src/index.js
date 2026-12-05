@@ -104,7 +104,19 @@ function quote(asset,uah,rate) {
   if (!validAssets.has(asset)) throw new Error('Актив не найден.');
   const price=rate.prices[asset]?.usd_price;
   if (!(price>0)) throw new Error('Курс этого актива временно недоступен.');
-  return {asset,uahAmount:uah,cryptoAmount:Math.floor((uah/rate.sellUsdUah/price)*1e8)/1e8};
+  return {asset,uahAmount:uah,cryptoAmount:Math.floor((uah/rate.sellUsdUah/price)*1e8+1e-6)/1e8};
+}
+function quoteCoins(asset,rawAmount,rate) {
+  if (!validAssets.has(asset)) throw new Error('Актив не найден.');
+  const raw=String(rawAmount || '').trim();
+  if (!/^\d+(?:\.\d{1,8})?$/.test(raw)) throw new Error('Введите количество монет, до 8 знаков после запятой.');
+  const cryptoAmount=Number(raw);
+  const price=rate.prices[asset]?.usd_price;
+  if (!(price>0)) throw new Error('Курс этого актива временно недоступен.');
+  if (!(cryptoAmount>0) || cryptoAmount>10000000000 || !(rate.sellUsdUah>0)) throw new Error('Проверьте количество монет.');
+  const uahAmount=Math.ceil(cryptoAmount*price*rate.sellUsdUah*100-1e-7)/100;
+  if (!validMoney(uahAmount)) throw new Error('Сумма в UAH выходит за допустимые пределы.');
+  return {asset,uahAmount,cryptoAmount};
 }
 function validRecipient(asset,network,recipient) {
   if (asset==='STARS') return network==='TELEGRAM' && /^@[A-Za-z0-9_]{5,32}$/.test(recipient);
@@ -176,7 +188,10 @@ async function webApi(request,env,path) {
     throw new Error('Функция админки пока недоступна.');
   }
   if (path==='/api/stars/quote') return quote('STARS',Number(url.searchParams.get('uah')),await rates(env));
-  if (path==='/api/crypto/quote') return quote(url.searchParams.get('asset'),Number(url.searchParams.get('uah')),await rates(env));
+  if (path==='/api/crypto/quote') {
+    const rate=await rates(env),selectedAsset=url.searchParams.get('asset');
+    return url.searchParams.has('crypto') ? quoteCoins(selectedAsset,url.searchParams.get('crypto'),rate) : quote(selectedAsset,Number(url.searchParams.get('uah')),rate);
+  }
   if (path==='/api/cases/daily' && request.method==='GET') {
     if (!boxEnabled(env)) throw new Error('Бокс временно недоступен.');
     return sheet(env,'case_status',{userId:identity.user.id});
@@ -202,10 +217,11 @@ async function webApi(request,env,path) {
     const asset=String(data.asset || ''), network=String(data.network || ''), recipient=String(data.recipient || '').trim();
     const uahAmount=Number(data.uahAmount);
     if (!validRecipient(asset,network,recipient) || !validMoney(uahAmount) || (asset!=='STARS' && uahAmount<100)) throw new Error('Проверьте сумму, сеть и получателя.');
-    const current=quote(asset,uahAmount,await rates(env));
+    if (data.quoteMode && !['uah','coin'].includes(data.quoteMode)) throw new Error('Выберите единицу расчёта.');
+    const current=data.quoteMode==='coin' && asset!=='STARS' ? quoteCoins(asset,data.desiredCryptoAmount,await rates(env)) : quote(asset,uahAmount,await rates(env));
     const amount=asset==='STARS'?current.stars:current.cryptoAmount;
     if (!(amount>0) || (asset==='STARS' && !current.available)) throw new Error('Сумма слишком мала.');
-    if (Number(data.expectedCryptoAmount)!==amount) throw new Error('Курс изменился. Проверьте расчёт заново.');
+    if (current.uahAmount!==uahAmount || Number(data.expectedCryptoAmount)!==amount) throw new Error('Курс изменился. Проверьте расчёт заново.');
     const requestId=String(data.requestId || '');
     if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error('Повторите создание заявки.');
     return sheet(env,'create',{...identity,requestId,asset,network,recipient,uahAmount,cryptoAmount:amount});

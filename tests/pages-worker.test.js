@@ -19,6 +19,7 @@ const answer=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':
 
 test('all displayed assets use live spot ask prices, with Gate fallback for DASH',async()=>{
   const originalFetch=globalThis.fetch;
+  const created=[];
   const settings={usdUahRate:60,card:'1234567890123456',cashbackPercent:0,assetPrices:{DOGS:0.000025,GRAM:0.9,TRUMP:1,DASH:32}};
   globalThis.fetch=async (input,options={})=>{
     const url=String(input);
@@ -29,6 +30,7 @@ test('all displayed assets use live spot ask prices, with Gate fallback for DASH
         settings.assetPrices[asset]=Number(signed.payload.value);
         return answer({ok:true,data:{value:signed.payload.value}});
       }
+      if (signed.action==='create') {created.push(signed.payload);return answer({ok:true,data:{order:{id:'654321',public_code:'654321',...signed.payload}}});}
       return answer({ok:true,data:settings});
     }
     if (url.includes('api.bybit.com')) {
@@ -51,6 +53,16 @@ test('all displayed assets use live spot ask prices, with Gate fallback for DASH
       assert.equal(response.status,200,asset);
       assert.ok((await response.json()).cryptoAmount>0,asset);
     }
+    const reverse=await (await worker.fetch(request('/api/crypto/quote?asset=GRAM&crypto=5'),env)).json();
+    assert.deepEqual(reverse,{asset:'GRAM',uahAmount:219,cryptoAmount:5});
+    const orderInput={requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',asset:'GRAM',network:'TON',recipient:'UQwallet',uahAmount:219,expectedCryptoAmount:5,quoteMode:'coin',desiredCryptoAmount:'5'};
+    const mismatched=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify({...orderInput,uahAmount:218})}),env);
+    assert.equal(mismatched.status,400);
+    assert.match((await mismatched.json()).error,/Курс изменился/);
+    const ordered=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify(orderInput)}),env);
+    assert.equal(ordered.status,200);
+    assert.equal(created[0].cryptoAmount,5);
+    assert.equal(created[0].uahAmount,219);
     const denied=await worker.fetch(request('/api/admin/asset-price',{method:'POST',body:JSON.stringify({asset:'GRAM',usdPrice:'1.1'})}),env);
     assert.equal(denied.status,403);
     const saved=await worker.fetch(request('/api/admin/asset-price',{method:'POST',init:initData(6088315974),body:JSON.stringify({asset:'GRAM',usdPrice:'1,1'})}),env);

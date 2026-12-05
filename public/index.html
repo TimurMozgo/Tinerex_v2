@@ -25,10 +25,10 @@
     @keyframes splash-loading{from{width:5%}to{width:88%}}
     @media(prefers-reduced-motion:reduce){.app-splash,.app-splash-fill{transition-duration:.01ms}.app-splash-fill{animation:none;width:88%}}
   </style>
-  <link rel="stylesheet" href="/styles.css?v=20261205b">
+  <link rel="stylesheet" href="/styles.css?v=20261205e">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="/case-audio.js" defer></script>
-  <script src="/app.js?v=20261205d" defer></script>
+  <script src="/app.js?v=20261205e" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -70,22 +70,23 @@
         </div>
       </div>
       <div id="crypto-view" class="hidden">
-      <button class="back-link" data-back-home type="button">← На главную</button>
-      <div class="hero"><p class="eyebrow">БЫСТРЫЙ ОБМЕН</p><h1>Гривна в крипту.<br><em>Просто и прозрачно.</em></h1><p>Создайте заявку, оплатите картой и приложите чек. Статус покупки появится в кабинете.</p></div>
+      <button class="back-link crypto-back" data-back-home type="button" aria-label="На главную">←</button>
+      <div class="crypto-heading"><p class="eyebrow">ПОКУПКА КРИПТОВАЛЮТЫ</p><h1>Купить <span id="crypto-title-asset">USDT</span></h1></div>
       <div id="exchange-form" class="glass">
-        <div class="section-heading"><h2>Выберите актив</h2><span id="rate-status" class="live-dot">● Курсы онлайн</span></div>
-        <div class="assets" id="assets">
+        <div class="assets" id="assets" role="group" aria-label="Выберите монету">
           <button class="asset selected" data-asset="USDT" type="button"><img class="coin coin-img" src="/assets/coins/usdt.png" alt=""><span>USDT</span></button>
           <button class="asset" data-asset="DOGS" type="button"><img class="coin coin-img" src="/assets/coins/dogs.jpg" alt=""><span>DOGS</span></button>
           <button class="asset" data-asset="GRAM" type="button"><img class="coin coin-img" src="/assets/coins/gram.png" alt=""><span>GRAM</span></button>
           <button class="asset" data-asset="TRUMP" type="button"><img class="coin coin-img" src="/assets/coins/trump.png" alt=""><span>TRUMP</span></button>
           <button class="asset" data-asset="DASH" type="button"><img class="coin coin-img" src="/assets/coins/dash.png" alt=""><span>DASH</span></button>
         </div>
-        <div class="rate-line"><span id="rate-label">Цена за 1 монету в USD</span><strong id="rate">—</strong></div>
-        <label for="amount">Сколько хотите потратить</label><div class="input-wrap"><input id="amount" type="text" inputmode="decimal" maxlength="16" placeholder="Например, 1 000,50" autocomplete="off" spellcheck="false"><b>UAH</b></div>
-        <div class="receive"><span>Вы получите примерно</span><strong id="receive">—</strong></div>
+        <div class="crypto-price-card"><span id="rate-label">Цена за 1 USDT</span><strong id="rate-uah">—</strong><small id="rate">—</small></div>
+        <div class="crypto-amount-heading"><h2>Сумма покупки</h2><div class="crypto-mode-switch" role="group" aria-label="Единица ввода"><button id="mode-uah" class="active" type="button" aria-pressed="true">UAH</button><button id="mode-coin" type="button" aria-pressed="false">USDT</button></div></div>
+        <div class="input-wrap crypto-amount-input"><label id="amount-label" for="amount">Хочу потратить</label><div class="crypto-input-row"><input id="amount" type="text" inputmode="decimal" maxlength="24" placeholder="Например, 1 000,50" autocomplete="off" spellcheck="false"><b id="amount-unit">UAH</b></div></div>
+        <div class="crypto-convert-arrow" aria-hidden="true">↓</div>
+        <div class="receive crypto-receive"><span id="receive-label">Вы получите</span><strong id="receive">—</strong></div>
         <div id="network-field"><label for="network">Сеть для перевода USDT</label><select id="network"><option value="" selected disabled>Выберите сеть</option><option value="TRC20">TRC20 · Tron</option><option value="BEP20">BEP20 · BNB Smart Chain</option><option value="TON">TON</option></select><p id="network-hint" class="network-hint">Сеть должна совпадать с сетью кошелька получателя. Иначе перевод может быть потерян.</p></div>
-        <label for="recipient">Адрес кошелька получателя</label><div class="input-wrap"><input id="recipient" type="text" maxlength="200" placeholder="Сначала выберите сеть" autocomplete="off" spellcheck="false"></div>
+        <label class="crypto-recipient-label" for="recipient">Кошелёк получателя</label><div class="input-wrap crypto-recipient-input"><input id="recipient" type="text" maxlength="200" placeholder="Сначала выберите сеть" autocomplete="off" spellcheck="false"><b id="recipient-network-label"></b></div>
         <button id="create-order" class="primary" type="button">Продолжить <span>↗</span></button>
         <p class="footnote">Курс фиксируется при создании заявки. Минимальная сумма: <span id="minimum">100</span> UAH.</p>
       </div>

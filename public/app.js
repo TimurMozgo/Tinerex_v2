@@ -5,6 +5,7 @@ const localInitData = ['localhost', '127.0.0.1'].includes(location.hostname) ? n
 const $ = id => document.getElementById(id);
 let state = null;
 let asset = 'USDT';
+let quoteMode = 'uah';
 let flow = 'home';
 let activeOrder = null;
 let previewUrl = null;
@@ -36,6 +37,7 @@ const boxPoolNotes = { daily:'Открой «Сияние» — и узнай, �
 const prizeAssets = ['NIKO','DOGS','GRAM'];
 const prizeAmount = value => Number(value || 0).toLocaleString('ru-RU',{maximumFractionDigits:6});
 function parseUah(raw) { const cleaned = raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,2})?$/.test(cleaned)) return null; const value = Number(cleaned.replace(',','.')); return Number.isFinite(value) && value > 0 && value <= 10000000 ? value : null; }
+function parseCoins(raw) { const cleaned=raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,8})?$/.test(cleaned)) return null; const value=Number(cleaned.replace(',','.')); return Number.isFinite(value) && value>0 && value<=10000000000 ? value : null; }
 function notice(message, error = false) { const el = $('notice'); el.textContent = message; el.classList.toggle('error', error); showOverlay(el); clearTimeout(el.noticeTimer); el.noticeTimer=setTimeout(()=>hideOverlay(el),4600); }
 function showOverlay(element) {
   clearTimeout(element.hideTimer);
@@ -94,18 +96,50 @@ function calculateQuote(selectedAsset, amount) {
   if (selectedAsset === 'STARS') return Math.floor(amount / (rate.sellUsdUah * rate.starsUsdtPerStar));
   const current = rate.prices?.[selectedAsset];
   const price = current?.stale ? null : current?.usd_price;
-  return price > 0 ? Math.floor((amount / rate.sellUsdUah / price) * 1e8) / 1e8 : null;
+  return price > 0 ? Math.floor((amount / rate.sellUsdUah / price) * 1e8 + 1e-6) / 1e8 : null;
+}
+function currentCryptoDraft() {
+  const current=state?.rates.prices?.[asset];
+  const price=current?.stale ? null : current?.usd_price, uahRate=state?.rates.sellUsdUah;
+  if (!(price>0) || !(uahRate>0)) return null;
+  if (quoteMode==='coin') {
+    const desiredCryptoAmount=$('amount').value.trim().replace(/[\s\u00a0\u202f]/g,'').replace(',','.').replace(/\.$/,'');
+    const cryptoAmount=parseCoins($('amount').value);
+    if (!cryptoAmount) return null;
+    const uahAmount=Math.ceil(cryptoAmount*price*uahRate*100-1e-7)/100;
+    return uahAmount>0 && uahAmount<=10000000 ? {uahAmount,cryptoAmount,desiredCryptoAmount} : null;
+  }
+  const uahAmount=parseUah($('amount').value);
+  const cryptoAmount=uahAmount && calculateQuote(asset,uahAmount);
+  return cryptoAmount>0 ? {uahAmount,cryptoAmount} : null;
+}
+function setQuoteMode(nextMode) {
+  if (quoteMode===nextMode) return;
+  const draft=currentCryptoDraft();
+  quoteMode=nextMode;
+  $('amount').value=draft ? nextMode==='coin' ? draft.cryptoAmount.toFixed(8).replace(/0+$/,'').replace(/\.$/,'').replace('.',',') : String(draft.uahAmount).replace('.',',') : '';
+  updateQuote();
 }
 function updateQuote() {
   if (!state) return;
   const current = state.rates.prices[asset];
   const price = current?.stale ? null : current?.usd_price;
-  const amount = parseUah($('amount').value);
-  $('rate-label').textContent = asset === 'USDT' ? 'Цена USDT' : 'Цена за 1 монету в USD';
-  $('rate-status').textContent = !price ? '● Цена не задана' : ['Bybit','Gate','MEXC'].includes(current.source) ? `● ${current.source} · обновление каждые 3 мин` : current.source === 'admin' ? '● Резервная цена админа' : '● Цена фиксирована';
-  $('rate').textContent = price ? `1 ${asset} = $${fmtRate(price)}` : 'Цена не задана';
-  const result = calculateQuote(asset, amount);
-  $('receive').textContent = result > 0 ? `${fmtCrypto(result)} ${asset}` : '—';
+  const draft=currentCryptoDraft();
+  $('crypto-title-asset').textContent=asset;
+  $('rate-label').textContent=`Цена за 1 ${asset}`;
+  const uahPerCoin=price*state.rates.sellUsdUah;
+  $('rate-uah').textContent=price ? `${uahPerCoin<1 ? fmtRate(uahPerCoin) : fmt(uahPerCoin)} ₴` : 'Цена недоступна';
+  $('rate').textContent=price ? `≈ $${fmtRate(price)} за монету` : 'Повторите попытку позже';
+  $('mode-uah').classList.toggle('active',quoteMode==='uah');
+  $('mode-coin').classList.toggle('active',quoteMode==='coin');
+  $('mode-uah').setAttribute('aria-pressed',String(quoteMode==='uah'));
+  $('mode-coin').setAttribute('aria-pressed',String(quoteMode==='coin'));
+  $('mode-coin').textContent=asset;
+  $('amount-label').textContent=quoteMode==='coin'?'Хочу купить':'Хочу потратить';
+  $('amount-unit').textContent=quoteMode==='coin'?asset:'UAH';
+  $('amount').placeholder=quoteMode==='coin'?'Например, 5':'Например, 1 000,50';
+  $('receive-label').textContent=quoteMode==='coin'?'К оплате':'Вы получите';
+  $('receive').textContent=draft ? quoteMode==='coin' ? `${fmt(draft.uahAmount)} ₴` : `${fmtCrypto(draft.cryptoAmount)} ${asset}` : '—';
 }
 function updateStarsQuote() {
   const raw = $('stars-uah-input').value.trim();
@@ -189,6 +223,7 @@ function updateNetwork() {
   $('recipient').placeholder = !network ? 'Сначала выберите сеть' : network === 'TRC20' ? 'T… (адрес Tron)' : network === 'BEP20' ? '0x… (адрес BNB Smart Chain)' : network === 'TON' ? 'UQ… или EQ… (адрес TON)' : network === 'SOL' ? 'Адрес Solana' : 'Адрес Dash';
   $('network-hint').textContent = network === 'TON' ? 'Введите адрес TON-кошелька, который поддерживает USDT в сети TON. Не вводите адрес контракта токена.' : network === 'TRC20' ? 'Введите адрес Tron (начинается с T). Выбирайте TRC20 и в кошельке получателя.' : network === 'BEP20' ? 'Введите адрес BNB Smart Chain (0x…). Выбирайте BEP20 и в кошельке получателя.' : 'Сеть должна совпадать с сетью кошелька получателя. Иначе перевод может быть потерян.';
   $('recipient').disabled = !network;
+  $('recipient-network-label').textContent=network || '';
 }
 function showFlow(name) {
   if (document.activeElement?.matches?.('input,textarea')) document.activeElement.blur();
@@ -616,6 +651,7 @@ async function adminCaseWithdrawalAction(item,action) {
 }
 tg?.ready(); tg?.expand();
 document.querySelectorAll('[data-asset]').forEach(button => button.addEventListener('click', () => {
+  if (quoteMode==='coin') $('amount').value='';
   asset = button.dataset.asset;
   document.querySelectorAll('[data-asset]').forEach(item => item.classList.toggle('selected', item === button));
   $('recipient').value = '';
@@ -625,6 +661,8 @@ document.querySelectorAll('[data-asset]').forEach(button => button.addEventListe
 }));
 $('network').addEventListener('change', () => { $('recipient').value = ''; updateNetwork(); });
 $('amount').addEventListener('input', updateQuote);
+$('mode-uah').addEventListener('click',()=>setQuoteMode('uah'));
+$('mode-coin').addEventListener('click',()=>setQuoteMode('coin'));
 $('stars-uah-input').addEventListener('input', updateStarsQuote);
 $('stars-self').addEventListener('click', () => { if (state?.user.username) $('stars-recipient').value = '@' + state.user.username; else notice('У вашего профиля нет username. Введите username получателя.', true); });
 $('open-stars').addEventListener('click', () => showFlow('stars'));
@@ -653,15 +691,14 @@ $('admin-order-code').addEventListener('keydown',event=>{if(event.key==='Enter')
 $('admin-receipt-close').addEventListener('click', () => { hideOverlay($('admin-receipt-view'),()=>{ $('admin-receipt-image').src = ''; if (adminReceiptUrl) URL.revokeObjectURL(adminReceiptUrl); adminReceiptUrl = null; }); });
 $('back-exchange').addEventListener('click', () => showFlow(flow));
 $('create-order').addEventListener('click', () => {
-  const uahAmount = parseUah($('amount').value), current = state?.rates.prices[asset], price = current?.stale ? null : current?.usd_price;
+  const draft=currentCryptoDraft(), uahAmount=draft?.uahAmount, cryptoAmount=draft?.cryptoAmount;
   const recipient = $('recipient').value.trim();
   const network = asset === 'USDT' ? $('network').value : fixedNetworks[asset];
-  if (!price || !uahAmount || recipient.length < 3 || !network) return notice('Проверьте сумму в UAH, сеть и адрес кошелька.', true);
+  if (!draft || recipient.length < 3 || !network) return notice('Проверьте сумму, сеть и адрес кошелька.', true);
   if (asset === 'USDT' && !({TRC20:/^T[1-9A-HJ-NP-Za-km-z]{33}$/,BEP20:/^0x[a-fA-F0-9]{40}$/,TON:/^(?:[UE]Q[A-Za-z0-9_-]{46}|0:[a-fA-F0-9]{64})$/}[network]?.test(recipient))) return notice('Адрес USDT не соответствует выбранной сети.',true);
   if (uahAmount < state.minOrder) return notice(`Минимальная сумма — ${state.minOrder} UAH.`, true);
-  const cryptoAmount = calculateQuote(asset, uahAmount);
   if (!(cryptoAmount > 0)) return notice('Сумма слишком мала для выбранного актива.', true);
-  pendingQuote = { requestId:crypto.randomUUID(), asset, network, uahAmount, recipient, expectedCryptoAmount:cryptoAmount };
+  pendingQuote = { requestId:crypto.randomUUID(), asset, network, uahAmount, recipient, expectedCryptoAmount:cryptoAmount, quoteMode, ...(quoteMode==='coin'?{desiredCryptoAmount:draft.desiredCryptoAmount}:{}) };
   $('review-crypto').textContent = `${fmtCrypto(cryptoAmount)} ${asset}`;
   $('review-uah').textContent = `${fmt(uahAmount)} UAH`;
   $('review-network').textContent = network;
@@ -699,7 +736,7 @@ $('stars-recipient').addEventListener('input', () => {
   $('stars-recipient-hint').textContent = 'Telegram username: латинские буквы, цифры и _ · от 5 до 32 символов.';
   $('stars-recipient-hint').classList.remove('invalid');
 });
-$('confirm-order').addEventListener('click', async () => { const button = $('confirm-order'); button.disabled = true; try { const data = await api('/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(pendingQuote) }); state.orders = [data.order, ...(state.orders || []).filter(order => order.id !== data.order.id)]; renderHistory(state.orders); showPayment(data.order); refresh().catch(() => {}); } catch(error) { notice(error.message,true); if (error.message.includes('Курс изменился')) api('/rates').then(rates => { state.rates = rates; updateQuote(); updateStarsQuote(); }).catch(() => {}); } finally { button.disabled = false; } });
+$('confirm-order').addEventListener('click', async () => { const button = $('confirm-order'); button.disabled = true; try { const data = await api('/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(pendingQuote) }); state.orders = [data.order, ...(state.orders || []).filter(order => order.id !== data.order.id)]; renderHistory(state.orders); showPayment(data.order); refresh().catch(() => {}); } catch(error) { notice(error.message,true); if (error.message.includes('Курс изменился')) api('/rates').then(rates => { state.rates = rates; updateQuote(); updateStarsQuote(); showFlow(flow); }).catch(() => {}); } finally { button.disabled = false; } });
 $('status-home').addEventListener('click', () => { hideOverlay($('status-view')); showTab('account'); setTimeout(()=>{openAccountSheet('history'); showNextReward();},410); });
 $('reward-close').addEventListener('click',()=>finishReward());
 $('reward-box').addEventListener('click',()=>finishReward(true));
