@@ -32,7 +32,7 @@ test('case prize endpoint exposes only current pools to authenticated users',asy
     assert.notEqual(unauthenticated.status,200);
     const response=await worker.fetch(request('/api/cases/prizes'),{...env,BOX_ENABLED:'1'});
     assert.equal(response.status,200);
-    assert.deepEqual(await response.json(),{pools});
+    assert.deepEqual(await response.json(),{pools:{daily:[{asset:'NIKO'},{asset:'DOGS'},{asset:'GRAM'}]}});
   } finally {globalThis.fetch=originalFetch;}
 });
 

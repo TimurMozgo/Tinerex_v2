@@ -34,7 +34,6 @@ const fmtTinerex = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigit
 const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда' };
 const paidBoxIds = ['spark','pulse','legend'];
 const prizeAssets = ['NIKO','DOGS','GRAM'];
-const caseImages = {daily:'spark-white-front.jpg',spark:'spark-front.jpg',pulse:'pulse-front.jpg',legend:'legend-front.jpg'};
 let casePrizePools = null;
 const prizeAmount = value => Number(value || 0).toLocaleString('ru-RU',{maximumFractionDigits:6});
 function parseUah(raw) { const cleaned = raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,2})?$/.test(cleaned)) return null; const value = Number(cleaned.replace(',','.')); return Number.isFinite(value) && value > 0 && value <= 10000000 ? value : null; }
@@ -384,7 +383,6 @@ function renderCase(data) {
   $('box-next').textContent = selectedBoxId === 'daily' ? (useFree ? 'Бесплатное открытие доступно' : useBonus ? 'Доступно бонусное открытие' : 'Следующее открытие после таймера') : `Стоимость: ${fmtTinerex(cost/10)} Tinerex`;
   $('case-prizes-countdown').classList.toggle('hidden', selectedBoxId !== 'daily');
   $('case-sheet-title').textContent = boxNames[selectedBoxId];
-  $('case-sheet-image').src = `./cases/cards/${caseImages[selectedBoxId]}`;
   updateDailyCountdown();
   renderPrizeBalances(data);
   const host = $('box-history'); host.replaceChildren();
@@ -414,13 +412,10 @@ function renderCasePrizes() {
     const asset=String(prize.asset || '').toUpperCase();
     if (!prizeAssets.includes(asset)) continue;
     const row=document.createElement('div'); row.className=`case-prize case-prize-${asset.toLowerCase()}`;
-    const icon=document.createElement('img'); icon.src=`./assets/coins/${asset.toLowerCase()}.${asset==='DOGS'?'jpg':'png'}`; icon.alt=''; icon.width=54; icon.height=54; icon.loading='lazy';
     const description=document.createElement('div'); description.className='case-prize-copy';
     const name=document.createElement('strong'); name.textContent=asset;
-    const amount=document.createElement('span'); amount.textContent=`${prizeAmount(prize.amount)} ${asset}`;
-    description.append(name,amount);
-    const odds=document.createElement('b'); odds.textContent=`${prize.weight}%`;
-    row.append(icon,description,odds); host.append(row);
+    description.append(name);
+    row.append(description); host.append(row);
   }
 }
 let caseSheetReturnFocus=null;

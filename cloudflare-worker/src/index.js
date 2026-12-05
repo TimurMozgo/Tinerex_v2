@@ -201,7 +201,7 @@ async function webApi(request,env,path) {
     const adminId=Number(adminIds(env).values().next().value);
     if (!Number.isSafeInteger(adminId)) throw new Error('Призы пока недоступны.');
     const settings=await sheet(env,'case_admin',{adminId});
-    return {pools:settings.pools};
+    return {pools:Object.fromEntries(Object.entries(settings.pools).map(([id,pool])=>[id,pool.map(({asset})=>({asset}))]))};
   }
   if (path==='/api/cases/open' && request.method==='POST') {
     if (!boxEnabled(env)) throw new Error('Бокс временно недоступен.');
