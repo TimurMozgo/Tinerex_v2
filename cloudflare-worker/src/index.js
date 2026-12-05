@@ -3,6 +3,8 @@ const validAssets = new Set(['USDT','DOGS','GRAM','TRUMP','DASH']);
 const fixedNetwork = {DOGS:'TON',GRAM:'TON',TRUMP:'SOL',DASH:'DASH'};
 const adminIds = env => new Set(String(env.ADMIN_IDS || '').split(',').map(id => id.trim()).filter(Boolean));
 const boxEnabled = env => env.BOX_ENABLED === '1';
+const marketAssets = ['DOGS','GRAM','TRUMP','DASH'];
+let marketCache = {until:0,prices:null,inflight:null};
 
 function bytesToHex(bytes) { return [...bytes].map(byte=>byte.toString(16).padStart(2,'0')).join(''); }
 function base64url(bytes) { return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
@@ -55,13 +57,34 @@ async function bot(env,method,body) {
   return data.result;
 }
 function validMoney(value) {return Number.isFinite(value) && value>0 && value<=10000000 && Math.abs(Math.round(value*100)-value*100)<1e-7;}
+async function marketPrices() {
+  if (marketCache.prices && Date.now()<marketCache.until) return marketCache.prices;
+  if (marketCache.inflight) return marketCache.inflight;
+  marketCache.inflight=(async()=>{
+    const prices={};
+    await Promise.all(marketAssets.map(async asset=>{
+      const symbol=`${asset}USDT`;
+      try {
+        const response=await fetch(`https://data-api.binance.vision/api/v3/ticker/bookTicker?symbol=${symbol}`,{signal:AbortSignal.timeout(6500)});
+        if (!response.ok) throw new Error(`Binance HTTP ${response.status}`);
+        const ticker=await response.json();
+        const price=Number(ticker.askPrice);
+        if (ticker.symbol!==symbol || !Number.isFinite(price) || price<=0) throw new Error('Invalid Binance ticker');
+        prices[asset]={usd_price:price,source:'Binance',stale:false,updated_at:Date.now()};
+      } catch {prices[asset]=null;}
+    }));
+    marketCache={prices,until:Date.now()+(Object.values(prices).every(Boolean)?180000:30000),inflight:null};
+    return prices;
+  })();
+  return marketCache.inflight;
+}
 async function rates(env) {
-  const settings=await sheet(env,'settings',{});
+  const [settings,live]=await Promise.all([sheet(env,'settings',{}),marketPrices()]);
   if (!(settings.usdUahRate>0)) throw new Error('Курс UAH/USDT ещё не задан.');
   const prices={USDT:{usd_price:1,source:'fixed',stale:false}};
-  for (const asset of ['DOGS','GRAM','TRUMP','DASH']) {
+  for (const asset of marketAssets) {
     const price=Number(settings.assetPrices?.[asset]);
-    prices[asset]=Number.isFinite(price) && price>0 ? {usd_price:price,source:'admin',stale:false} : null;
+    prices[asset]=live[asset] || (Number.isFinite(price) && price>0 ? {usd_price:price,source:'admin',stale:false} : null);
   }
   return {usdUahRate:settings.usdUahRate,sellUsdUah:settings.usdUahRate,cashbackPercent:settings.cashbackPercent || 0,starsUsdtPerStar:0.018,tinerexPerUah:10,prices,card:settings.card};
 }

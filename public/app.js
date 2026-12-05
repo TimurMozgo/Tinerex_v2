@@ -102,7 +102,7 @@ function updateQuote() {
   const price = current?.stale ? null : current?.usd_price;
   const amount = parseUah($('amount').value);
   $('rate-label').textContent = asset === 'USDT' ? 'Цена USDT' : 'Цена за 1 монету в USD';
-  $('rate-status').textContent = current?.stale || !current ? '● Цена не задана' : '● Цена задана';
+  $('rate-status').textContent = !price ? '● Цена не задана' : current.source === 'Binance' ? '● Binance · обновление каждые 3 мин' : current.source === 'admin' ? '● Резервная цена админа' : '● Цена фиксирована';
   $('rate').textContent = price ? `1 ${asset} = $${fmtRate(price)}` : 'Цена не задана';
   const result = calculateQuote(asset, amount);
   $('receive').textContent = result > 0 ? `${fmtCrypto(result)} ${asset}` : '—';
@@ -154,7 +154,7 @@ function setupAdminSections() {
 function setupAssetPriceControls() {
   const card=document.createElement('div');
   card.className='glass';
-  card.innerHTML=`<h2>Цены криптовалют</h2><p class="muted">Укажите вашу цену в USD за 1 монету. Сумму в гривнах приложение рассчитает по курсу UAH/USDT выше. Новая цена действует для новых заявок.</p>${manualPriceAssets.map(asset=>`<div class="admin-asset-price-row"><label for="admin-asset-price-${asset}">${asset} · USD за 1</label><div class="input-wrap"><input id="admin-asset-price-${asset}" type="text" inputmode="decimal" autocomplete="off" placeholder="Цена в USD"></div><button class="secondary" data-save-asset-price="${asset}" type="button">Сохранить ${asset}</button></div>`).join('')}`;
+  card.innerHTML=`<h2>Резервные цены криптовалют</h2><p class="muted">Основная цена берётся с Binance каждые 3 минуты. Если биржа недоступна, приложение использует эти цены в USD за 1 монету. Проверяйте их актуальность.</p>${manualPriceAssets.map(asset=>`<div class="admin-asset-price-row"><label for="admin-asset-price-${asset}">${asset} · USD за 1</label><div class="input-wrap"><input id="admin-asset-price-${asset}" type="text" inputmode="decimal" autocomplete="off" placeholder="Резервная цена в USD"></div><button class="secondary" data-save-asset-price="${asset}" type="button">Сохранить ${asset}</button></div>`).join('')}`;
   $('admin-rate').closest('.glass').after(card);
   for (const asset of manualPriceAssets) {
     const input=$(`admin-asset-price-${asset}`);
@@ -166,9 +166,9 @@ function setupAssetPriceControls() {
         const data=await api('/admin/asset-price',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset,usdPrice:input.value.trim()})});
         input.value=String(data.usdPrice);
         delete input.dataset.dirty;
-        state.rates.prices[asset]={usd_price:data.usdPrice,source:'admin',stale:false};
+        if (state.rates.prices[asset]?.source !== 'Binance') state.rates.prices[asset]={usd_price:data.usdPrice,source:'admin',stale:false};
         updateQuote();
-        notice(`Цена ${asset} сохранена.`);
+        notice(`Резервная цена ${asset} сохранена.`);
       } catch(error) {notice(error.message,true);} finally {button.disabled=false;}
     });
   }

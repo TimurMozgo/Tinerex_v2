@@ -17,7 +17,7 @@ function request(path,{method='GET',body,init=initData()}={}) {
 }
 const answer=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
 
-test('all displayed assets use manual admin prices',async()=>{
+test('all displayed assets use live Binance ask prices, with manual reserve prices',async()=>{
   const originalFetch=globalThis.fetch;
   const settings={usdUahRate:60,card:'1234567890123456',cashbackPercent:0,assetPrices:{DOGS:0.000025,GRAM:0.9,TRUMP:1,DASH:32}};
   globalThis.fetch=async (input,options={})=>{
@@ -31,11 +31,18 @@ test('all displayed assets use manual admin prices',async()=>{
       }
       return answer({ok:true,data:settings});
     }
+    if (url.includes('data-api.binance.vision')) {
+      const symbol=new URL(url).searchParams.get('symbol');
+      const quotes={DOGSUSDT:0.00002,GRAMUSDT:0.73,TRUMPUSDT:0.8,DASHUSDT:28};
+      assert.ok(symbol in quotes,`Unexpected market symbol ${symbol}`);
+      return answer({symbol,askPrice:String(quotes[symbol])});
+    }
     throw new Error(`Unexpected URL ${url}`);
   };
   try {
     const rates=await (await worker.fetch(request('/api/rates'),env)).json();
-    for (const asset of ['DOGS','GRAM','TRUMP','DASH']) assert.equal(rates.prices[asset].source,'admin');
+    for (const asset of ['DOGS','GRAM','TRUMP','DASH']) assert.equal(rates.prices[asset].source,'Binance');
+    assert.equal(rates.prices.GRAM.usd_price,0.73);
     for (const asset of ['USDT','DOGS','GRAM','TRUMP','DASH']) {
       const response=await worker.fetch(request(`/api/crypto/quote?asset=${asset}&uah=100`),env);
       assert.equal(response.status,200,asset);
@@ -46,7 +53,23 @@ test('all displayed assets use manual admin prices',async()=>{
     const saved=await worker.fetch(request('/api/admin/asset-price',{method:'POST',init:initData(6088315974),body:JSON.stringify({asset:'GRAM',usdPrice:'1,1'})}),env);
     assert.equal((await saved.json()).usdPrice,1.1);
     const updated=await (await worker.fetch(request('/api/rates'),env)).json();
-    assert.equal(updated.prices.GRAM.usd_price,1.1);
+    assert.equal(updated.prices.GRAM.usd_price,0.73);
+  } finally {globalThis.fetch=originalFetch;}
+});
+
+test('market outage uses the admin reserve price',async()=>{
+  const {default: isolatedWorker}=await import('../cloudflare-worker/src/index.js?market-fallback=1');
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async (input)=>{
+    if (String(input).includes('data-api.binance.vision')) throw new Error('market unavailable');
+    if (String(input).includes('script.google.com')) return answer({ok:true,data:{usdUahRate:60,card:'',cashbackPercent:0,assetPrices:{DOGS:0.000025,GRAM:0.9,TRUMP:1,DASH:32}}});
+    throw new Error(`Unexpected URL ${input}`);
+  };
+  try {
+    const response=await isolatedWorker.fetch(request('/api/rates'),env);
+    const rates=await response.json();
+    assert.equal(rates.prices.GRAM.source,'admin');
+    assert.equal(rates.prices.GRAM.usd_price,0.9);
   } finally {globalThis.fetch=originalFetch;}
 });
 
