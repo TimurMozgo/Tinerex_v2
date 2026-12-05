@@ -426,6 +426,7 @@ function renderCasePrizes() {
 let caseSheetReturnFocus=null;
 async function openCaseSheet() {
   caseSheetReturnFocus=document.activeElement;
+  casePrizePools=null;
   document.body.classList.add('sheet-open');
   showOverlay($('case-sheet'));
   $('case-sheet-close').focus();
