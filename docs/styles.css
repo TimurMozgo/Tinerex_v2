@@ -321,14 +321,13 @@ button,a,input,select,textarea,[role="button"]{-webkit-tap-highlight-color:trans
 #crypto-view .crypto-mode-switch{width:184px;min-width:170px;min-height:39px;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:4px;border:1px solid rgba(94,137,184,.5);border-radius:13px;background:#172238}
 #crypto-view .crypto-mode-switch button{min-width:0;border:0;border-radius:10px;background:transparent;color:#b5c2d7;font-size:12px;font-weight:800}
 #crypto-view .crypto-mode-switch button.active{background:linear-gradient(135deg,#58dcff,#5398ff);color:#071426;box-shadow:0 4px 12px rgba(40,160,240,.24)}
-#crypto-view .crypto-amount-input{min-height:94px;display:block;padding:15px 20px;border:1px solid rgba(87,199,245,.7);border-radius:19px;background:#13243c;box-shadow:inset 0 1px rgba(255,255,255,.08),0 12px 24px rgba(0,0,0,.25)}
-#crypto-view .crypto-amount-input label{margin:0 0 5px;color:#b9c9e0;font-size:14px}
-#crypto-view .crypto-input-row{display:flex;align-items:center;gap:10px}
+#crypto-view .crypto-amount-input{min-height:76px;display:flex;align-items:center;padding:0 20px;border:1px solid rgba(87,199,245,.7);border-radius:19px;background:#13243c;box-shadow:inset 0 1px rgba(255,255,255,.08),0 12px 24px rgba(0,0,0,.25)}
+#crypto-view .crypto-input-row{width:100%;display:flex;align-items:center;gap:10px}
 #crypto-view .crypto-input-row input{flex:1;min-width:0;font-size:34px;font-weight:780;font-variant-numeric:tabular-nums;line-height:1.25}
-#crypto-view .crypto-input-row input::placeholder{font-size:17px;font-weight:500}
+#crypto-view .crypto-input-row input::placeholder{font-size:clamp(12px,3.4vw,15px);font-weight:500}
 #crypto-view .crypto-input-row b{flex:none;color:#6bd9ff;font-size:17px}
-#crypto-view .crypto-convert-arrow{position:relative;z-index:1;width:37px;height:37px;display:grid;place-items:center;margin:-2px auto -2px;border:1px solid rgba(119,214,250,.7);border-radius:50%;background:#1e3d63;color:#a7e8ff;font-size:25px;line-height:1}
-#crypto-view .crypto-receive{min-height:84px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;padding:15px 21px;border:1px solid rgba(127,197,238,.4);border-radius:19px;background:#182f48;box-shadow:inset 0 1px rgba(255,255,255,.08),0 12px 24px rgba(0,0,0,.26)}
+#crypto-view .crypto-amount-input.is-empty #amount-unit{display:none}
+#crypto-view .crypto-receive{min-height:84px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;margin-top:14px;padding:15px 21px;border:1px solid rgba(127,197,238,.4);border-radius:19px;background:#182f48;box-shadow:inset 0 1px rgba(255,255,255,.08),0 12px 24px rgba(0,0,0,.26)}
 #crypto-view .crypto-receive span{color:#b9c9e0;font-size:14px}
 #crypto-view .crypto-receive strong{color:#f8fbff;font-size:28px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
 #crypto-view #network-field{margin-top:19px}

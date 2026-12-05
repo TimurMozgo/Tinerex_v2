@@ -135,9 +135,11 @@ function updateQuote() {
   $('mode-uah').setAttribute('aria-pressed',String(quoteMode==='uah'));
   $('mode-coin').setAttribute('aria-pressed',String(quoteMode==='coin'));
   $('mode-coin').textContent=asset;
-  $('amount-label').textContent=quoteMode==='coin'?'Хочу купить':'Хочу потратить';
   $('amount-unit').textContent=quoteMode==='coin'?asset:'UAH';
-  $('amount').placeholder=quoteMode==='coin'?'Например, 5':'Например, 1 000,50';
+  const amountPrompt=quoteMode==='coin'?'Введите количество монет для покупки':'Введите сумму покупки';
+  $('amount').placeholder=amountPrompt;
+  $('amount').setAttribute('aria-label',amountPrompt);
+  $('amount').closest('.crypto-amount-input').classList.toggle('is-empty',!$('amount').value.trim());
   $('receive-label').textContent=quoteMode==='coin'?'К оплате':'Вы получите';
   $('receive').textContent=draft ? quoteMode==='coin' ? `${fmt(draft.uahAmount)} ₴` : `${fmtCrypto(draft.cryptoAmount)} ${asset}` : '—';
 }
