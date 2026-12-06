@@ -5,8 +5,8 @@ import { File } from 'node:buffer';
 import worker from '../cloudflare-worker/src/index.js';
 
 const env={BOT_TOKEN:'123456:test-token',APPS_SCRIPT_URL:'https://script.google.com/macros/s/test-script/exec',APPS_SCRIPT_SECRET:'a-secret-longer-than-32-characters-for-tests',TELEGRAM_WEBHOOK_SECRET:'a'.repeat(64),FRONTEND_ORIGIN:'https://timurmozgo.github.io',FRONTEND_URL:'https://timurmozgo.github.io/Tinerex_v2/',ADMIN_IDS:'6088315974,1246079025',BOT_USERNAME:'TinerEXBot'};
-function initData(id=123456789) {
-  const params=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),user:JSON.stringify({id,first_name:'Client',username:'client_name'})});
+function initData(id=123456789,firstName='Client') {
+  const params=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),user:JSON.stringify({id,first_name:firstName,username:'client_name'})});
   const check=[...params.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>`${key}=${value}`).join('\n');
   const secret=crypto.createHmac('sha256','WebAppData').update(env.BOT_TOKEN).digest();
   params.set('hash',crypto.createHmac('sha256',secret).update(check).digest('hex'));
@@ -235,5 +235,32 @@ test('production box API opens cases and routes withdrawals to both admins',asyn
     const finished=await worker.fetch(request('/api/admin/case-withdrawals/654321/delivered',{method:'POST',init:initData(1246079025)}),boxEnv);
     assert.equal((await finished.json()).withdrawal.status,'delivered');
     assert.ok(calls.some(call=>call.type==='bot'&&String(call.body.chat_id)==='123456789'&&String(call.body.text).includes('#654321')));
+  } finally {globalThis.fetch=originalFetch;}
+});
+
+test('Google Sheets signature works for Cyrillic and emoji profile names',async()=>{
+  const originalFetch=globalThis.fetch;
+  const firstName='Тимур ✨';
+  globalThis.fetch=async (input,options={})=>{
+    const url=String(input);
+    if (url.includes('script.google.com')) {
+      const {signed,signature}=JSON.parse(options.body);
+      assert.equal(/[^\x00-\x7f]/.test(signed),false);
+      assert.equal(signature,crypto.createHmac('sha256',env.APPS_SCRIPT_SECRET).update(signed).digest('base64url'));
+      const data=JSON.parse(signed);
+      if (data.action==='settings') return answer({ok:true,data:{usdUahRate:60,card:'1234567890123456',cashbackPercent:2}});
+      assert.equal(data.payload.user.first_name,firstName);
+      return answer({ok:true,data:{user:{tg_id:'123456789',first_name:firstName,username:'client_name'},invited:0,orders:[]}});
+    }
+    if (url.includes('api.bybit.com')) {
+      const symbol=new URL(url).searchParams.get('symbol');
+      return answer({retCode:0,result:{category:'spot',list:[{symbol,ask1Price:'1'}]}});
+    }
+    throw new Error(`Unexpected URL ${url}`);
+  };
+  try {
+    const response=await worker.fetch(request('/api/bootstrap',{init:initData(123456789,firstName)}),{...env,BOX_ENABLED:'1'});
+    assert.equal(response.status,200);
+    assert.equal((await response.json()).user.first_name,firstName);
   } finally {globalThis.fetch=originalFetch;}
 });

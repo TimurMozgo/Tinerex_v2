@@ -42,7 +42,7 @@ function requireConfig(env) {
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(env.APPS_SCRIPT_URL)) throw new Error('Адрес Apps Script некорректен.');
 }
 async function sheet(env,action,payload) {
-  const signed=JSON.stringify({issuedAt:Date.now(),action,payload});
+  const signed=JSON.stringify({issuedAt:Date.now(),action,payload}).replace(/[\u007f-\uffff]/g,char=>'\\u'+char.charCodeAt(0).toString(16).padStart(4,'0'));
   const signature=base64url(await hmac(env.APPS_SCRIPT_SECRET,signed));
   const response=await fetch(env.APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({signed,signature}),redirect:'follow',signal:AbortSignal.timeout(25000)});
   if (!response.ok) throw new Error('Google Таблица временно недоступна.');
