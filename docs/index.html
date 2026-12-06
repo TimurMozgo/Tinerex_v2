@@ -8,10 +8,10 @@
   <style>
     body.app-loading{margin:0;background:#090d16;color:#f8fafc}
     body.app-loading>.shell{visibility:hidden}
-    .app-splash{position:fixed;z-index:100;inset:0;display:grid;place-items:center;overflow:hidden;background:#090d16;opacity:1;visibility:visible;transition:opacity .48s ease,visibility .48s ease}
+    .app-splash{position:fixed;z-index:100;inset:0;width:100%;height:100vh;height:100dvh;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#090d16;opacity:1;visibility:visible;transition:opacity .48s ease,visibility .48s ease}
     .app-splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
-    .app-splash-content{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center}
-    .app-splash-wordmark{display:flex;margin:0;white-space:nowrap;font:800 clamp(39px,12vw,60px)/1 -apple-system,BlinkMacSystemFont,'SF Pro Display','Inter',sans-serif;letter-spacing:-.055em}
+    .app-splash-content{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+    .app-splash-wordmark{display:flex;justify-content:center;width:100%;margin:0;white-space:nowrap;font:800 clamp(56px,17vw,78px)/1 -apple-system,BlinkMacSystemFont,'SF Pro Display','Inter',sans-serif;letter-spacing:-.055em}
     .app-splash-letter{--letter-color:#f8fafc;display:inline-block;color:transparent;opacity:0;animation:splash-letter .32s ease-out forwards;animation-delay:calc(var(--letter-index)*.13s)}
     .app-splash-letter.is-ex{--letter-color:#38bdf8;text-shadow:0 0 20px rgba(56,189,248,.35)}
     @keyframes splash-letter{from{color:transparent;opacity:0;transform:translateY(8px)}to{color:var(--letter-color);opacity:1;transform:translateY(0)}}
