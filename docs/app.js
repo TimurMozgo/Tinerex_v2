@@ -34,8 +34,11 @@ const fmtTinerex = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigit
 const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда' };
 const paidBoxIds = ['spark','pulse','legend'];
 const prizeAssets = ['NIKO','DOGS','GRAM'];
+const prizeIcons = {NIKO:'./assets/coins/niko.png',DOGS:'./assets/coins/dogs.jpg',GRAM:'./assets/coins/gram.png'};
 let casePrizePools = null;
 const prizeAmount = value => Number(value || 0).toLocaleString('ru-RU',{maximumFractionDigits:6});
+function setBoxRevealPrize(asset) { const image=$('box-reveal-coin-image'); image.src=prizeIcons[asset] || prizeIcons.NIKO; image.alt=`Монета ${asset}`; }
+const prizeDate = value => { const date=new Date(value); if (!value || Number.isNaN(date.getTime())) return null; const parts=Object.fromEntries(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(date).map(part=>[part.type,part.value])); return `${parts.day}.${parts.month}.${parts.year} (${parts.hour}:${parts.minute})`; };
 function parseUah(raw) { const cleaned = raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,2})?$/.test(cleaned)) return null; const value = Number(cleaned.replace(',','.')); return Number.isFinite(value) && value > 0 && value <= 10000000 ? value : null; }
 function parseCoins(raw) { const cleaned=raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,8})?$/.test(cleaned)) return null; const value=Number(cleaned.replace(',','.')); return Number.isFinite(value) && value>0 && value<=10000000000 ? value : null; }
 function notice(message, error = false) { const el = $('notice'); el.textContent = message; el.classList.toggle('error', error); showOverlay(el); clearTimeout(el.noticeTimer); el.noticeTimer=setTimeout(()=>hideOverlay(el),4600); }
@@ -388,7 +391,7 @@ function renderCase(data) {
   const host = $('box-history'); host.replaceChildren();
   $('box-history-title').textContent = `Мои выигрыши (${data.history.length})`;
   if (!data.history.length) { host.textContent = 'Выигрышей пока нет'; return; }
-  for (const item of data.history) { const row = document.createElement('div'); row.className = 'history-item'; row.textContent = `#${item.id} · ${(item.box_id === 'spark' && ['free','referral'].includes(item.payment_method) ? 'Сияние' : boxNames[item.box_id] || 'Сияние')} · ${prizeAmount(item.prize_amount)} ${item.prize_asset} · ${item.status === 'credited' ? 'На балансе' : item.status === 'delivered' ? 'Отправлено' : item.payout_address ? 'Ожидает выдачи' : 'Укажите адрес'}`; if (!item.payout_address && item.status === 'pending') { row.classList.add('actionable'); row.tabIndex=0; row.setAttribute('role','button'); const openWallet=()=>{boxOpening=item; $('box-prize').textContent=`Вы получили ${prizeAmount(item.prize_amount)} ${item.prize_asset}`; $('box-recipient-note').textContent=`Адрес будет закреплён за выигрышем #${item.id}.`; $('box-reveal-prize').textContent=`${prizeAmount(item.prize_amount)} ${item.prize_asset}`; $('box-reveal-coin-symbol').textContent={NIKO:'N',DOGS:'Ð',GRAM:'G'}[item.prize_asset] || 'N'; $('box-credited').classList.add('hidden'); $('box-legacy-claim').classList.remove('hidden'); $('box-reveal').classList.remove('hidden'); $('box-frame').src='about:blank'; showOverlay($('box-result')); showOverlay($('box-player'));}; row.addEventListener('click',openWallet); row.addEventListener('keydown',event=>{if(event.key==='Enter')openWallet();}); } host.append(row); }
+  for (const item of data.history) { const row = document.createElement('div'); row.className = 'history-item'; row.textContent = `${prizeDate(item.created_at) || `#${item.id}`} · ${(item.box_id === 'spark' && ['free','referral'].includes(item.payment_method) ? 'Сияние' : boxNames[item.box_id] || 'Сияние')} · ${prizeAmount(item.prize_amount)} ${item.prize_asset} · ${item.status === 'credited' ? 'На балансе' : item.status === 'delivered' ? 'Отправлено' : item.payout_address ? 'Ожидает выдачи' : 'Укажите адрес'}`; if (!item.payout_address && item.status === 'pending') { row.classList.add('actionable'); row.tabIndex=0; row.setAttribute('role','button'); const openWallet=()=>{boxOpening=item; $('box-prize').textContent=`Вы получили ${prizeAmount(item.prize_amount)} ${item.prize_asset}`; $('box-recipient-note').textContent=`Адрес будет закреплён за выигрышем #${item.id}.`; $('box-reveal-prize').textContent=`${prizeAmount(item.prize_amount)} ${item.prize_asset}`; setBoxRevealPrize(item.prize_asset); $('box-credited').classList.add('hidden'); $('box-legacy-claim').classList.remove('hidden'); $('box-reveal').classList.remove('hidden'); $('box-frame').src='about:blank'; showOverlay($('box-result')); showOverlay($('box-player'));}; row.addEventListener('click',openWallet); row.addEventListener('keydown',event=>{if(event.key==='Enter')openWallet();}); } host.append(row); }
 }
 function updateDailyCountdown() {
   if (selectedBoxId !== 'daily' || !state?.case) return;
@@ -412,10 +415,11 @@ function renderCasePrizes() {
     const asset=String(prize.asset || '').toUpperCase();
     if (!prizeAssets.includes(asset)) continue;
     const row=document.createElement('div'); row.className=`case-prize case-prize-${asset.toLowerCase()}`;
+    const icon=document.createElement('img'); icon.src=prizeIcons[asset]; icon.alt=''; icon.width=42; icon.height=42; icon.loading='lazy';
     const description=document.createElement('div'); description.className='case-prize-copy';
     const name=document.createElement('strong'); name.textContent=asset;
     description.append(name);
-    row.append(description); host.append(row);
+    row.append(icon,description); host.append(row);
   }
 }
 let caseSheetReturnFocus=null;
@@ -848,7 +852,7 @@ $('open-box').addEventListener('click', async () => {
   const button=$('open-box'); button.disabled=true;
   caseAudio.unlock();
   const requestId=crypto.randomUUID();
-  try { const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})}); closeCaseSheet(); state.case=result.status; renderCase(result.status); boxOpening=result.opening; $('box-prize').textContent=`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-prize').textContent=`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-coin-symbol').textContent={NIKO:'N',DOGS:'Ð',GRAM:'G'}[result.opening.prize_asset] || 'N'; $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); showOverlay($('box-player')); const index = ({daily:1,spark:1,pulse:2,legend:4}[result.opening.box_id] ?? 0); $('box-frame').src=`./cases/three/index.html?embed=1&case=${index}&v=20261202e`; }
+  try { const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})}); closeCaseSheet(); state.case=result.status; renderCase(result.status); boxOpening=result.opening; $('box-prize').textContent=`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-prize').textContent=`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; setBoxRevealPrize(result.opening.prize_asset); $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); showOverlay($('box-player')); const index = ({daily:1,spark:1,pulse:2,legend:4}[result.opening.box_id] ?? 0); $('box-frame').src=`./cases/three/index.html?embed=1&case=${index}&v=20261202e`; }
   catch(error) { notice(error.message,true); await refreshCase().catch(()=>{}); }
 });
 $('box-frame').addEventListener('load',()=>{ try { const style=$('box-frame').contentDocument.createElement('style'); style.textContent='#result{display:none!important}'; $('box-frame').contentDocument.head.append(style); } catch {} });
@@ -874,24 +878,37 @@ setupAdminSections();
 setupPagesAdmin();
 setupAccountSheets();
 $('refresh').addEventListener('click', () => refresh().catch(error => notice(error.message, true)));
+if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const snow=$('snow-layer'), flakes=document.createDocumentFragment();
+  for (let index=0;index<24;index++) {
+    const flake=document.createElement('i');
+    flake.style.setProperty('--x',`${Math.random()*100}%`);
+    flake.style.setProperty('--size',`${2+Math.random()*3}px`);
+    flake.style.setProperty('--opacity',String(.2+Math.random()*.42));
+    flake.style.setProperty('--duration',`${14+Math.random()*14}s`);
+    flake.style.setProperty('--delay',`${-Math.random()*28}s`);
+    flake.style.setProperty('--drift',`${(Math.random()-.5)*58}px`);
+    flakes.append(flake);
+  }
+  snow.append(flakes);
+}
 const splashStartedAt = performance.now();
 refresh().then(() => {
   const splash = $('app-splash');
-  const wait = Math.max(0, 350 - (performance.now() - splashStartedAt));
+  const wait = Math.max(0, 1100 - (performance.now() - splashStartedAt));
   setTimeout(() => {
     splash.classList.remove('is-error');
     splash.classList.add('is-complete');
-    splash.querySelector('[role="progressbar"]').setAttribute('aria-valuenow', '100');
-    $('app-splash-message').textContent = 'Готово';
     setTimeout(() => {
       document.body.classList.remove('app-loading');
       splash.classList.add('is-leaving');
-      setTimeout(() => { splash.remove(); showNextReward(); }, 380);
+      setTimeout(() => { splash.remove(); showNextReward(); }, 480);
     }, 180);
   }, wait);
 }).catch(error => {
   $('app-splash').classList.add('is-error');
-  $('app-splash-message').textContent = error.message || 'Не удалось загрузить приложение.';
+  $('app-splash').setAttribute('aria-label',error.message || 'Не удалось загрузить приложение.');
 });
 setInterval(() => { if (!document.hidden && state) { refresh().catch(() => {}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(() => {}); } }, 60000);
 document.addEventListener('visibilitychange',()=>{if (!document.hidden && state) { refresh().catch(()=>{}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(()=>{}); }});
+document.addEventListener('visibilitychange',()=>$('snow-layer').classList.toggle('is-paused',document.hidden));

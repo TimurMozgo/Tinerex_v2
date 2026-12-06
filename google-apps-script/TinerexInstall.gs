@@ -204,7 +204,7 @@ function boxUser_(id) {
   if (index<0) throw new Error('user missing');
   return {sheet,row:rows[index],rowNumber:index+2};
 }
-function boxOpening_(row) {return {id:String(row[0]),user_id:String(row[1]),box_id:String(row[3]),prize_asset:String(row[4]),prize_amount:boxAmount_(Number(row[5])),payment_method:String(row[6]),status:String(row[8])};}
+function boxOpening_(row) {return {id:String(row[0]),user_id:String(row[1]),box_id:String(row[3]),prize_asset:String(row[4]),prize_amount:boxAmount_(Number(row[5])),payment_method:String(row[6]),status:String(row[8]),created_at:row[9] instanceof Date ? row[9].toISOString() : String(row[9] || '')};}
 function boxWithdrawal_(row) {return {id:String(row[0]),user_id:String(row[1]),asset:String(row[2]),amount:boxAmount_(Number(row[3])),amount_units:Number(row[3]),payout_address:String(row[4]),status:String(row[5])};}
 function boxCode_(sheet) {
   const codes=new Set(pagesRows_(sheet,1).map(row=>String(row[0])));

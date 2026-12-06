@@ -154,6 +154,7 @@ test('live box ledger spends Tinerex once, enforces daily cooldown, and reserves
   assert.equal(call('case_status',{userId:user.id}).data.florcoin_balance_tenths,2000);
   const first=call('case_open',{user,boxId:'daily',requestId:'dddddddd-dddd-4ddd-dddd-dddddddddddd',roll:0});
   assert.equal(first.data.opening.prize_asset,'NIKO');
+  assert.match(first.data.opening.created_at,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
   assert.equal(first.data.opening.payment_method,'free');
   assert.equal(first.data.status.prize_balances.NIKO,5);
   assert.equal(call('case_open',{user,boxId:'daily',requestId:'eeeeeeee-eeee-4eee-eeee-eeeeeeeeeeee',roll:0}).ok,false);
