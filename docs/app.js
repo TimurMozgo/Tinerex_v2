@@ -3,6 +3,18 @@ const apiBase = (window.TINEREX_API_BASE || '').replace(/\/$/, '');
 const pagesMode = Boolean(apiBase);
 const localInitData = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('dev_init_data') : null;
 const $ = id => document.getElementById(id);
+const profileAvatar = $('avatar');
+const profilePhoto = $('avatar-photo');
+profilePhoto.addEventListener('load', () => profileAvatar.classList.add('has-photo'));
+profilePhoto.addEventListener('error', () => { profilePhoto.dataset.failedSrc = profilePhoto.getAttribute('src') || ''; profileAvatar.classList.remove('has-photo'); });
+function telegramPhotoUrl(userId) {
+  try {
+    const user = JSON.parse(new URLSearchParams(tg?.initData || '').get('user') || 'null');
+    if (String(user?.id) !== String(userId) || !user.photo_url) return '';
+    const url = new URL(user.photo_url);
+    return url.protocol === 'https:' && url.href.length <= 2048 ? url.href : '';
+  } catch { return ''; }
+}
 let state = null;
 let asset = 'USDT';
 let quoteMode = 'uah';
@@ -315,7 +327,11 @@ async function refresh() {
   $('minimum').textContent = fmt(state.minOrder, 0);
   $('profile-name').textContent = state.user.username ? '@' + state.user.username : state.user.first_name || 'Пользователь';
   $('profile-id').textContent = `Telegram ID: ${state.user.tg_id}`;
-  $('avatar').textContent = (state.user.first_name || state.user.username || 'T').slice(0, 1).toUpperCase();
+  $('avatar-letter').textContent = (state.user.first_name || state.user.username || 'T').slice(0, 1).toUpperCase();
+  const photoUrl = telegramPhotoUrl(state.user.tg_id);
+  if (photoUrl && photoUrl !== profilePhoto.dataset.failedSrc) {
+    if (profilePhoto.getAttribute('src') !== photoUrl) { profileAvatar.classList.remove('has-photo'); profilePhoto.src = photoUrl; }
+  } else { profileAvatar.classList.remove('has-photo'); profilePhoto.removeAttribute('src'); }
   $('invited').textContent = state.invited;
   $('balance').textContent = state.case.bonus_opens;
   $('cashback-balance').textContent = `${fmtTinerex((state.user.florcoin_balance_tenths || 0)/10)} Tinerex`;
