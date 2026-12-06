@@ -143,7 +143,7 @@ async function webApi(request,env,path) {
     const username=String(env.BOT_USERNAME || '').replace(/^@/,'');
     if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) throw new Error('Ссылка приглашения пока недоступна.');
     const referralUrl=`https://t.me/${username}?startapp=ref_${identity.user.id}`;
-    const photoUrl=new URL('assets/referral-banner.jpg',env.FRONTEND_URL).toString();
+    const photoUrl=new URL('assets/referral-banner.jpg?v=20261206b',env.FRONTEND_URL).toString();
     return bot(env,'savePreparedInlineMessage',{
       user_id:identity.user.id,
       result:{type:'photo',id:`ref_${identity.user.id}`,photo_url:photoUrl,thumbnail_url:photoUrl,photo_width:960,photo_height:500,title:'TinerEX — Stars и криптовалюта',caption:'Покупай звёзды и криптовалюту за гривны 💫\n\n🎁 Бесплатный кейс каждые 24 часа в TinerEX.',reply_markup:{inline_keyboard:[[{text:'Открыть бесплатный кейс',url:referralUrl}]]}},

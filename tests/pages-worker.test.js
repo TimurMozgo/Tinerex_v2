@@ -33,7 +33,7 @@ test('referral share prepares a branded card for the signed-in user',async()=>{
     assert.equal(response.status,200);
     assert.equal((await response.json()).id,'prepared-referral');
     assert.equal(prepared.user_id,123456789);
-    assert.match(prepared.result.photo_url,/\/Tinerex_v2\/assets\/referral-banner\.jpg$/);
+    assert.match(prepared.result.photo_url,/\/Tinerex_v2\/assets\/referral-banner\.jpg\?v=20261206b$/);
     assert.equal(prepared.result.reply_markup.inline_keyboard[0][0].url,'https://t.me/TinerEXBot?startapp=ref_123456789');
     assert.equal(prepared.allow_user_chats,true);
   } finally {globalThis.fetch=originalFetch;}
