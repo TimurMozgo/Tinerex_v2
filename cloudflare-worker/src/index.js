@@ -68,17 +68,16 @@ async function marketPrices() {
         {name:'Gate',url:`https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${asset}_USDT`,read:data=>Array.isArray(data) && data[0]?.currency_pair===`${asset}_USDT` && data[0].lowest_ask},
         {name:'MEXC',url:`https://api.mexc.com/api/v3/ticker/bookTicker?symbol=${asset}USDT`,read:data=>data.symbol===`${asset}USDT` && data.askPrice}
       ];
-      for (const source of sources) {
+      const quotes=await Promise.all(sources.map(async source=>{
         try {
           const response=await fetch(source.url,{signal:AbortSignal.timeout(5000)});
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const price=Number(source.read(await response.json()));
           if (!Number.isFinite(price) || price<=0) throw new Error('No valid spot ask');
-          prices[asset]={usd_price:price,source:source.name,stale:false,updated_at:Date.now()};
-          break;
-        } catch(error) {errors[`${asset}_${source.name}`]=String(error.message || error).slice(0,120);}
-      }
-      if (!prices[asset]) prices[asset]=null;
+          return {usd_price:price,source:source.name,stale:false,updated_at:Date.now()};
+        } catch(error) {errors[`${asset}_${source.name}`]=String(error.message || error).slice(0,120);return null;}
+      }));
+      prices[asset]=quotes.find(Boolean) || null;
     }));
     marketCache={prices,errors,until:Date.now()+(Object.values(prices).every(Boolean)?180000:30000),inflight:null};
     return prices;
@@ -105,6 +104,15 @@ function quote(asset,uah,rate) {
   const price=rate.prices[asset]?.usd_price;
   if (!(price>0)) throw new Error('Курс этого актива временно недоступен.');
   return {asset,uahAmount:uah,cryptoAmount:Math.floor((uah/rate.sellUsdUah/price)*1e8+1e-6)/1e8};
+}
+function quoteStars(rawStars,rate) {
+  const raw=String(rawStars || '').trim();
+  if (!/^\d{1,8}$/.test(raw)) throw new Error('Введите целое количество Stars.');
+  const stars=Number(raw);
+  if (stars<50 || stars>10000000 || !(rate.sellUsdUah>0) || !(rate.starsUsdtPerStar>0)) throw new Error('Введите от 50 до 10 000 000 Stars.');
+  const uahAmount=Math.ceil(stars*rate.sellUsdUah*rate.starsUsdtPerStar*100-1e-7)/100;
+  if (!validMoney(uahAmount)) throw new Error('Сумма в UAH выходит за допустимые пределы.');
+  return {uahAmount,stars,available:true};
 }
 function quoteCoins(asset,rawAmount,rate) {
   if (!validAssets.has(asset)) throw new Error('Актив не найден.');
@@ -205,7 +213,7 @@ async function webApi(request,env,path) {
     }
     throw new Error('Функция админки пока недоступна.');
   }
-  if (path==='/api/stars/quote') return quote('STARS',Number(url.searchParams.get('uah')),await rates(env));
+  if (path==='/api/stars/quote') { const rate=await rates(env); return url.searchParams.has('stars') ? quoteStars(url.searchParams.get('stars'),rate) : quote('STARS',Number(url.searchParams.get('uah')),rate); }
   if (path==='/api/crypto/quote') {
     const rate=await rates(env),selectedAsset=url.searchParams.get('asset');
     return url.searchParams.has('crypto') ? quoteCoins(selectedAsset,url.searchParams.get('crypto'),rate) : quote(selectedAsset,Number(url.searchParams.get('uah')),rate);
@@ -242,8 +250,9 @@ async function webApi(request,env,path) {
     const asset=String(data.asset || ''), network=String(data.network || ''), recipient=String(data.recipient || '').trim();
     const uahAmount=Number(data.uahAmount);
     if (!validRecipient(asset,network,recipient) || !validMoney(uahAmount) || (asset!=='STARS' && uahAmount<100)) throw new Error('Проверьте сумму, сеть и получателя.');
-    if (data.quoteMode && !['uah','coin'].includes(data.quoteMode)) throw new Error('Выберите единицу расчёта.');
-    const current=data.quoteMode==='coin' && asset!=='STARS' ? quoteCoins(asset,data.desiredCryptoAmount,await rates(env)) : quote(asset,uahAmount,await rates(env));
+    if (data.quoteMode && !(asset==='STARS' ? ['uah','stars'].includes(data.quoteMode) : ['uah','coin'].includes(data.quoteMode))) throw new Error('Выберите единицу расчёта.');
+    const rate=await rates(env);
+    const current=asset==='STARS' && data.quoteMode==='stars' ? quoteStars(data.desiredStars,rate) : data.quoteMode==='coin' && asset!=='STARS' ? quoteCoins(asset,data.desiredCryptoAmount,rate) : quote(asset,uahAmount,rate);
     const amount=asset==='STARS'?current.stars:current.cryptoAmount;
     if (!(amount>0) || (asset==='STARS' && !current.available)) throw new Error('Сумма слишком мала.');
     if (current.uahAmount!==uahAmount || Number(data.expectedCryptoAmount)!==amount) throw new Error('Курс изменился. Проверьте расчёт заново.');

@@ -182,6 +182,10 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
     assert.equal(denied.status,401);
     const quoted=await worker.fetch(request('/api/stars/quote?uah=100'),env);
     assert.equal((await quoted.json()).stars,92);
+    const reverseQuote=await worker.fetch(request('/api/stars/quote?stars=50'),env);
+    assert.deepEqual(await reverseQuote.json(),{uahAmount:54,stars:50,available:true});
+    const invalidStars=await worker.fetch(request('/api/stars/quote?stars=49'),env);
+    assert.equal(invalidStars.status,400);
     const adminBootstrap=await worker.fetch(request('/api/bootstrap',{init:initData(6088315974)}),env);
     assert.equal((await adminBootstrap.json()).isAdmin,true);
     const forbiddenCard=await worker.fetch(request('/api/admin/card',{method:'POST',body:JSON.stringify({card:'1111222233334444'})}),env);
@@ -193,6 +197,9 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
     assert.equal((await adminSettings.json()).card,'1111222233334444');
     const created=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify({requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:100,expectedCryptoAmount:92})}),env);
     assert.equal((await created.json()).order.public_code,'123456');
+    const reverseOrder=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify({requestId:'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',quoteMode:'stars',desiredStars:50,uahAmount:54,expectedCryptoAmount:50})}),env);
+    assert.equal(reverseOrder.status,200);
+    assert.equal(calls.find(call=>call.type==='sheet'&&call.action==='create'&&call.payload.requestId==='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb').payload.cryptoAmount,50);
     const form=new FormData();form.append('receipt',new File([Uint8Array.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,0,0,0,0,0])],'receipt.png',{type:'image/png'}));
     const paid=await worker.fetch(request('/api/orders/123456/receipt',{method:'POST',body:form}),env);
     assert.equal((await paid.json()).order.status,'waiting_admin');

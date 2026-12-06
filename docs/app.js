@@ -18,6 +18,8 @@ function telegramPhotoUrl(userId) {
 let state = null;
 let asset = 'USDT';
 let quoteMode = 'uah';
+let starsQuoteMode = 'uah';
+let cachedRatesPending = false;
 let flow = 'home';
 let activeOrder = null;
 let previewUrl = null;
@@ -48,6 +50,12 @@ const fmtRate = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 
 const fmtGram = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 9 });
 const fmtCrypto = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 8 });
 const fmtTinerex = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
+function readCachedRates() {
+  try {
+    const saved=JSON.parse(localStorage.getItem('tinerex-rates-cache') || 'null');
+    return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.sellUsdUah>0 && saved.rates?.starsUsdtPerStar>0 && saved.rates?.prices ? saved.rates : null;
+  } catch { return null; }
+}
 const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда' };
 const paidBoxIds = ['spark','pulse','legend'];
 const prizeAssets = ['NIKO','DOGS','GRAM'];
@@ -150,7 +158,7 @@ function updateQuote() {
   $('rate-label').textContent=`Цена за 1 ${asset}`;
   const uahPerCoin=price*state.rates.sellUsdUah;
   $('rate-uah').textContent=price ? `${uahPerCoin<1 ? fmtRate(uahPerCoin) : fmt(uahPerCoin)} ₴` : state.ratesDeferred ? 'Загружаем цену…' : 'Цена недоступна';
-  $('rate').textContent=price ? `≈ $${fmtRate(price)} за монету` : state.ratesDeferred ? 'Подождите несколько секунд' : 'Повторите попытку позже';
+  $('rate').textContent=price ? `${cachedRatesPending ? 'Проверяем курс · ' : ''}≈ $${fmtRate(price)} за монету` : state.ratesDeferred ? 'Подождите несколько секунд' : 'Повторите попытку позже';
   $('mode-uah').classList.toggle('active',quoteMode==='uah');
   $('mode-coin').classList.toggle('active',quoteMode==='coin');
   $('mode-uah').setAttribute('aria-pressed',String(quoteMode==='uah'));
@@ -164,13 +172,42 @@ function updateQuote() {
   $('receive-label').textContent=quoteMode==='coin'?'К оплате':'Вы получите';
   $('receive').textContent=draft ? quoteMode==='coin' ? `${fmt(draft.uahAmount)} ₴` : `${fmtCrypto(draft.cryptoAmount)} ${asset}` : '—';
 }
+function currentStarsDraft() {
+  const rate=state?.rates;
+  if (!(rate?.sellUsdUah>0) || !(rate.starsUsdtPerStar>0)) return null;
+  if (starsQuoteMode==='stars') {
+    const raw=$('stars-uah-input').value.trim().replace(/[\s\u00a0\u202f]/g,'');
+    if (!/^\d{1,8}$/.test(raw)) return null;
+    const stars=Number(raw);
+    if (stars<50 || stars>10000000) return null;
+    const uahAmount=Math.ceil(stars*rate.sellUsdUah*rate.starsUsdtPerStar*100-1e-7)/100;
+    return uahAmount>0 && uahAmount<=10000000 ? {uahAmount,stars} : null;
+  }
+  const uahAmount=parseUah($('stars-uah-input').value);
+  const stars=uahAmount && calculateQuote('STARS',uahAmount);
+  return stars>=50 ? {uahAmount,stars} : null;
+}
+function setStarsQuoteMode(nextMode) {
+  if (starsQuoteMode===nextMode) return;
+  const draft=currentStarsDraft();
+  starsQuoteMode=nextMode;
+  $('stars-uah-input').value=draft ? nextMode==='stars' ? String(draft.stars) : String(draft.uahAmount).replace('.',',') : '';
+  updateStarsQuote();
+}
 function updateStarsQuote() {
-  const raw = $('stars-uah-input').value.trim();
-  const amount = parseUah(raw);
-  if (!amount) { $('stars-result').textContent = '—'; $('stars-note').textContent = raw ? 'Введите сумму от 1 до 10 000 000 UAH, до двух знаков после запятой.' : 'Введите сумму, чтобы узнать количество звёзд.'; return; }
-  const stars = calculateQuote('STARS', amount);
-  $('stars-result').textContent = stars >= 50 ? `${stars.toLocaleString('ru-RU')} Stars` : '—';
-  $('stars-note').textContent = stars == null ? state?.ratesDeferred ? 'Загружаем курс…' : 'Курс временно недоступен.' : stars >= 50 ? 'Количество и сумма фиксируются при создании заявки.' : 'Этой суммы недостаточно для минимальных 50 Stars.';
+  const input=$('stars-uah-input'),raw=input.value.trim(),draft=currentStarsDraft();
+  const byStars=starsQuoteMode==='stars';
+  $('stars-mode-uah').classList.toggle('active',!byStars);
+  $('stars-mode-stars').classList.toggle('active',byStars);
+  $('stars-mode-uah').setAttribute('aria-pressed',String(!byStars));
+  $('stars-mode-stars').setAttribute('aria-pressed',String(byStars));
+  $('stars-amount-unit').textContent=byStars?'Stars':'UAH';
+  $('stars-estimate-label').textContent=byStars?'К оплате':'Вы получите';
+  $('stars-amount-label').textContent=byStars?'Количество звёзд':'Сумма покупки';
+  input.placeholder=byStars?'Введите количество Stars':'Введите сумму покупки';
+  input.inputMode=byStars?'numeric':'decimal';
+  $('stars-result').textContent=draft ? byStars ? `${fmt(draft.uahAmount)} UAH` : `${draft.stars.toLocaleString('ru-RU')} Stars` : '—';
+  $('stars-note').textContent=draft ? cachedRatesPending ? 'Предварительный расчёт. Проверяем курс перед заявкой.' : 'Количество и сумма фиксируются при создании заявки.' : state?.ratesDeferred ? 'Загружаем курс…' : !state?.rates?.sellUsdUah ? 'Курс временно недоступен.' : byStars ? raw ? 'Введите целое число от 50 до 10 000 000 Stars.' : 'Введите желаемое количество Stars.' : raw ? 'Введите сумму, достаточную для покупки 50 Stars.' : 'Введите сумму, чтобы узнать количество звёзд.';
 }
 function showTab(name) {
   if (name === 'box' && !state?.boxEnabled) return notice('Бокс скоро вернётся. Пока он недоступен.');
@@ -360,6 +397,10 @@ async function refresh(path = '/bootstrap') {
   const previousCase = state?.case;
   const previousRates = state?.rates;
   const nextState = await api(path);
+  if (path==='/session' && !previousRates?.sellUsdUah) {
+    const cached=readCachedRates();
+    if (cached) { nextState.rates=cached; nextState.ratesDeferred=false; cachedRatesPending=true; }
+  }
   if (nextState.caseDeferred && previousCase) nextState.case = previousCase;
   if (previousRates?.sellUsdUah > 0) { nextState.rates = previousRates; nextState.ratesDeferred = false; }
   state = nextState;
@@ -402,7 +443,9 @@ function refreshRates() {
     if (!state) return;
     state.rates = data;
     state.ratesDeferred = false;
+    cachedRatesPending=false;
     ratesLastLoadedAt = Date.now();
+    try { localStorage.setItem('tinerex-rates-cache',JSON.stringify({savedAt:ratesLastLoadedAt,rates:data})); } catch {}
     updateQuote();
     updateStarsQuote();
   }).catch(error => {
@@ -787,6 +830,8 @@ $('amount').addEventListener('input', updateQuote);
 $('mode-uah').addEventListener('click',()=>setQuoteMode('uah'));
 $('mode-coin').addEventListener('click',()=>setQuoteMode('coin'));
 $('stars-uah-input').addEventListener('input', updateStarsQuote);
+$('stars-mode-uah').addEventListener('click',()=>setStarsQuoteMode('uah'));
+$('stars-mode-stars').addEventListener('click',()=>setStarsQuoteMode('stars'));
 $('stars-self').addEventListener('click', () => { if (state?.user.username) $('stars-recipient').value = '@' + state.user.username; else notice('У вашего профиля нет username. Введите username получателя.', true); });
 $('open-stars').addEventListener('click', () => showFlow('stars'));
 $('open-crypto').addEventListener('click', () => showFlow('crypto'));
@@ -831,7 +876,7 @@ $('create-order').addEventListener('click', () => {
   showFlow('review');
 });
 $('create-stars-order').addEventListener('click', () => {
-  const uahAmount = parseUah($('stars-uah-input').value);
+  const draft=currentStarsDraft();
   let recipient = $('stars-recipient').value.trim();
   if (recipient && !recipient.startsWith('@')) recipient = '@' + recipient;
   if (!/^@[A-Za-z0-9_]{5,32}$/.test(recipient)) {
@@ -841,10 +886,9 @@ $('create-stars-order').addEventListener('click', () => {
     return;
   }
   $('stars-recipient-hint').classList.remove('invalid');
-  if (!uahAmount) return notice('Введите сумму в UAH.', true);
-  const stars = calculateQuote('STARS', uahAmount);
-  if (!(stars >= 50)) return notice('Этой суммы недостаточно для 50 Stars.', true);
-  pendingQuote = { requestId:crypto.randomUUID(), asset:'STARS', network:'TELEGRAM', uahAmount, recipient, expectedCryptoAmount:stars };
+  if (!draft) return notice(starsQuoteMode==='stars'?'Введите количество от 50 Stars.':'Введите сумму, достаточную для 50 Stars.', true);
+  const {uahAmount,stars}=draft;
+  pendingQuote = { requestId:crypto.randomUUID(), asset:'STARS', network:'TELEGRAM', uahAmount, recipient, expectedCryptoAmount:stars, quoteMode:starsQuoteMode, ...(starsQuoteMode==='stars'?{desiredStars:stars}:{}) };
   $('stars-recipient').value = recipient;
   $('review-crypto').textContent = `${stars.toLocaleString('ru-RU')} Stars`;
   $('review-uah').textContent = `${fmt(uahAmount)} UAH`;
@@ -1012,6 +1056,10 @@ $('box-account').addEventListener('click',()=>{ closeBox(); showTab('account'); 
 const isTextField = element => element?.matches?.('textarea,input:not([type="file"]):not([type="checkbox"]):not([type="radio"])');
 document.addEventListener('focusin', event => { if (isTextField(event.target)) document.body.classList.add('keyboard-open'); });
 document.addEventListener('focusout', () => requestAnimationFrame(() => { if (!isTextField(document.activeElement)) document.body.classList.remove('keyboard-open'); }));
+document.addEventListener('pointerdown', event => {
+  const active=document.activeElement;
+  if (isTextField(active) && !event.target.closest('input,textarea,select,[contenteditable="true"]')) active.blur();
+}, {capture:true});
 $('box-done').addEventListener('click',async()=>{ if (!boxOpening) return; const button=$('box-done'); button.disabled=true; try { const data=await api(`/cases/${boxOpening.id}/wallet`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('box-wallet').value.trim()})}); state.case=data.status; renderCase(data.status); notice(`Адрес привязан к выигрышу #${boxOpening.id}. Приз ожидает выдачи.`); closeBox(); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
 setupAssetPriceControls();
 setupAdminSections();
