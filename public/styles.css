@@ -385,5 +385,11 @@ button,a,input,select,textarea,[role="button"]{-webkit-tap-highlight-color:trans
 @keyframes snow-fall{from{transform:translate3d(0,-12vh,0)}to{transform:translate3d(var(--drift),112vh,0)}}
 .shell{position:relative;z-index:2}body.app-loading #snow-layer{display:none}
 @media(prefers-reduced-motion:reduce){#snow-layer{display:none}}
+
+.ref-link{min-height:46px;padding:0 12px}.ref-link span{font-size:12px}
+.ref-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
+.ref-actions button{min-width:0;min-height:43px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid rgba(125,203,246,.36);border-radius:12px;background:linear-gradient(145deg,#203655,#172941);box-shadow:inset 0 1px rgba(255,255,255,.12),0 5px 12px rgba(0,0,0,.2);color:#bceaff;font-size:12px;font-weight:750}
+.ref-actions button:last-child{border-color:rgba(91,204,248,.55);background:linear-gradient(135deg,#2778b6,#185889);color:#f5fbff}
+.ref-actions button svg{width:17px;height:17px;flex:none}.ref-actions button:active{transform:translateY(2px)}.ref-actions button:focus-visible{outline:2px solid #8be7ff;outline-offset:2px}
 .case-sheet-footer{flex:none;padding-top:10px;border-top:1px solid rgba(162,186,230,.19);background:#171c33}.case-sheet-footer small{display:block;min-height:18px;margin:0 0 7px;color:#b8c8df;text-align:center;font-size:11px}.case-sheet-footer .primary{margin:0;min-height:56px;font-size:17px}.case-sheet-footer .primary:disabled{opacity:.55}
 

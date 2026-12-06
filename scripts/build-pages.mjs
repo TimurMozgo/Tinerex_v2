@@ -24,6 +24,7 @@ await mkdir(path.join(output, 'assets', 'coins'), { recursive: true });
 await copyFile(path.join(source, 'assets', 'logo-tinerex-01.svg'), path.join(output, 'assets', 'logo-tinerex-01.svg'));
 await copyFile(path.join(source, 'assets', 'bot-avatar.jpg'), path.join(output, 'assets', 'bot-avatar.jpg'));
 await copyFile(path.join(source, 'assets', 'support-avatar.jpg'), path.join(output, 'assets', 'support-avatar.jpg'));
+await copyFile(path.join(source, 'assets', 'referral-banner.jpg'), path.join(output, 'assets', 'referral-banner.jpg'));
 await cp(path.join(source, 'assets', 'coins'), path.join(output, 'assets', 'coins'), { recursive: true, force: true });
 await mkdir(path.join(output, 'cases', 'cards'), { recursive: true });
 for (const name of ['spark-white-front', 'spark-front', 'pulse-front', 'legend-front']) await copyFile(path.join(source, 'cases', 'cards', `${name}.jpg`), path.join(output, 'cases', 'cards', `${name}.jpg`));

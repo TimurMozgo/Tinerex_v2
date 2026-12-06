@@ -17,6 +17,28 @@ function request(path,{method='GET',body,init=initData()}={}) {
 }
 const answer=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
 
+test('referral share prepares a branded card for the signed-in user',async()=>{
+  const originalFetch=globalThis.fetch;
+  let prepared;
+  globalThis.fetch=async (input,options={})=>{
+    assert.match(String(input),/api\.telegram\.org\/bot/);
+    prepared=JSON.parse(options.body);
+    return answer({ok:true,result:{id:'prepared-referral',expiration_date:Math.floor(Date.now()/1000)+3600}});
+  };
+  try {
+    const denied=await worker.fetch(request('/api/referral/share',{method:'POST',init:''}),env);
+    assert.notEqual(denied.status,200);
+    assert.equal(prepared,undefined);
+    const response=await worker.fetch(request('/api/referral/share',{method:'POST'}),env);
+    assert.equal(response.status,200);
+    assert.equal((await response.json()).id,'prepared-referral');
+    assert.equal(prepared.user_id,123456789);
+    assert.match(prepared.result.photo_url,/\/Tinerex_v2\/assets\/referral-banner\.jpg$/);
+    assert.equal(prepared.result.reply_markup.inline_keyboard[0][0].url,'https://t.me/TinerEXBot?startapp=ref_123456789');
+    assert.equal(prepared.allow_user_chats,true);
+  } finally {globalThis.fetch=originalFetch;}
+});
+
 test('case prize endpoint exposes only current pools to authenticated users',async()=>{
   const originalFetch=globalThis.fetch;
   const pools={daily:[{asset:'NIKO',amount:5,weight:45},{asset:'DOGS',amount:1,weight:40},{asset:'GRAM',amount:0.001,weight:15}]};

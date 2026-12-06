@@ -320,6 +320,8 @@ async function refresh() {
   $('balance').textContent = state.case.bonus_opens;
   $('cashback-balance').textContent = `${fmtTinerex((state.user.florcoin_balance_tenths || 0)/10)} Tinerex`;
   $('ref-link').textContent = state.botUsername ? `https://t.me/${state.botUsername}?start=ref_${state.user.tg_id}` : 'BOT_USERNAME не настроен';
+  $('copy-ref').disabled = !state.botUsername;
+  $('share-ref').disabled = !state.botUsername;
   $('support-handle').textContent = `@${state.supportUsername || 'TinerexSupportBot'}`;
   $('admin-panel').classList.toggle('hidden', !state.isAdmin);
   $('tab-box').disabled = !state.boxEnabled;
@@ -782,6 +784,29 @@ $('reward-close').addEventListener('click',()=>finishReward());
 $('reward-box').addEventListener('click',()=>finishReward(true));
 $('copy-card').addEventListener('click', () => copy($('pay-card').textContent));
 $('copy-ref').addEventListener('click', () => { if (state.botUsername) copy($('ref-link').textContent); });
+$('share-ref').addEventListener('click', async () => {
+  if (!state?.botUsername) return;
+  const url=$('ref-link').textContent;
+  const text='Покупай звёзды и криптовалюту за гривны 💫 Бесплатный кейс каждые 24 часа в TinerEX.';
+  const shareLink=new URL('https://t.me/share/url');
+  shareLink.searchParams.set('url',url);
+  shareLink.searchParams.set('text',text);
+  if (tg?.initData && typeof tg.shareMessage==='function' && (!tg.isVersionAtLeast || tg.isVersionAtLeast('8.0'))) {
+    try {
+      const prepared=await api('/referral/share',{method:'POST'});
+      if (prepared.id) { tg.shareMessage(prepared.id); return; }
+    } catch {}
+  }
+  if (tg?.initData && typeof tg.openTelegramLink==='function') {
+    tg.openTelegramLink(shareLink.toString());
+    return;
+  }
+  if (navigator.share) {
+    try { await navigator.share({title:'TinerEX',text,url}); return; }
+    catch (error) { if (error.name==='AbortError') return; }
+  }
+  window.location.assign(shareLink.toString());
+});
 $('receipt').addEventListener('change', () => {
   const file = $('receipt').files[0];
   if (previewUrl) URL.revokeObjectURL(previewUrl);

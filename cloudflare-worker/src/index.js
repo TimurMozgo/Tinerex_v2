@@ -139,6 +139,17 @@ async function webApi(request,env,path) {
     return {user:data.user,invited:data.invited,orders:data.orders,rewardPending:data.rewardPending || [],rates:publicRates(rate),availability:{online:false,until:0},case:caseData,boxEnabled:boxEnabled(env),isAdmin:adminIds(env).has(String(identity.user.id)),card:rate.card,botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
   }
   if (path==='/api/rates') return publicRates(await rates(env));
+  if (path==='/api/referral/share' && request.method==='POST') {
+    const username=String(env.BOT_USERNAME || '').replace(/^@/,'');
+    if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) throw new Error('Ссылка приглашения пока недоступна.');
+    const referralUrl=`https://t.me/${username}?startapp=ref_${identity.user.id}`;
+    const photoUrl=new URL('assets/referral-banner.jpg',env.FRONTEND_URL).toString();
+    return bot(env,'savePreparedInlineMessage',{
+      user_id:identity.user.id,
+      result:{type:'photo',id:`ref_${identity.user.id}`,photo_url:photoUrl,thumbnail_url:photoUrl,photo_width:960,photo_height:500,title:'TinerEX — Stars и криптовалюта',caption:'Покупай звёзды и криптовалюту за гривны 💫\n\n🎁 Бесплатный кейс каждые 24 часа в TinerEX.',reply_markup:{inline_keyboard:[[{text:'Открыть бесплатный кейс',url:referralUrl}]]}},
+      allow_user_chats:true,allow_group_chats:true,allow_channel_chats:true
+    });
+  }
   if (path.startsWith('/api/admin/')) {
     if (!adminIds(env).has(String(identity.user.id))) throw new Error('Нет доступа к админке.');
     if (path==='/api/admin/settings' && request.method==='GET') {
