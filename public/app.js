@@ -178,7 +178,7 @@ function showTab(name) {
   $('tab-box').classList.toggle('active', name === 'box');
   $('tab-account').classList.toggle('active', name === 'account' || name === 'admin');
   if (name !== 'exchange') document.body.classList.remove('stars-mode');
-  if (name === 'box') refreshCase().catch(error => notice(error.message,true));
+  if ((name === 'box' || name === 'account') && state?.boxEnabled) refreshCase().catch(error => notice(error.message,true));
   if (name === 'admin') refreshAdmin().catch(error => notice(error.message,true));
 }
 function setupAdminSections() {
@@ -322,7 +322,10 @@ function renderHistory(orders) {
   }
 }
 async function refresh() {
-  state = await api('/bootstrap');
+  const previousCase = state?.case;
+  const nextState = await api('/bootstrap');
+  if (nextState.caseDeferred && previousCase) nextState.case = previousCase;
+  state = nextState;
   renderAvailability(state.availability);
   $('minimum').textContent = fmt(state.minOrder, 0);
   $('profile-name').textContent = state.user.username ? '@' + state.user.username : state.user.first_name || 'Пользователь';
@@ -399,7 +402,7 @@ function renderCase(data) {
     option.classList.toggle('selected', selectedBoxId === id);
     option.setAttribute('aria-pressed', String(selectedBoxId === id));
   }
-  $('open-box').disabled = !casePrizePools?.[selectedBoxId] || (selectedBoxId === 'daily' ? !useFree && !useBonus : (data.florcoin_balance_tenths || 0) < cost);
+  $('open-box').disabled = state?.caseDeferred || !casePrizePools?.[selectedBoxId] || (selectedBoxId === 'daily' ? !useFree && !useBonus : (data.florcoin_balance_tenths || 0) < cost);
   $('open-box').textContent = 'Испытать удачу';
   $('box-next').textContent = selectedBoxId === 'daily' ? (useFree ? 'Бесплатное открытие доступно' : useBonus ? 'Доступно бонусное открытие' : 'Следующее открытие после таймера') : `Стоимость: ${fmtTinerex(cost/10)} Tinerex`;
   $('case-prizes-countdown').classList.toggle('hidden', selectedBoxId !== 'daily');
@@ -424,7 +427,12 @@ function updateDailyCountdown() {
   value.textContent = `${hours}:${minutes}:${remainder}`;
 }
 setInterval(updateDailyCountdown, 1000);
-async function refreshCase() { const data = await api('/cases/daily'); if (state) { state.case = data; renderCase(data); } }
+let caseRefreshPromise = null;
+function refreshCase() {
+  if (caseRefreshPromise) return caseRefreshPromise;
+  caseRefreshPromise = api('/cases/daily').then(data => { if (state) { state.case = data; state.caseDeferred = false; renderCase(data); } }).finally(() => { caseRefreshPromise = null; });
+  return caseRefreshPromise;
+}
 function renderCasePrizes() {
   const host=$('case-prizes-list'); host.replaceChildren();
   const prizes=casePrizePools?.[selectedBoxId];
@@ -938,7 +946,7 @@ refresh().then(() => {
   const splash = $('app-splash');
   const wait = Math.max(0, 1100 - (performance.now() - splashStartedAt));
   setTimeout(() => {
-    splash.classList.remove('is-error');
+    splash.classList.remove('is-error','is-slow');
     splash.classList.add('is-complete');
     setTimeout(() => {
       document.body.classList.remove('app-loading');
@@ -946,10 +954,7 @@ refresh().then(() => {
       setTimeout(() => { splash.remove(); showNextReward(); }, 480);
     }, 180);
   }, wait);
-}).catch(error => {
-  $('app-splash').classList.add('is-error');
-  $('app-splash').setAttribute('aria-label',error.message || 'Не удалось загрузить приложение.');
-});
+}).catch(error => window.tinerexSplashError(error.message === 'Failed to fetch' ? 'Не удалось связаться с сервером. Проверьте интернет.' : error.message || 'Не удалось загрузить приложение.'));
 setInterval(() => { if (!document.hidden && state) { refresh().catch(() => {}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(() => {}); } }, 60000);
 document.addEventListener('visibilitychange',()=>{if (!document.hidden && state) { refresh().catch(()=>{}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(()=>{}); }});
 document.addEventListener('visibilitychange',()=>$('snow-layer').classList.toggle('is-paused',document.hidden));

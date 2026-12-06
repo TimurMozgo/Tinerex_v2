@@ -134,9 +134,9 @@ async function webApi(request,env,path) {
   const identity=await telegramUser(request,env);
   const url=new URL(request.url);
   if (path==='/api/bootstrap') {
-    const [data,rate,liveCase]=await Promise.all([sheet(env,'bootstrap',identity),rates(env),boxEnabled(env)?sheet(env,'case_status',{userId:identity.user.id}):Promise.resolve(null)]);
-    const caseData=liveCase || {...emptyCase(),bonus_opens:data.user.bonus_opens || 0,florcoin_balance_tenths:data.user.florcoin_balance_tenths || 0};
-    return {user:data.user,invited:data.invited,orders:data.orders,rewardPending:data.rewardPending || [],rates:publicRates(rate),availability:{online:false,until:0},case:caseData,boxEnabled:boxEnabled(env),isAdmin:adminIds(env).has(String(identity.user.id)),card:rate.card,botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
+    const [data,rate]=await Promise.all([sheet(env,'bootstrap',identity),rates(env)]);
+    const caseData={...emptyCase(),bonus_opens:data.user.bonus_opens || 0,florcoin_balance_tenths:data.user.florcoin_balance_tenths || 0};
+    return {user:data.user,invited:data.invited,orders:data.orders,rewardPending:data.rewardPending || [],rates:publicRates(rate),availability:{online:false,until:0},case:caseData,caseDeferred:boxEnabled(env),boxEnabled:boxEnabled(env),isAdmin:adminIds(env).has(String(identity.user.id)),card:rate.card,botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
   }
   if (path==='/api/rates') return publicRates(await rates(env));
   if (path==='/api/referral/share' && request.method==='POST') {
@@ -414,6 +414,7 @@ export default {
     } catch(error) {
       const message=String(error.message || 'Ошибка сервера');
       const status=/подпись|Авторизация|Откройте приложение|Профиль Telegram/.test(message)?401:/Нет доступа/.test(message)?403:/Google Таблица|Telegram |Сервер ещё|Курс этого актива/.test(message)?503:400;
+      if (url.pathname==='/api/bootstrap') console.warn('bootstrap failed',status,message.slice(0,160));
       return bad(message,status,headers);
     }
   }

@@ -15,32 +15,47 @@
     .app-splash-letter{--letter-color:#f8fafc;display:inline-block;color:transparent;opacity:0;animation:splash-letter .32s ease-out forwards;animation-delay:calc(var(--letter-index)*.13s)}
     .app-splash-letter.is-ex{--letter-color:#38bdf8;text-shadow:0 0 20px rgba(56,189,248,.35)}
     @keyframes splash-letter{from{color:transparent;opacity:0;transform:translateY(8px)}to{color:var(--letter-color);opacity:1;transform:translateY(0)}}
+    .app-splash-status{display:none;max-width:300px;margin:22px 24px 0;color:#94a3b8;font:500 13px/1.45 -apple-system,BlinkMacSystemFont,'SF Pro Display','Inter',sans-serif}
+    .app-splash.is-slow .app-splash-status,.app-splash.is-error .app-splash-status{display:block}
     .app-splash-retry{display:none;margin-top:12px;padding:10px 18px;border:1px solid rgba(111,203,255,.5);border-radius:12px;background:#173356;color:#d9f3ff;font:700 13px -apple-system,BlinkMacSystemFont,'SF Pro Display','Inter',sans-serif}
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="./styles.css?v=20261206j">
+  <link rel="stylesheet" href="./styles.css?v=20261206k">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="./case-audio.js" defer></script>
   <script>window.TINEREX_API_BASE="https://tinerex-api.tinerex-tinellab.workers.dev";</script>
-  <script src="./app.js?v=20261206j" defer></script>
+  <script src="./app.js?v=20261206k" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
     <div class="app-splash-content">
       <h1 class="app-splash-wordmark" aria-label="TinerEX"><span class="app-splash-letter" style="--letter-index:0" aria-hidden="true">T</span><span class="app-splash-letter" style="--letter-index:1" aria-hidden="true">i</span><span class="app-splash-letter" style="--letter-index:2" aria-hidden="true">n</span><span class="app-splash-letter" style="--letter-index:3" aria-hidden="true">e</span><span class="app-splash-letter" style="--letter-index:4" aria-hidden="true">r</span><span class="app-splash-letter is-ex" style="--letter-index:5" aria-hidden="true">E</span><span class="app-splash-letter is-ex" style="--letter-index:6" aria-hidden="true">X</span></h1>
+      <p id="app-splash-status" class="app-splash-status" aria-live="polite"></p>
       <button id="app-splash-retry" class="app-splash-retry" type="button">Повторить</button>
     </div>
   </div>
   <script>
+    const splash = document.getElementById('app-splash');
+    const splashStatus = document.getElementById('app-splash-status');
+    window.tinerexSplashError = message => {
+      if (!document.body.classList.contains('app-loading') || splash.classList.contains('is-complete')) return;
+      splashStatus.textContent = message;
+      splash.classList.remove('is-slow');
+      splash.classList.add('is-error');
+    };
     document.getElementById('app-splash-retry').addEventListener('click', () => location.reload());
     window.setTimeout(() => {
-      const splash = document.getElementById('app-splash');
       if (document.body.classList.contains('app-loading') && !splash.classList.contains('is-complete') && !splash.classList.contains('is-error')) {
-        splash.classList.add('is-error');
-        splash.setAttribute('aria-label','Загрузка затянулась. Попробуйте ещё раз.');
+        splashStatus.textContent = 'Загрузка занимает больше времени, чем обычно…';
+        splash.classList.add('is-slow');
       }
-    }, 20000);
+    }, 12000);
+    window.setTimeout(() => window.tinerexSplashError('Не удалось завершить загрузку. Попробуйте ещё раз.'), 35000);
+    window.addEventListener('error', event => {
+      if (event.target?.tagName === 'SCRIPT') window.tinerexSplashError('Не удалось загрузить файлы приложения. Попробуйте ещё раз.');
+      else if (event instanceof ErrorEvent) window.tinerexSplashError('Ошибка запуска приложения. Попробуйте ещё раз.');
+    }, true);
   </script>
   <div id="snow-layer" aria-hidden="true"></div>
   <main class="shell">
