@@ -144,8 +144,8 @@ function updateQuote() {
   $('crypto-title-asset').textContent=asset;
   $('rate-label').textContent=`Цена за 1 ${asset}`;
   const uahPerCoin=price*state.rates.sellUsdUah;
-  $('rate-uah').textContent=price ? `${uahPerCoin<1 ? fmtRate(uahPerCoin) : fmt(uahPerCoin)} ₴` : 'Цена недоступна';
-  $('rate').textContent=price ? `≈ $${fmtRate(price)} за монету` : 'Повторите попытку позже';
+  $('rate-uah').textContent=price ? `${uahPerCoin<1 ? fmtRate(uahPerCoin) : fmt(uahPerCoin)} ₴` : state.ratesDeferred ? 'Загружаем цену…' : 'Цена недоступна';
+  $('rate').textContent=price ? `≈ $${fmtRate(price)} за монету` : state.ratesDeferred ? 'Подождите несколько секунд' : 'Повторите попытку позже';
   $('mode-uah').classList.toggle('active',quoteMode==='uah');
   $('mode-coin').classList.toggle('active',quoteMode==='coin');
   $('mode-uah').setAttribute('aria-pressed',String(quoteMode==='uah'));
@@ -165,7 +165,7 @@ function updateStarsQuote() {
   if (!amount) { $('stars-result').textContent = '—'; $('stars-note').textContent = raw ? 'Введите сумму от 1 до 10 000 000 UAH, до двух знаков после запятой.' : 'Введите сумму, чтобы узнать количество звёзд.'; return; }
   const stars = calculateQuote('STARS', amount);
   $('stars-result').textContent = stars >= 50 ? `${stars.toLocaleString('ru-RU')} Stars` : '—';
-  $('stars-note').textContent = stars == null ? 'Курс временно недоступен.' : stars >= 50 ? 'Количество и сумма фиксируются при создании заявки.' : 'Этой суммы недостаточно для минимальных 50 Stars.';
+  $('stars-note').textContent = stars == null ? state?.ratesDeferred ? 'Загружаем курс…' : 'Курс временно недоступен.' : stars >= 50 ? 'Количество и сумма фиксируются при создании заявки.' : 'Этой суммы недостаточно для минимальных 50 Stars.';
 }
 function showTab(name) {
   if (name === 'box' && !state?.boxEnabled) return notice('Бокс скоро вернётся. Пока он недоступен.');
@@ -323,8 +323,10 @@ function renderHistory(orders) {
 }
 async function refresh() {
   const previousCase = state?.case;
+  const previousRates = state?.rates;
   const nextState = await api('/bootstrap');
   if (nextState.caseDeferred && previousCase) nextState.case = previousCase;
+  if (previousRates?.sellUsdUah > 0) { nextState.rates = previousRates; nextState.ratesDeferred = false; }
   state = nextState;
   renderAvailability(state.availability);
   $('minimum').textContent = fmt(state.minOrder, 0);
@@ -354,6 +356,25 @@ async function refresh() {
   updateQuote();
   updateNetwork();
   updateStarsQuote();
+  if (Date.now() - ratesLastLoadedAt > 180000) refreshRates().catch(() => {});
+}
+let ratesRefreshPromise = null;
+let ratesLastLoadedAt = 0;
+function refreshRates() {
+  if (ratesRefreshPromise) return ratesRefreshPromise;
+  ratesRefreshPromise = api('/rates').then(data => {
+    if (!state) return;
+    state.rates = data;
+    state.ratesDeferred = false;
+    ratesLastLoadedAt = Date.now();
+    updateQuote();
+    updateStarsQuote();
+  }).catch(error => {
+    if (state) { state.ratesDeferred = false; updateQuote(); updateStarsQuote(); }
+    if (!document.body.classList.contains('app-loading')) notice('Не удалось загрузить курсы. Попробуйте обновить страницу.',true);
+    throw error;
+  }).finally(() => { ratesRefreshPromise = null; });
+  return ratesRefreshPromise;
 }
 function renderAvailability(status) {
   const online = Boolean(status?.online && status.until > Date.now());

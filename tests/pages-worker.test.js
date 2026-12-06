@@ -221,7 +221,9 @@ test('production box API opens cases and routes withdrawals to both admins',asyn
     const initial=await bootstrap.json();
     assert.equal(initial.boxEnabled,true);
     assert.equal(initial.caseDeferred,true);
+    assert.equal(initial.ratesDeferred,true);
     assert.equal(calls.some(call=>call.type==='sheet'&&call.action==='case_status'),false);
+    assert.equal(calls.some(call=>call.type==='sheet'&&call.action==='settings'),false);
     const denied=await worker.fetch(request('/api/admin/box'),boxEnv);
     assert.equal(denied.status,403);
     const opening=await worker.fetch(request('/api/cases/open',{method:'POST',body:JSON.stringify({boxId:'spark',requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'})}),boxEnv);
