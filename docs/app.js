@@ -321,10 +321,10 @@ function renderHistory(orders) {
     host.append(row);
   }
 }
-async function refresh() {
+async function refresh(path = '/bootstrap') {
   const previousCase = state?.case;
   const previousRates = state?.rates;
-  const nextState = await api('/bootstrap');
+  const nextState = await api(path);
   if (nextState.caseDeferred && previousCase) nextState.case = previousCase;
   if (previousRates?.sellUsdUah > 0) { nextState.rates = previousRates; nextState.ratesDeferred = false; }
   state = nextState;
@@ -963,7 +963,7 @@ if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   snow.append(flakes);
 }
 const splashStartedAt = performance.now();
-refresh().then(() => {
+refresh('/session').then(() => {
   const splash = $('app-splash');
   const wait = Math.max(0, 1100 - (performance.now() - splashStartedAt));
   setTimeout(() => {
@@ -972,7 +972,11 @@ refresh().then(() => {
     setTimeout(() => {
       document.body.classList.remove('app-loading');
       splash.classList.add('is-leaving');
-      setTimeout(() => { splash.remove(); showNextReward(); }, 480);
+      setTimeout(() => {
+        splash.remove();
+        showNextReward();
+        refresh().catch(error => notice(`Данные кабинета пока не загрузились: ${error.message}`,true));
+      }, 480);
     }, 180);
   }, wait);
 }).catch(error => window.tinerexSplashError(error.message === 'Failed to fetch' ? 'Не удалось связаться с сервером. Проверьте интернет.' : error.message || 'Не удалось загрузить приложение.'));

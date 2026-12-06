@@ -17,6 +17,20 @@ function request(path,{method='GET',body,init=initData()}={}) {
 }
 const answer=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
 
+test('session opens without Google Sheets or exchange APIs',async()=>{
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>{ throw new Error('Startup must not request an external service'); };
+  try {
+    const response=await worker.fetch(request('/api/session',{init:initData(123456789,'Тимур ✨')}),{...env,BOX_ENABLED:'1'});
+    assert.equal(response.status,200);
+    const data=await response.json();
+    assert.equal(data.user.first_name,'Тимур ✨');
+    assert.equal(data.sessionDeferred,true);
+    assert.equal(data.ratesDeferred,true);
+    assert.equal(data.caseDeferred,true);
+  } finally {globalThis.fetch=originalFetch;}
+});
+
 test('referral share prepares a branded card for the signed-in user',async()=>{
   const originalFetch=globalThis.fetch;
   let prepared;

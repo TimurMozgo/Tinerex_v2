@@ -130,13 +130,20 @@ function validRecipient(asset,network,recipient) {
 }
 function emptyCase() {return {server_now:Date.now(),next_free_at:Date.now()+86400000,bonus_opens:0,florcoin_balance_tenths:0,case_costs_tenths:{spark:500,pulse:1000,legend:2500},prize_balances:{NIKO:0,DOGS:0,GRAM:0},case_minimums:{NIKO:1000,DOGS:100,GRAM:2},withdrawals:[],history:[]};}
 function publicRates(rate) {const {card,...rest}=rate;return rest;}
+function appShell(identity,env,data,sessionDeferred=false) {
+  const caseData={...emptyCase(),bonus_opens:data.user.bonus_opens || 0,florcoin_balance_tenths:data.user.florcoin_balance_tenths || 0};
+  return {user:data.user,invited:data.invited || 0,orders:data.orders || [],rewardPending:data.rewardPending || [],rates:{sellUsdUah:0,starsUsdtPerStar:0.018,prices:{}},ratesDeferred:true,availability:{online:false,until:0},case:caseData,caseDeferred:boxEnabled(env),sessionDeferred,boxEnabled:boxEnabled(env),isAdmin:adminIds(env).has(String(identity.user.id)),card:'',botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
+}
 async function webApi(request,env,path) {
   const identity=await telegramUser(request,env);
   const url=new URL(request.url);
+  if (path==='/api/session' && request.method==='GET') {
+    const user=identity.user;
+    return appShell(identity,env,{user:{tg_id:String(user.id),first_name:String(user.first_name || ''),username:String(user.username || ''),florcoin_balance_tenths:0,bonus_opens:0}},true);
+  }
   if (path==='/api/bootstrap') {
     const data=await sheet(env,'bootstrap',identity);
-    const caseData={...emptyCase(),bonus_opens:data.user.bonus_opens || 0,florcoin_balance_tenths:data.user.florcoin_balance_tenths || 0};
-    return {user:data.user,invited:data.invited,orders:data.orders,rewardPending:data.rewardPending || [],rates:{sellUsdUah:0,starsUsdtPerStar:0.018,prices:{}},ratesDeferred:true,availability:{online:false,until:0},case:caseData,caseDeferred:boxEnabled(env),boxEnabled:boxEnabled(env),isAdmin:adminIds(env).has(String(identity.user.id)),card:'',botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
+    return appShell(identity,env,data);
   }
   if (path==='/api/rates') return publicRates(await rates(env));
   if (path==='/api/referral/share' && request.method==='POST') {
