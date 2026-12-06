@@ -4,7 +4,7 @@
 /* The embedded player is a full-screen stage, not a page inside a card. */
 html.embedded,html.embedded body{height:100%;overflow:hidden}
 .embedded main{position:relative;max-width:none;width:100%;height:100dvh;margin:0;padding:0}
-.embedded header,.embedded .title,.embedded footer>label,.embedded #status,.embedded #choices,.embedded #reset{display:none!important}
+.embedded header,.embedded .title,.embedded footer>label,.embedded #status,.embedded #choices,.embedded #reset,.embedded #open,.embedded #resume{display:none!important}
 .embedded #viewport{position:absolute;inset:0;width:100%;height:100%!important;cursor:default}
 .embedded footer{position:absolute;left:20px;right:20px;bottom:max(28px,env(safe-area-inset-bottom));z-index:3;pointer-events:none}
 .embedded #result{margin:0 0 24px;animation:prize-caption .55s ease-out both}
@@ -16,4 +16,5 @@ html.embedded,html.embedded body{height:100%;overflow:hidden}
 @keyframes prize-caption{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.embedded #result{animation:none}}
 .embedded #result{margin-bottom:90px}@media(max-height:650px){.embedded #result{margin-bottom:70px}.embedded #result h2{font-size:20px}}
+.embedded #open,.embedded #resume{display:none!important}
 </style></head><body><main><header hidden><strong>GAME HUB</strong><button id="download" class="secondary" disabled>Скачать GLB ↓</button></header><section class="title" hidden><small>ОБЪЁМ · МЕТАЛЛ · ЭНЕРГИЯ</small><h1>Выбери свой бокс</h1><p>Четыре бокса. Твой выбор.</p></section><div id="viewport"></div><footer><div id="choices" class="controls"><button data-box="0">Сияние</button><button data-box="1">Искра</button><button data-box="2" style="background:#d8b5ff">Импульс</button><button data-box="4" style="background:#f7d58d">Легенда</button></div><div id="result" hidden><small>ТВОЙ ПРИЗ</small><h2>Звёздная энергия</h2></div><p id="status" role="status">Загружаем модель…</p><div class="controls"><button id="open" disabled>Открыть сундук</button><button id="reset" class="secondary">К выбору боксов</button><button id="resume" class="secondary" hidden>Продолжить</button></div><label><input id="gentle" type="checkbox"> Мягкое движение</label></footer></main><script src="app.bundle.js?v=20261202d"></script></body></html>

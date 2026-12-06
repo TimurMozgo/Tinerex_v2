@@ -24,6 +24,11 @@ let previewUrl = null;
 let pendingQuote = null;
 let boxOpening = null;
 let boxRevealTimer = null;
+let boxLoadTimer = null;
+let boxFallbackTimer = null;
+let boxRequestPending = false;
+const lowPowerMode = window.matchMedia('(prefers-reduced-motion: reduce)').matches || Boolean(navigator.connection?.saveData) || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 3);
+document.body.classList.toggle('low-power', lowPowerMode);
 const caseAudio = new window.TinerCaseAudio();
 let boxMuted = false;
 try { boxMuted = localStorage.getItem('tinerex-box-muted') === '1'; } catch {}
@@ -321,6 +326,36 @@ function renderHistory(orders) {
     host.append(row);
   }
 }
+function renderReferrals(referrals, invited) {
+  const host=$('referral-list'); host.replaceChildren();
+  $('referral-list-count').textContent=String(invited || 0);
+  if (!referrals?.length) {
+    const empty=document.createElement('p'); empty.className='referral-empty';
+    empty.textContent=invited ? 'Список приглашённых появится после обновления данных.' : 'Пока никого нет. Поделитесь ссылкой с друзьями.';
+    host.append(empty); return;
+  }
+  for (const person of referrals) {
+    const row=document.createElement('div'); row.className='referral-person';
+    const avatar=document.createElement('span'); avatar.className='referral-avatar';
+    avatar.textContent=(person.first_name || person.username || '?').slice(0,1).toUpperCase();
+    if (person.photo_url) {
+      try {
+        const url=new URL(person.photo_url);
+        if (url.protocol==='https:') {
+          const image=document.createElement('img'); image.src=url.href; image.alt=''; image.loading='lazy'; image.decoding='async'; image.referrerPolicy='no-referrer';
+          image.onload=()=>avatar.classList.add('has-photo'); image.onerror=()=>image.remove(); avatar.append(image);
+        }
+      } catch {}
+    }
+    const info=document.createElement('span'); info.className='referral-person-info';
+    const name=document.createElement('strong'); name.textContent=person.username ? `@${person.username}` : person.first_name || `Пользователь ${person.tg_id}`;
+    const sub=document.createElement('small'); sub.textContent=person.username && person.first_name ? person.first_name : person.joined_at ? `С нами с ${prizeDate(person.joined_at)?.slice(0,8) || ''}` : '';
+    info.append(name,sub);
+    const badge=document.createElement('span'); badge.className=`referral-badge ${person.bonus_credited ? 'earned' : ''}`;
+    badge.textContent=person.bonus_credited ? '+1 открытие' : 'Ждём покупку';
+    row.append(avatar,info,badge); host.append(row);
+  }
+}
 async function refresh(path = '/bootstrap') {
   const previousCase = state?.case;
   const previousRates = state?.rates;
@@ -338,6 +373,7 @@ async function refresh(path = '/bootstrap') {
     if (profilePhoto.getAttribute('src') !== photoUrl) { profileAvatar.classList.remove('has-photo'); profilePhoto.src = photoUrl; }
   } else { profileAvatar.classList.remove('has-photo'); profilePhoto.removeAttribute('src'); }
   $('invited').textContent = state.invited;
+  renderReferrals(state.referrals,state.invited);
   $('balance').textContent = state.case.bonus_opens;
   $('cashback-balance').textContent = `${fmtTinerex((state.user.florcoin_balance_tenths || 0)/10)} Tinerex`;
   $('ref-link').textContent = state.botUsername ? `https://t.me/${state.botUsername}?start=ref_${state.user.tg_id}` : 'BOT_USERNAME не настроен';
@@ -423,7 +459,7 @@ function renderCase(data) {
     option.classList.toggle('selected', selectedBoxId === id);
     option.setAttribute('aria-pressed', String(selectedBoxId === id));
   }
-  $('open-box').disabled = state?.caseDeferred || !casePrizePools?.[selectedBoxId] || (selectedBoxId === 'daily' ? !useFree && !useBonus : (data.florcoin_balance_tenths || 0) < cost);
+  $('open-box').disabled = boxRequestPending || state?.caseDeferred || !casePrizePools?.[selectedBoxId] || (selectedBoxId === 'daily' ? !useFree && !useBonus : (data.florcoin_balance_tenths || 0) < cost);
   $('open-box').textContent = 'Испытать удачу';
   $('box-next').textContent = selectedBoxId === 'daily' ? (useFree ? 'Бесплатное открытие доступно' : useBonus ? 'Доступно бонусное открытие' : 'Следующее открытие после таймера') : `Стоимость: ${fmtTinerex(cost/10)} Tinerex`;
   $('case-prizes-countdown').classList.toggle('hidden', selectedBoxId !== 'daily');
@@ -440,14 +476,14 @@ function updateDailyCountdown() {
   const data = state.case;
   const label=$('case-countdown-label'), value=$('case-countdown-value');
   const seconds = Math.max(0, Math.ceil((data.next_free_at - Date.now() - caseClockOffsetMs) / 1000));
-  if (!seconds) { label.textContent='Бесплатный бокс'; value.textContent='Можно открыть сейчас'; $('open-box').disabled=!casePrizePools?.daily; $('box-next').textContent='Бесплатное открытие доступно'; return; }
+  if (!seconds) { label.textContent='Бесплатный бокс'; value.textContent='Можно открыть сейчас'; $('open-box').disabled=boxRequestPending || !casePrizePools?.daily; $('box-next').textContent='Бесплатное открытие доступно'; return; }
   if (data.bonus_opens > 0) { label.textContent='Бонусное открытие доступно'; } else { label.textContent='До бесплатного открытия'; }
   const hours = String(Math.floor(seconds / 3600)).padStart(2, '0');
   const minutes = String(Math.floor(seconds % 3600 / 60)).padStart(2, '0');
   const remainder = String(seconds % 60).padStart(2, '0');
   value.textContent = `${hours}:${minutes}:${remainder}`;
 }
-setInterval(updateDailyCountdown, 1000);
+setInterval(() => { if (!document.hidden && !$('case-sheet').classList.contains('hidden')) updateDailyCountdown(); }, 1000);
 let caseRefreshPromise = null;
 function refreshCase() {
   if (caseRefreshPromise) return caseRefreshPromise;
@@ -919,21 +955,55 @@ document.querySelectorAll('[data-box-id]').forEach(button => {
   button.addEventListener('animationend', event => { if (event.animationName === 'box-spring') button.classList.remove('spring'); });
 });
 $('open-box').addEventListener('click', async () => {
-  const button=$('open-box'); button.disabled=true;
+  const button=$('open-box'); if (button.disabled || boxRequestPending) return; boxRequestPending=true; button.disabled=true; button.textContent='Готовим открытие…';
   caseAudio.unlock();
   const requestId=crypto.randomUUID();
-  try { const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})}); closeCaseSheet(); state.case=result.status; renderCase(result.status); boxOpening=result.opening; $('box-prize').textContent=`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; $('box-reveal-prize').textContent=`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`; setBoxRevealPrize(result.opening.prize_asset); $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); showOverlay($('box-player')); const index = ({daily:1,spark:1,pulse:2,legend:4}[result.opening.box_id] ?? 0); $('box-frame').src=`./cases/three/index.html?embed=1&case=${index}&v=20261202e`; }
-  catch(error) { notice(error.message,true); await refreshCase().catch(()=>{}); }
+  try {
+    const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})});
+    state.case=result.status; renderCase(result.status); button.disabled=true; button.textContent='Готовим открытие…';
+    boxOpening=result.opening;
+    $('box-prize').textContent=`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`;
+    $('box-reveal-prize').textContent=`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`;
+    setBoxRevealPrize(result.opening.prize_asset);
+    $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden');
+    $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden');
+    $('box-player').classList.remove('has-result'); $('box-fallback').classList.add('hidden');
+    if (lowPowerMode) { playBoxFallback(); return; }
+    const index=({daily:0,spark:1,pulse:2,legend:4}[result.opening.box_id] ?? 0);
+    $('box-player').classList.add('is-preparing');
+    $('box-player').classList.remove('hidden');
+    $('box-frame').classList.remove('hidden');
+    boxLoadTimer=setTimeout(playBoxFallback,7000);
+    $('box-frame').src=`./cases/three/index.html?embed=1&case=${index}&v=20261207a`;
+  } catch(error) { boxOpening=null; boxRequestPending=false; button.textContent='Испытать удачу'; notice(error.message,true); await refreshCase().catch(()=>{}); }
 });
 $('box-frame').addEventListener('load',()=>{ try { const style=$('box-frame').contentDocument.createElement('style'); style.textContent='#result{display:none!important}'; $('box-frame').contentDocument.head.append(style); } catch {} });
+function showBoxPrize() {
+  if (!boxOpening) return;
+  $('box-reveal').classList.remove('hidden');
+  clearTimeout(boxRevealTimer);
+  boxRevealTimer=setTimeout(()=>{ if (boxOpening) { $('box-player').classList.add('has-result'); showOverlay($('box-result')); } },1400);
+}
+function playBoxFallback() {
+  if (!boxOpening) return;
+  clearTimeout(boxLoadTimer);
+  $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank';
+  $('box-player').classList.remove('is-preparing');
+  $('box-fallback-image').src=`./cases/cards/${({daily:'spark-white',spark:'spark',pulse:'pulse',legend:'legend'}[boxOpening.box_id] || 'spark-white')}-front.jpg`;
+  $('box-fallback').classList.remove('hidden');
+  closeCaseSheet(); showOverlay($('box-player'));
+  caseAudio.cue('burst');
+  clearTimeout(boxFallbackTimer);
+  boxFallbackTimer=setTimeout(()=>{ if (boxOpening) { caseAudio.cue('prize'); showBoxPrize(); } },1700);
+}
 window.addEventListener('message',event=>{
-  if(event.origin!==location.origin || event.source!==$('box-frame').contentWindow || !boxOpening) return;
-  if(event.data?.type==='gacha-ready') { const index = ({daily:1,spark:1,pulse:2,legend:4}[boxOpening.box_id] ?? 0); $('box-frame').contentWindow.postMessage({type:'gacha-open',index,prizeId:'stars-1'},location.origin); }
+  if(event.origin!==location.origin || event.source!==$('box-frame').contentWindow || !boxOpening || $('box-frame').classList.contains('hidden')) return;
+  if(event.data?.type==='gacha-ready') { clearTimeout(boxLoadTimer); closeCaseSheet(); $('box-player').classList.remove('is-preparing'); showOverlay($('box-player')); const index = ({daily:0,spark:1,pulse:2,legend:4}[boxOpening.box_id] ?? 0); requestAnimationFrame(()=>$('box-frame').contentWindow.postMessage({type:'gacha-open',index,prizeId:'stars-1'},location.origin)); }
   if(event.data?.type==='gacha-audio') caseAudio.cue(event.data.cue, event.data.index);
-  if(event.data?.type==='gacha-audio' && event.data.cue==='prize') { $('box-reveal').classList.remove('hidden'); clearTimeout(boxRevealTimer); boxRevealTimer=setTimeout(()=>{ if (boxOpening) showOverlay($('box-result')); },1800); }
-  if(event.data?.type==='gacha-error') { caseAudio.stop(); clearTimeout(boxRevealTimer); $('box-reveal').classList.add('hidden'); showOverlay($('box-result')); notice('3D-сцена недоступна, приз сохранён.',true); }
+  if(event.data?.type==='gacha-audio' && event.data.cue==='prize') showBoxPrize();
+  if(event.data?.type==='gacha-error') playBoxFallback();
 });
-function closeBox(){ caseAudio.stop(); clearTimeout(boxRevealTimer); boxOpening=null; hideOverlay($('box-player'),()=>{ $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); $('box-result').classList.remove('is-open'); $('box-frame').src='about:blank'; showNextReward(); }); }
+function closeBox(){ caseAudio.stop(); clearTimeout(boxRevealTimer); clearTimeout(boxLoadTimer); clearTimeout(boxFallbackTimer); boxOpening=null; boxRequestPending=false; if(state?.case) renderCase(state.case); hideOverlay($('box-player'),()=>{ $('box-player').classList.remove('is-preparing','has-result'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); $('box-result').classList.remove('is-open'); $('box-fallback').classList.add('hidden'); $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank'; showNextReward(); }); }
 $('box-sound').addEventListener('click',()=>{ boxMuted=!boxMuted; caseAudio.setMuted(boxMuted); caseAudio.unlock(); $('box-sound').setAttribute('aria-pressed',String(!boxMuted)); $('box-sound').setAttribute('aria-label',boxMuted?'Включить звук':'Выключить звук'); try { localStorage.setItem('tinerex-box-muted',boxMuted?'1':'0'); } catch {} });
 $('box-sound').setAttribute('aria-pressed',String(!boxMuted));
 $('box-sound').setAttribute('aria-label',boxMuted?'Включить звук':'Выключить звук');
@@ -948,9 +1018,9 @@ setupAdminSections();
 setupPagesAdmin();
 setupAccountSheets();
 $('refresh').addEventListener('click', () => refresh().catch(error => notice(error.message, true)));
-if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+if (!lowPowerMode) {
   const snow=$('snow-layer'), flakes=document.createDocumentFragment();
-  for (let index=0;index<24;index++) {
+  for (let index=0;index<12;index++) {
     const flake=document.createElement('i');
     flake.style.setProperty('--x',`${Math.random()*100}%`);
     flake.style.setProperty('--size',`${2+Math.random()*3}px`);

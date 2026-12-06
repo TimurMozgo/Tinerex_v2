@@ -70,7 +70,7 @@ function doPost(e) {
 }
 
 // Install this entire file as Code.gs in the existing TinerEX spreadsheet.
-const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Создан UTC','Баланс Tinerex (десятые)','Реферальное открытие начислено','Бонусные открытия'];
+const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Создан UTC','Баланс Tinerex (десятые)','Реферальное открытие начислено','Бонусные открытия','Аватар URL'];
 const PAGES_ORDERS = ['Код','Request ID','Telegram ID','Username','Имя','Товар','Сеть','Сумма UAH','Количество','Получатель','Карта','Статус','Telegram file_id чека','Причина отказа','Создан UTC','Обновлен UTC','Кешбэк Tinerex (десятые)','Кешбэк начислен','Награда показана'];
 const PAGES_EVENTS = ['Время UTC','Код','Действие','Telegram ID','Описание'];
 const PAGES_ADMINS = ['6088315974','1246079025'];
@@ -121,17 +121,21 @@ function pagesUser_(raw, startParam) {
   if (!/^\d{1,20}$/.test(id)) throw new Error('invalid user');
   const username = String(raw.username || '').replace(/^@/,'').slice(0,32);
   const firstName = String(raw.first_name || '').slice(0,80);
+  const photoUrl = /^https:\/\//i.test(String(raw.photo_url || '')) ? String(raw.photo_url).slice(0,2048) : '';
   const sheet = pagesSheet_('TinerEX Пользователи',PAGES_USERS);
   const rows = pagesRows_(sheet,PAGES_USERS.length);
   const index = rows.findIndex(row=>String(row[0])===id);
   const referrer = /^ref_(\d{1,20})$/.exec(String(startParam || ''))?.[1] || '';
   if (index < 0) {
-    sheet.appendRow([id,safeCell_(username),safeCell_(firstName),referrer && referrer!==id ? referrer : '',new Date().toISOString(),0,0,0]);
+    sheet.appendRow([id,safeCell_(username),safeCell_(firstName),referrer && referrer!==id ? referrer : '',new Date().toISOString(),0,0,0,safeCell_(photoUrl)]);
     return {tg_id:id,username,first_name:firstName,referrer_id:referrer && referrer!==id ? referrer : '',florcoin_balance_tenths:0,bonus_opens:0};
   }
   const row = rows[index];
   const savedRef = String(row[3] || (referrer && referrer!==id ? referrer : ''));
-  if (row[1]!==username || row[2]!==firstName || row[3]!==savedRef) sheet.getRange(index+2,2,1,3).setValues([[safeCell_(username),safeCell_(firstName),savedRef]]);
+  if (row[1]!==username || row[2]!==firstName || row[3]!==savedRef || (photoUrl && row[8]!==photoUrl)) {
+    sheet.getRange(index+2,2,1,3).setValues([[safeCell_(username),safeCell_(firstName),savedRef]]);
+    if (photoUrl && row[8]!==photoUrl) sheet.getRange(index+2,9,1,1).setValues([[safeCell_(photoUrl)]]);
+  }
   return {tg_id:id,username,first_name:firstName,referrer_id:savedRef,florcoin_balance_tenths:Number(row[5]) || 0,bonus_opens:Number(row[7]) || 0};
 }
 
@@ -248,9 +252,10 @@ function pagesAction_(action,p) {
   if (action==='bootstrap') {
     const user=pagesLock_(()=>pagesUser_(p.user,p.startParam));
     const all=pagesRows_(pagesOrderSheet_(),PAGES_ORDERS.length).map(pagesOrder_);
-    const invited=pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).filter(row=>String(row[3])===user.tg_id).length;
+    const referrals=pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).filter(row=>String(row[3])===user.tg_id);
+    const invited=referrals.length;
     const orders=all.filter(order=>order.user_id===user.tg_id).reverse().slice(0,50);
-    return {user,invited,orders:orders.map(pagesPublicOrder_),rewardPending:orders.filter(order=>order.status==='completed' && order.cashback_rewarded && !order.cashback_revealed && order.cashback_florcoin_tenths>0).map(order=>({id:order.id,public_code:order.public_code,cashback_florcoin_tenths:order.cashback_florcoin_tenths}))};
+    return {user,invited,referrals:referrals.slice(-50).reverse().map(row=>({tg_id:String(row[0]),username:String(row[1] || '').replace(/^'/,''),first_name:String(row[2] || '').replace(/^'/,''),photo_url:String(row[8] || ''),joined_at:row[4] instanceof Date ? row[4].toISOString() : String(row[4] || ''),bonus_credited:Boolean(Number(row[6]))})),orders:orders.map(pagesPublicOrder_),rewardPending:orders.filter(order=>order.status==='completed' && order.cashback_rewarded && !order.cashback_revealed && order.cashback_florcoin_tenths>0).map(order=>({id:order.id,public_code:order.public_code,cashback_florcoin_tenths:order.cashback_florcoin_tenths}))};
   }
   if (action==='order') {
     const found=pagesFindOrder_(p.code);

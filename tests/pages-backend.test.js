@@ -112,9 +112,12 @@ test('numeric codes and Telegram IDs read from Google Sheets remain findable',()
 test('approved purchase credits Tinerex once and first referred purchase grants one opening',()=>{
   const {call,sheets}=backend();
   const inviter={id:900001,username:'inviter',first_name:'Inviter'};
-  const buyer={id:900002,username:'buyer',first_name:'Buyer'};
+  const buyer={id:900002,username:'buyer',first_name:'Buyer',photo_url:'https://t.me/i/userpic/320/buyer.jpg'};
   call('bootstrap',{user:inviter});
   call('bootstrap',{user:buyer,startParam:'ref_900001'});
+  assert.equal(call('bootstrap',{user:inviter}).data.referrals[0].username,'buyer');
+  assert.equal(call('bootstrap',{user:inviter}).data.referrals[0].photo_url,buyer.photo_url);
+  assert.equal(call('bootstrap',{user:buyer}).data.referrals.length,0);
   call('settings',{});
   const settings=sheets.get('TinerEX Настройки');
   settings.rows.find(row=>row[0]==='MY_BANK_CARD')[1]='1234567890123456';
@@ -130,6 +133,7 @@ test('approved purchase credits Tinerex once and first referred purchase grants 
   assert.equal(state.user.florcoin_balance_tenths,200);
   assert.equal(state.rewardPending.length,1);
   assert.equal(call('bootstrap',{user:inviter}).data.user.bonus_opens,1);
+  assert.equal(call('bootstrap',{user:inviter}).data.referrals[0].bonus_credited,true);
   assert.equal(call('case_open',{user:inviter,boxId:'daily',requestId:'11111111-1111-4111-8111-111111111111',roll:10}).data.opening.payment_method,'free');
   assert.equal(call('case_open',{user:inviter,boxId:'daily',requestId:'22222222-2222-4222-8222-222222222222',roll:50}).data.opening.payment_method,'referral');
   assert.equal(call('case_status',{userId:inviter.id}).data.bonus_opens,0);
