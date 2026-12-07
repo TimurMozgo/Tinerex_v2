@@ -214,7 +214,7 @@ function updateStarsQuote() {
   $('stars-result').textContent=draft ? byStars ? `${fmt(draft.uahAmount)} UAH` : `${draft.stars.toLocaleString('ru-RU')} Stars` : '—';
   $('stars-note').textContent=draft ? cachedRatesPending ? 'Предварительный расчёт. Проверяем курс перед заявкой.' : 'Количество и сумма фиксируются при создании заявки.' : state?.ratesDeferred ? 'Загружаем курс…' : !state?.rates?.sellUsdUah ? 'Курс временно недоступен.' : byStars ? raw ? 'Введите целое число от 50 до 10 000 000 Stars.' : 'Введите желаемое количество Stars.' : raw ? 'Введите сумму, достаточную для покупки 50 Stars.' : 'Введите сумму, чтобы узнать количество звёзд.';
 }
-function showTab(name) {
+function showTab(name, { preview = false } = {}) {
   if (name === 'box' && !state?.boxEnabled) return notice('Бокс скоро вернётся. Пока он недоступен.');
   closeAccountSheet();
   $('exchange-tab').classList.toggle('hidden', name !== 'exchange');
@@ -225,7 +225,7 @@ function showTab(name) {
   $('tab-box').classList.toggle('active', name === 'box');
   $('tab-account').classList.toggle('active', name === 'account' || name === 'admin');
   if (name !== 'exchange') document.body.classList.remove('stars-mode');
-  if ((name === 'box' || name === 'account') && state?.boxEnabled) refreshCase().catch(error => notice(error.message,true));
+  if (!preview && (name === 'box' || name === 'account') && state?.boxEnabled) refreshCase().catch(error => notice(error.message,true));
   if (name === 'admin') refreshAdmin().catch(error => notice(error.message,true));
 }
 function setupAdminSections() {
@@ -332,7 +332,7 @@ function fillRewardCoins() {
   }
 }
 function showNextReward() {
-  if (rewardActive || !rewardQueue.length || document.hidden || document.body.classList.contains('app-loading') || !$('status-view').classList.contains('hidden') || !$('box-player').classList.contains('hidden')) return;
+  if (rewardActive || !rewardQueue.length || document.hidden || $('app-splash') || $('tab-tour').open || !$('status-view').classList.contains('hidden') || !$('box-player').classList.contains('hidden')) return;
   rewardActive=rewardQueue.shift();
   $('reward-amount').textContent=`+${fmtTinerex(rewardActive.cashback_florcoin_tenths/10)} Tinerex`;
   fillRewardCoins(); showOverlay($('reward-modal')); $('reward-close').focus();
@@ -1102,6 +1102,91 @@ if (!lowPowerMode) {
   }
   snow.append(flakes);
 }
+const tourDialog = $('tab-tour');
+const tourFlag = 'tinerex_tab_tour_seen';
+const tourCloud = tg?.initData && tg.isVersionAtLeast?.('6.9') ? tg.CloudStorage : null;
+let cloudTourSeen = false;
+try {
+  tourCloud?.getItem(tourFlag, (error, value) => { cloudTourSeen = !error && value === '1'; });
+} catch { /* Some Telegram clients only support local storage. */ }
+
+function startTabTour() {
+  const key = tourFlag + ':' + state.user.tg_id;
+  try { if (localStorage.getItem(key) === '1') return; } catch {}
+  if (cloudTourSeen || !tourDialog.showModal) return;
+  const steps = [
+    { tab: 'exchange', title: 'Главная', text: 'Выберите звёзды или криптовалюту. Можно ввести сумму в гривнах или сразу указать, сколько хотите купить.' },
+    ...(state.boxEnabled ? [{ tab: 'box', title: 'Удача', text: 'Открывайте «Сияние» бесплатно раз в 24 часа. Нажмите на бокс, чтобы посмотреть, какие монеты внутри.' }] : []),
+    { tab: 'account', title: 'Кабинет', text: 'Здесь можно проверить статус заявки, посмотреть выигрыши и поделиться ссылкой для приглашения друзей.' }
+  ];
+  let index = 0;
+  let closing = false;
+  let confirmingSkip = false;
+  const tip = tourDialog.querySelector('.tour-tip');
+  function position() {
+    const orb = $('tab-' + steps[index].tab).firstElementChild.getBoundingClientRect();
+    const center = orb.left + orb.width / 2;
+    const left = Math.max(12, Math.min(center - tip.offsetWidth / 2, tourDialog.clientWidth - tip.offsetWidth - 12));
+    tourDialog.style.setProperty('--tour-x', center + 'px');
+    tourDialog.style.setProperty('--tour-y', (orb.top + orb.height / 2) + 'px');
+    tourDialog.style.setProperty('--tour-size', (orb.width + 12) + 'px');
+    tourDialog.style.setProperty('--tip-left', left + 'px');
+    tourDialog.style.setProperty('--tip-bottom', (tourDialog.clientHeight - orb.top + 20) + 'px');
+  }
+  function render() {
+    const { tab, title, text } = steps[index];
+    showTab(tab, { preview: true });
+    window.scrollTo(0, 0);
+    $('tour-title').textContent = confirmingSkip ? 'Вы уверены, что хотите пропустить обучение?' : title;
+    $('tour-text').textContent = text;
+    $('tour-text').hidden = $('tour-step').hidden = confirmingSkip;
+    $('tour-spot').disabled = confirmingSkip;
+    tip.classList.toggle('confirm-skip', confirmingSkip);
+    $('tour-step').textContent = (index + 1) + ' / ' + steps.length;
+    $('tour-skip').textContent = confirmingSkip ? 'Да, уверен' : 'Пропустить обучение';
+    $('tour-next').textContent = confirmingSkip ? 'Нет, продолжить обучение' : index === steps.length - 1 ? 'Готово' : 'Далее';
+    position();
+    if (!lowPowerMode && tip.animate) {
+      tip.animate([{ opacity: 0, translate: '0 7px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: 'ease-out' });
+    }
+  }
+  function finish() {
+    if (closing) return;
+    closing = true;
+    try { localStorage.setItem(key, '1'); } catch {}
+    try { tourCloud?.setItem(tourFlag, '1', () => {}); } catch {}
+    tourDialog.classList.add('leaving');
+    setTimeout(() => {
+      window.removeEventListener('resize', position);
+      tourDialog.close();
+      document.body.classList.remove('tour-open');
+      showFlow('home');
+      $('tab-exchange').focus({ preventScroll: true });
+      showNextReward();
+    }, lowPowerMode ? 0 : 240);
+  }
+  function next() {
+    if (closing) return;
+    if (confirmingSkip) return confirmSkip(false);
+    if (index === steps.length - 1) return finish();
+    index++;
+    render();
+  }
+  function confirmSkip(show) {
+    if (closing) return;
+    confirmingSkip = show;
+    render();
+    $(show ? 'tour-next' : 'tour-skip').focus({ preventScroll: true });
+  }
+  $('tour-next').onclick = $('tour-spot').onclick = next;
+  $('tour-skip').onclick = () => confirmingSkip ? finish() : confirmSkip(true);
+  tourDialog.oncancel = event => { event.preventDefault(); confirmSkip(!confirmingSkip); };
+  document.body.classList.add('tour-open');
+  tourDialog.showModal();
+  render();
+  window.addEventListener('resize', position);
+}
+
 const splashStartedAt = performance.now();
 refresh('/session').then(() => {
   const splash = $('app-splash');
@@ -1114,6 +1199,7 @@ refresh('/session').then(() => {
       splash.classList.add('is-leaving');
       setTimeout(() => {
         splash.remove();
+        startTabTour();
         showNextReward();
         refresh().catch(error => notice(`Данные кабинета пока не загрузились: ${error.message}`,true));
       }, 480);

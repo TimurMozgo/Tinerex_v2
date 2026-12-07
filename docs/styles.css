@@ -423,3 +423,69 @@ html,body{touch-action:manipulation}
 body.low-power #snow-layer{display:none}
 body.low-power .glass,body.low-power .asset,body.low-power .account-action,body.low-power .tabbar .nav-orb,body.low-power .tabbar .box-nav-circle,body.low-power .box-result{backdrop-filter:none}
 @media(prefers-reduced-motion:reduce){.box-fallback img,.box-fallback::before{animation:none}}
+
+
+/* One-time walkthrough anchored to the real navigation buttons. */
+body.tour-open { overflow: hidden; }
+#tab-tour {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  color: #f8faff;
+}
+#tab-tour::backdrop { background: transparent; }
+#tab-tour[open] { animation: tour-in .34s ease-out both; }
+#tab-tour.leaving { animation: tour-out .24s ease-in both; }
+@keyframes tour-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tour-out { from { opacity: 1; } to { opacity: 0; } }
+#tour-spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--tour-size);
+  height: var(--tour-size);
+  transform: translate(calc(var(--tour-x) - 50%), calc(var(--tour-y) - 50%));
+  border: 1.5px solid #c3a5ff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 14px #b185ffa6, inset 0 0 10px #b185ff55, 0 0 0 200vmax rgb(6 6 19 / 81%);
+  transition: transform .38s cubic-bezier(.22,.8,.25,1), width .38s, height .38s;
+}
+.tour-tip {
+  position: absolute;
+  left: var(--tip-left);
+  bottom: var(--tip-bottom);
+  width: min(286px, calc(100% - 24px));
+  max-height: calc(100% - var(--tip-bottom) - 12px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 15px 16px 10px;
+  border: 1px solid #716787;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #28253b, #161524);
+  box-shadow: inset 0 1px rgb(255 255 255 / 8%), 0 8px 26px #05051180;
+  transition: left .38s cubic-bezier(.22,.8,.25,1), bottom .38s ease;
+}
+.tour-heading, .tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tour-heading h2 { margin: 0; font-size: 18px; color: #faf8ff; }
+.tour-heading small { color: #c5b7e4; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tour-tip p { margin: 7px 0 10px; color: #e4deef; font-size: 14px; line-height: 1.45; }
+.tour-actions button { min-height: 40px; border: 0; font: inherit; font-size: 14px; }
+.tour-tip.confirm-skip .tour-actions { margin-top: 12px; flex-direction: column; align-items: stretch; gap: 4px; }
+#tour-spot:disabled { opacity: 1; }
+#tour-skip { background: transparent; color: #c9c0db; padding: 0 4px; }
+#tour-next { padding: 0 18px; border-radius: 999px; background: #dbcbff; color: #211534; font-weight: 750; }
+#tab-tour button:focus-visible { outline: 2px solid #e9dcff; outline-offset: 2px; }
+body.low-power #tab-tour, body.low-power #tab-tour * { animation-duration: .01ms; transition-duration: .01ms; }
+@media (prefers-reduced-motion: reduce) {
+  #tab-tour[open], #tab-tour * { animation-duration: .01ms; transition-duration: .01ms; }
+}

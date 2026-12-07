@@ -21,12 +21,12 @@
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="./styles.css?v=20261207f">
+  <link rel="stylesheet" href="./styles.css?v=20261207-tour">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="./case-audio.js" defer></script>
   <script src="./case-prize-icons.js?v=20261207a" defer></script>
   <script>window.TINEREX_API_BASE="https://tinerex-api.tinerex-tinellab.workers.dev";</script>
-  <script src="./app.js?v=20261207j" defer></script>
+  <script src="./app.js?v=20261207-tour" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -166,5 +166,13 @@
       <button id="tab-account" type="button"><span class="nav-orb"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Кабинет</button>
     </nav>
   </main>
+  <dialog id="tab-tour" aria-labelledby="tour-title" aria-describedby="tour-text">
+    <button id="tour-spot" type="button" tabindex="-1" aria-label="Продолжить обучение"></button>
+    <div class="tour-tip">
+      <div class="tour-heading"><h2 id="tour-title"></h2><small id="tour-step"></small></div>
+      <p id="tour-text"></p>
+      <div class="tour-actions"><button id="tour-skip" type="button">Пропустить обучение</button><button id="tour-next" type="button" autofocus>Далее</button></div>
+    </div>
+  </dialog>
 </body>
 </html>
