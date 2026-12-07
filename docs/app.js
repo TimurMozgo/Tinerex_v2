@@ -53,7 +53,7 @@ const fmtTinerex = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigit
 function readCachedRates() {
   try {
     const saved=JSON.parse(localStorage.getItem('tinerex-rates-cache') || 'null');
-    return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.sellUsdUah>0 && saved.rates?.starsUsdtPerStar>0 && saved.rates?.prices ? saved.rates : null;
+    return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.sellUsdUah>0 && saved.rates?.starsUsdtPerStar>0 && ['USDT','DOGS','GRAM','TRUMP','DASH'].every(asset=>saved.rates?.prices?.[asset]?.usd_price>0) ? saved.rates : null;
   } catch { return null; }
 }
 const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда' };
@@ -394,9 +394,10 @@ function renderReferrals(referrals, invited) {
   }
 }
 async function refresh(path = '/bootstrap') {
+  const nextState = await api(path);
+  // Capture the latest state after the request: /rates may finish while /bootstrap is in flight.
   const previousCase = state?.case;
   const previousRates = state?.rates;
-  const nextState = await api(path);
   if (path==='/session' && !previousRates?.sellUsdUah) {
     const cached=readCachedRates();
     if (cached) { nextState.rates=cached; nextState.ratesDeferred=false; cachedRatesPending=true; }
@@ -437,8 +438,10 @@ async function refresh(path = '/bootstrap') {
 }
 let ratesRefreshPromise = null;
 let ratesLastLoadedAt = 0;
+let ratesLastAttemptAt = 0;
 function refreshRates() {
   if (ratesRefreshPromise) return ratesRefreshPromise;
+  ratesLastAttemptAt = Date.now();
   ratesRefreshPromise = api('/rates').then(data => {
     if (!state) return;
     state.rates = data;
@@ -817,13 +820,13 @@ async function adminCaseWithdrawalAction(item,action) {
 }
 tg?.ready(); tg?.expand();
 document.querySelectorAll('[data-asset]').forEach(button => button.addEventListener('click', () => {
-  if (quoteMode==='coin') $('amount').value='';
   asset = button.dataset.asset;
   document.querySelectorAll('[data-asset]').forEach(item => item.classList.toggle('selected', item === button));
   $('recipient').value = '';
   $('network').value = '';
   updateNetwork();
   updateQuote();
+  if (!state?.rates?.prices?.[asset]?.usd_price && Date.now()-ratesLastAttemptAt>10000) refreshRates().catch(()=>{});
 }));
 $('network').addEventListener('change', () => { $('recipient').value = ''; updateNetwork(); });
 $('amount').addEventListener('input', updateQuote);
