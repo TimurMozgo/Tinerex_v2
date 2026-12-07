@@ -1160,7 +1160,7 @@ function startTabTour({ replay = false } = {}) {
     const output = document.createTextNode('');
     typed.replaceChildren(output);
     const start = performance.now();
-    const interval = Math.min(25, 2300 / letters.length);
+    const interval = 32;
     let shown = 0;
     function tick(now) {
       const count = Math.min(letters.length, 1 + Math.floor(Math.max(0, now - start) / interval));
