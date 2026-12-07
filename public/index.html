@@ -21,7 +21,7 @@
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="/styles.css?v=20261207c">
+  <link rel="stylesheet" href="/styles.css?v=20261207d">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="/case-audio.js" defer></script>
   <script src="/case-prize-icons.js?v=20261207a" defer></script>
@@ -89,7 +89,7 @@
           <button class="asset" data-asset="DASH" type="button"><img class="coin coin-img" src="/assets/coins/dash.png" alt=""><span>DASH</span></button>
         </div>
         <div class="crypto-price-card"><span id="rate-label">Цена за 1 USDT</span><strong id="rate-uah">—</strong><small id="rate">—</small></div>
-        <div class="crypto-amount-heading"><h2>Сумма покупки</h2><div class="crypto-mode-switch" role="group" aria-label="Единица ввода"><button id="mode-uah" class="active" type="button" aria-pressed="true">UAH</button><button id="mode-coin" type="button" aria-pressed="false">USDT</button></div></div>
+        <div class="crypto-amount-heading"><div class="crypto-mode-switch" role="group" aria-label="Единица ввода"><button id="mode-uah" class="active" type="button" aria-pressed="true">UAH</button><button id="mode-coin" type="button" aria-pressed="false">USDT</button></div></div>
         <div class="input-wrap crypto-amount-input is-empty"><div class="crypto-input-row"><input id="amount" type="text" inputmode="decimal" maxlength="24" placeholder="Введите сумму покупки" aria-label="Введите сумму покупки" autocomplete="off" spellcheck="false"><b id="amount-unit">UAH</b></div></div>
         <div class="receive crypto-receive"><span id="receive-label">Вы получите</span><strong id="receive">—</strong></div>
         <div id="network-field"><label for="network">Сеть для перевода USDT</label><select id="network"><option value="" selected disabled>Выберите сеть</option><option value="TRC20">TRC20 · Tron</option><option value="BEP20">BEP20 · BNB Smart Chain</option><option value="TON">TON</option></select><p id="network-hint" class="network-hint">Сеть должна совпадать с сетью кошелька получателя. Иначе перевод может быть потерян.</p></div>
