@@ -56,10 +56,11 @@ test('referral share prepares a branded card for the signed-in user',async()=>{
 test('invited avatars use short-lived signed URLs and keep the bot token server-side',async()=>{
   const originalFetch=globalThis.fetch;
   const calls=[];
-  let telegramFailure=false;
+  let telegramFailure=false,publicPhotoAvailable=false;
   globalThis.fetch=async (input,options={})=>{
     const url=String(input);
     if (url.includes('script.google.com')) return answer({ok:true,data:{user:{tg_id:'123456789',first_name:'Client',username:'client_name'},invited:1,referrals:[{tg_id:'987654321',first_name:'Friend',username:'friend_name'}],orders:[]}});
+    if (url.startsWith('https://t.me/i/userpic/320/')) {calls.push('public');return publicPhotoAvailable?new Response(Uint8Array.from([255,216,255,217]),{headers:{'Content-Type':'image/jpeg'}}):new Response(null,{status:404});}
     if (url.includes('/getUserProfilePhotos')) {calls.push('photos');return telegramFailure?answer({ok:false,description:'user not found'}):answer({ok:true,result:{photos:[[{file_id:'small-avatar'}]]}});}
     if (url.includes('/getFile')) {calls.push('file');assert.equal(JSON.parse(options.body).file_id,'small-avatar');return answer({ok:true,result:{file_path:'photos/avatar.jpg'}});}
     if (url.includes('/file/bot')) {calls.push('image');return new Response(Uint8Array.from([255,216,255,217]),{headers:{'Content-Type':'image/jpeg'}});}
@@ -73,12 +74,18 @@ test('invited avatars use short-lived signed URLs and keep the bot token server-
     assert.ok(!avatarUrl.includes(env.BOT_TOKEN));
     const tampered=new URL(avatarUrl);tampered.pathname='/api/referral/avatar/111111111';
     assert.equal((await worker.fetch(new Request(tampered),env)).status,403);
+    const tamperedName=new URL(avatarUrl);tamperedName.searchParams.set('username','anotheruser');
+    assert.equal((await worker.fetch(new Request(tamperedName),env)).status,403);
     assert.deepEqual(calls,[]);
     const image=await worker.fetch(new Request(avatarUrl),env);
     assert.equal(image.status,200);
     assert.equal(image.headers.get('Content-Type'),'image/jpeg');
     assert.deepEqual([...new Uint8Array(await image.arrayBuffer())],[255,216,255,217]);
-    assert.deepEqual(calls,['photos','file','image']);
+    assert.deepEqual(calls,['public','photos','file','image']);
+    publicPhotoAvailable=true;
+    assert.equal((await worker.fetch(new Request(avatarUrl),env)).status,200);
+    assert.deepEqual(calls,['public','photos','file','image','public']);
+    publicPhotoAvailable=false;
     telegramFailure=true;
     assert.equal((await worker.fetch(new Request(avatarUrl),env)).status,502);
   } finally {globalThis.fetch=originalFetch;}

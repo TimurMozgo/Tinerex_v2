@@ -381,7 +381,7 @@ function renderReferrals(referrals, invited) {
     const avatar=document.createElement('span'); avatar.className='referral-avatar';
     avatar.textContent=(person.first_name || person.username || '?').slice(0,1).toUpperCase();
     const publicPhoto=/^[A-Za-z0-9_]{5,32}$/.test(person.username || '') ? `https://t.me/i/userpic/320/${person.username}.jpg` : '';
-    const photoSources=[publicPhoto,person.photo_url,person.avatar_url].flatMap(source=>{
+    const photoSources=[person.avatar_url,person.photo_url,publicPhoto].flatMap(source=>{
       try { const url=new URL(source); return url.protocol==='https:'?[url.href]:[]; } catch { return []; }
     });
     if (photoSources.length) {
