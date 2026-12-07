@@ -1110,10 +1110,14 @@ try {
   tourCloud?.getItem(tourFlag, (error, value) => { cloudTourSeen = !error && value === '1'; });
 } catch { /* Some Telegram clients only support local storage. */ }
 
-function startTabTour() {
+function startTabTour({ replay = false } = {}) {
+  if (!state || tourDialog.open || !tourDialog.showModal) return;
   const key = tourFlag + ':' + state.user.tg_id;
-  try { if (localStorage.getItem(key) === '1') return; } catch {}
-  if (cloudTourSeen || !tourDialog.showModal) return;
+  if (!replay) {
+    if (cloudTourSeen) return;
+    try { if (localStorage.getItem(key) === '1') return; } catch {}
+  }
+  const returnScroll = window.scrollY;
   const steps = [
     { tab: 'exchange', title: 'Главная', text: 'Выберите звёзды или криптовалюту. Можно ввести сумму в гривнах или сразу указать, сколько хотите купить.' },
     ...(state.boxEnabled ? [{ tab: 'box', title: 'Удача', text: 'Открывайте «Сияние» бесплатно раз в 24 часа. Нажмите на бокс, чтобы посмотреть, какие монеты внутри.' }] : []),
@@ -1160,8 +1164,14 @@ function startTabTour() {
       window.removeEventListener('resize', position);
       tourDialog.close();
       document.body.classList.remove('tour-open');
-      showFlow('home');
-      $('tab-exchange').focus({ preventScroll: true });
+      if (replay) {
+        showTab('account');
+        window.scrollTo(0, returnScroll);
+        $('replay-tour').focus({ preventScroll: true });
+      } else {
+        showFlow('home');
+        $('tab-exchange').focus({ preventScroll: true });
+      }
       showNextReward();
     }, lowPowerMode ? 0 : 240);
   }
@@ -1182,10 +1192,13 @@ function startTabTour() {
   $('tour-skip').onclick = () => confirmingSkip ? finish() : confirmSkip(true);
   tourDialog.oncancel = event => { event.preventDefault(); confirmSkip(!confirmingSkip); };
   document.body.classList.add('tour-open');
+  tourDialog.classList.remove('leaving');
+  if (replay) showFlow('home');
   tourDialog.showModal();
   render();
   window.addEventListener('resize', position);
 }
+$('replay-tour').addEventListener('click', () => startTabTour({ replay: true }));
 
 const splashStartedAt = performance.now();
 refresh('/session').then(() => {
