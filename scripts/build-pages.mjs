@@ -20,6 +20,7 @@ css = css.replace(/[ \t]+$/gm, '').replace(/\n+$/, '\n');
 await writeFile(path.join(output, 'styles.css'), css);
 await copyFile(path.join(source, 'app.js'), path.join(output, 'app.js'));
 await copyFile(path.join(source, 'case-audio.js'), path.join(output, 'case-audio.js'));
+await copyFile(path.join(source, 'case-prize-icons.js'), path.join(output, 'case-prize-icons.js'));
 await mkdir(path.join(output, 'assets', 'coins'), { recursive: true });
 await copyFile(path.join(source, 'assets', 'logo-tinerex-01.svg'), path.join(output, 'assets', 'logo-tinerex-01.svg'));
 await copyFile(path.join(source, 'assets', 'bot-avatar.jpg'), path.join(output, 'assets', 'bot-avatar.jpg'));

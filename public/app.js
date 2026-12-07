@@ -62,7 +62,7 @@ function readCachedRates() {
 const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда' };
 const paidBoxIds = ['spark','pulse','legend'];
 const prizeAssets = ['NIKO','DOGS','GRAM'];
-const prizeIcons = {NIKO:'./assets/coins/niko.png',DOGS:'./assets/coins/dogs.jpg',GRAM:'./assets/coins/gram.png'};
+const prizeIcons = window.TINEREX_PRIZE_ICONS || {};
 // Every server-side box pool contains exactly one NIKO, DOGS and GRAM entry.
 // The showcase can render these assets immediately without querying Google Sheets.
 const casePrizePools = Object.fromEntries(Object.keys(boxNames).map(id=>[id,prizeAssets.map(asset=>({asset}))]));
@@ -549,7 +549,7 @@ function renderCasePrizes() {
     const asset=String(prize.asset || '').toUpperCase();
     if (!prizeAssets.includes(asset)) continue;
     const row=document.createElement('div'); row.className=`case-prize case-prize-${asset.toLowerCase()}`;
-    const icon=document.createElement('img'); icon.src=prizeIcons[asset]; icon.alt=''; icon.width=42; icon.height=42; icon.loading='lazy';
+    const icon=document.createElement('img'); icon.src=prizeIcons[asset]; icon.alt=''; icon.width=42; icon.height=42;
     const description=document.createElement('div'); description.className='case-prize-copy';
     const name=document.createElement('strong'); name.textContent=asset;
     description.append(name);
