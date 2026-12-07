@@ -462,7 +462,13 @@ export default {
       if (url.pathname==='/market/health' && request.method==='GET') {
         return json({prices:await marketPrices(),errors:marketCache.errors,checked_at:Date.now()});
       }
-      if (url.pathname.startsWith('/api/referral/avatar/')) return referralAvatar(request,env,url);
+      if (url.pathname.startsWith('/api/referral/avatar/')) {
+        try { return await referralAvatar(request,env,url); }
+        catch(error) {
+          console.warn('referral avatar unavailable',String(error.message || error).slice(0,120));
+          return new Response(null,{status:502,headers:{'Cache-Control':'no-store'}});
+        }
+      }
       if (request.headers.get('Origin')!==env.FRONTEND_ORIGIN) return bad('forbidden',403,headers);
       const result=await webApi(request,env,url.pathname);
       return json(result,200,headers);
