@@ -21,11 +21,11 @@
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="/styles.css?v=20261207-guide5">
+  <link rel="stylesheet" href="/styles.css?v=20261207-type">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="/case-audio.js" defer></script>
   <script src="/case-prize-icons.js?v=20261207a" defer></script>
-  <script src="/app.js?v=20261207-guide5" defer></script>
+  <script src="/app.js?v=20261207-type" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -173,7 +173,7 @@
     <button id="tour-spot" type="button" tabindex="-1" aria-label="Продолжить обучение"></button>
     <div class="tour-tip">
       <div class="tour-heading"><h2 id="tour-title"></h2><small id="tour-step"></small></div>
-      <p id="tour-text"></p>
+      <p id="tour-text"><span id="tour-transcript"></span><span id="tour-typed" aria-hidden="true"></span></p>
       <div class="tour-actions"><button id="tour-skip" type="button">Пропустить обучение</button><button id="tour-next" type="button" autofocus>Далее</button></div>
     </div>
   </dialog>

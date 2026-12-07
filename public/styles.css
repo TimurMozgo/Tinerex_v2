@@ -486,6 +486,9 @@ body.tour-open { overflow: hidden; }
 .tour-heading h2 { margin: 0; font-size: 18px; color: #faf8ff; }
 .tour-heading small { color: #c5b7e4; font-size: 12px; font-variant-numeric: tabular-nums; }
 .tour-tip p { margin: 7px 0 10px; color: #e4deef; font-size: 14px; line-height: 1.45; }
+#tour-text:not([hidden]) { display: grid; }
+#tour-text > span { grid-area: 1 / 1; }
+#tour-transcript { opacity: 0; pointer-events: none; user-select: none; }
 .tour-actions button { min-height: 40px; border: 0; font: inherit; font-size: 14px; }
 .tour-tip.confirm-skip .tour-actions { margin-top: 12px; flex-direction: column; align-items: stretch; gap: 4px; }
 #tab-tour.welcome { background: rgb(6 6 19 / 81%); }

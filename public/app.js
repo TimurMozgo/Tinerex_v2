@@ -1146,6 +1146,30 @@ function startTabTour({ replay = false } = {}) {
   let switching = false;
   let confirmingSkip = false;
   const tip = tourDialog.querySelector('.tour-tip');
+  let typingFrame = 0;
+  let entranceAnimation;
+  function typeText(message) {
+    cancelAnimationFrame(typingFrame);
+    $('tour-transcript').textContent = message;
+    const typed = $('tour-typed');
+    if (!message || reducedMotion.matches) {
+      typed.textContent = message;
+      return;
+    }
+    const letters = Array.from(message);
+    const output = document.createTextNode('');
+    typed.replaceChildren(output);
+    const start = performance.now();
+    const interval = Math.min(25, 2300 / letters.length);
+    let shown = 0;
+    function tick(now) {
+      const count = Math.min(letters.length, 1 + Math.floor(Math.max(0, now - start) / interval));
+      if (count > shown) output.appendData(letters.slice(shown, count).join(''));
+      shown = count;
+      if (shown < letters.length) typingFrame = requestAnimationFrame(tick);
+    }
+    typingFrame = requestAnimationFrame(tick);
+  }
   function position() {
     const step = steps[index];
     const width = tourDialog.clientWidth, height = tourDialog.clientHeight;
@@ -1179,7 +1203,7 @@ function startTabTour({ replay = false } = {}) {
       else window.scrollTo(0, 0);
     }
     $('tour-title').textContent = confirmingSkip ? 'Вы уверены, что хотите пропустить обучение?' : step?.title || 'Добро пожаловать в TinerEX!';
-    $('tour-text').textContent = step?.text || 'Давайте освоимся. Покажем, как оформить покупку, получить кешбэк и пригласить друга.';
+    typeText(confirmingSkip ? '' : step?.text || 'Давайте освоимся. Покажем, как оформить покупку, получить кешбэк и пригласить друга.');
     $('tour-text').hidden = confirmingSkip;
     $('tour-step').hidden = welcome || confirmingSkip;
     $('tour-spot').disabled = confirmingSkip;
@@ -1192,18 +1216,21 @@ function startTabTour({ replay = false } = {}) {
   async function transition(change) {
     if (closing || switching) return;
     switching = true;
+    cancelAnimationFrame(typingFrame);
+    entranceAnimation?.cancel();
     const animate = typeof tip.animate === 'function';
     const fadeOnly = reducedMotion.matches;
     try {
       if (animate) await tip.animate([{ opacity: 1 }, { opacity: 0, transform: fadeOnly ? 'none' : 'translateY(-5px)' }], { duration: fadeOnly ? 90 : 140, easing: 'ease-in' }).finished;
       change();
       render();
-      if (animate) await tip.animate([{ opacity: 0, transform: fadeOnly ? 'none' : 'translateY(9px)' }, { opacity: 1, transform: 'none' }], { duration: fadeOnly ? 140 : 320, easing: 'ease-out' }).finished;
+      if (animate) entranceAnimation = tip.animate([{ opacity: 0, transform: fadeOnly ? 'none' : 'translateY(9px)' }, { opacity: 1, transform: 'none' }], { duration: fadeOnly ? 140 : 320, easing: 'ease-out' });
     } finally { switching = false; }
   }
   function finish() {
     if (closing || switching) return;
     closing = true;
+    cancelAnimationFrame(typingFrame);
     try { localStorage.setItem(key, '1'); } catch {}
     try { tourCloud?.setItem(tourFlag, '1', () => {}); } catch {}
     tourDialog.classList.add('leaving');
