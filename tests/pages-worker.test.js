@@ -53,6 +53,34 @@ test('referral share prepares a branded card for the signed-in user',async()=>{
   } finally {globalThis.fetch=originalFetch;}
 });
 
+test('invited avatars use short-lived signed URLs and keep the bot token server-side',async()=>{
+  const originalFetch=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async (input,options={})=>{
+    const url=String(input);
+    if (url.includes('script.google.com')) return answer({ok:true,data:{user:{tg_id:'123456789',first_name:'Client',username:'client_name'},invited:1,referrals:[{tg_id:'987654321',first_name:'Friend',username:'friend_name'}],orders:[]}});
+    if (url.includes('/getUserProfilePhotos')) {calls.push('photos');return answer({ok:true,result:{photos:[[{file_id:'small-avatar'}]]}});}
+    if (url.includes('/getFile')) {calls.push('file');assert.equal(JSON.parse(options.body).file_id,'small-avatar');return answer({ok:true,result:{file_path:'photos/avatar.jpg'}});}
+    if (url.includes('/file/bot')) {calls.push('image');return new Response(Uint8Array.from([255,216,255,217]),{headers:{'Content-Type':'image/jpeg'}});}
+    throw new Error(`Unexpected URL ${url}`);
+  };
+  try {
+    const bootstrap=await worker.fetch(request('/api/bootstrap'),env);
+    assert.equal(bootstrap.status,200);
+    const avatarUrl=(await bootstrap.json()).referrals[0].avatar_url;
+    assert.ok(avatarUrl.startsWith('https://tinerex-api.example.workers.dev/api/referral/avatar/987654321?'));
+    assert.ok(!avatarUrl.includes(env.BOT_TOKEN));
+    const tampered=new URL(avatarUrl);tampered.pathname='/api/referral/avatar/111111111';
+    assert.equal((await worker.fetch(new Request(tampered),env)).status,403);
+    assert.deepEqual(calls,[]);
+    const image=await worker.fetch(new Request(avatarUrl),env);
+    assert.equal(image.status,200);
+    assert.equal(image.headers.get('Content-Type'),'image/jpeg');
+    assert.deepEqual([...new Uint8Array(await image.arrayBuffer())],[255,216,255,217]);
+    assert.deepEqual(calls,['photos','file','image']);
+  } finally {globalThis.fetch=originalFetch;}
+});
+
 test('case prize endpoint exposes only current pools to authenticated users',async()=>{
   const originalFetch=globalThis.fetch;
   const pools={daily:[{asset:'NIKO',amount:5,weight:45},{asset:'DOGS',amount:1,weight:40},{asset:'GRAM',amount:0.001,weight:15}]};

@@ -56,6 +56,39 @@ async function bot(env,method,body) {
   if (!response.ok || !data.ok) throw new Error(`Telegram ${method}: ${String(data.description || 'ошибка').slice(0,120)}`);
   return data.result;
 }
+const referralAvatarLifetimeSeconds=4*60*60;
+function referralAvatarSignatureInput(referrerId,userId,expires) {
+  return `referral-avatar:v1:${referrerId}:${userId}:${expires}`;
+}
+async function referralAvatarUrl(request,env,referrerId,userId,expires) {
+  const url=new URL(`/api/referral/avatar/${userId}`,request.url);
+  url.searchParams.set('referrer',referrerId);
+  url.searchParams.set('expires',String(expires));
+  url.searchParams.set('signature',bytesToHex(await hmac(env.APPS_SCRIPT_SECRET,referralAvatarSignatureInput(referrerId,userId,expires))));
+  return url.href;
+}
+async function referralAvatar(request,env,url) {
+  const userId=/^\/api\/referral\/avatar\/(\d{1,20})$/.exec(url.pathname)?.[1];
+  const referrerId=url.searchParams.get('referrer') || '';
+  const expires=Number(url.searchParams.get('expires'));
+  const signature=url.searchParams.get('signature');
+  const now=Math.floor(Date.now()/1000);
+  if (request.method!=='GET' || !userId || !Number.isSafeInteger(Number(userId)) || !/^\d{1,20}$/.test(referrerId) || !Number.isSafeInteger(expires) || expires<now || expires>now+referralAvatarLifetimeSeconds || !signature) return bad('Фото недоступно.',403);
+  const expected=bytesToHex(await hmac(env.APPS_SCRIPT_SECRET,referralAvatarSignatureInput(referrerId,userId,expires)));
+  if (!equalHex(signature,expected)) return bad('Фото недоступно.',403);
+  const photos=await bot(env,'getUserProfilePhotos',{user_id:Number(userId),limit:1});
+  const first=photos.photos?.[0]?.[0];
+  if (!first?.file_id) return new Response(null,{status:404,headers:{'Cache-Control':'private, max-age=300'}});
+  const file=await bot(env,'getFile',{file_id:first.file_id});
+  if (!file.file_path || !/^[A-Za-z0-9_./-]+$/.test(file.file_path) || file.file_path.includes('..')) throw new Error('Фото Telegram недоступно.');
+  const image=await fetch(`https://api.telegram.org/file/bot${env.BOT_TOKEN}/${file.file_path}`,{signal:AbortSignal.timeout(15000)});
+  if (!image.ok) throw new Error('Фото Telegram недоступно.');
+  const contentType=image.headers.get('Content-Type') || 'image/jpeg';
+  if (!/^image\/(?:jpeg|png|webp)$/i.test(contentType)) throw new Error('Неверный формат фото Telegram.');
+  const bytes=await image.arrayBuffer();
+  if (!bytes.byteLength || bytes.byteLength>512000) throw new Error('Неверный размер фото Telegram.');
+  return new Response(bytes,{headers:{'Content-Type':contentType,'Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'}});
+}
 function validMoney(value) {return Number.isFinite(value) && value>0 && value<=10000000 && Math.abs(Math.round(value*100)-value*100)<1e-7;}
 async function marketPrices() {
   if (marketCache.prices && Date.now()<marketCache.until) return marketCache.prices;
@@ -151,6 +184,11 @@ async function webApi(request,env,path) {
   }
   if (path==='/api/bootstrap') {
     const data=await sheet(env,'bootstrap',identity);
+    const expires=Math.floor(Date.now()/1000)+referralAvatarLifetimeSeconds;
+    data.referrals=await Promise.all((data.referrals || []).map(async person=>{
+      const userId=String(person.tg_id || '');
+      return /^\d{1,20}$/.test(userId) ? {...person,avatar_url:await referralAvatarUrl(request,env,String(identity.user.id),userId,expires)} : person;
+    }));
     return appShell(identity,env,data);
   }
   if (path==='/api/rates') return publicRates(await rates(env));
@@ -424,6 +462,7 @@ export default {
       if (url.pathname==='/market/health' && request.method==='GET') {
         return json({prices:await marketPrices(),errors:marketCache.errors,checked_at:Date.now()});
       }
+      if (url.pathname.startsWith('/api/referral/avatar/')) return referralAvatar(request,env,url);
       if (request.headers.get('Origin')!==env.FRONTEND_ORIGIN) return bad('forbidden',403,headers);
       const result=await webApi(request,env,url.pathname);
       return json(result,200,headers);

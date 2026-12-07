@@ -380,14 +380,14 @@ function renderReferrals(referrals, invited) {
     const row=document.createElement('div'); row.className='referral-person';
     const avatar=document.createElement('span'); avatar.className='referral-avatar';
     avatar.textContent=(person.first_name || person.username || '?').slice(0,1).toUpperCase();
-    if (person.photo_url) {
-      try {
-        const url=new URL(person.photo_url);
-        if (url.protocol==='https:') {
-          const image=document.createElement('img'); image.src=url.href; image.alt=''; image.loading='lazy'; image.decoding='async'; image.referrerPolicy='no-referrer';
-          image.onload=()=>avatar.classList.add('has-photo'); image.onerror=()=>image.remove(); avatar.append(image);
-        }
-      } catch {}
+    const photoSources=[person.photo_url,person.avatar_url].flatMap(source=>{
+      try { const url=new URL(source); return url.protocol==='https:'?[url.href]:[]; } catch { return []; }
+    });
+    if (photoSources.length) {
+      const image=document.createElement('img'); image.alt=''; image.loading='lazy'; image.decoding='async'; image.referrerPolicy='no-referrer';
+      image.onload=()=>avatar.classList.add('has-photo');
+      image.onerror=()=>{ const next=photoSources.indexOf(image.src)+1; if (next<photoSources.length) image.src=photoSources[next]; else image.remove(); };
+      image.src=photoSources[0]; avatar.append(image);
     }
     const info=document.createElement('span'); info.className='referral-person-info';
     const name=document.createElement('strong'); name.textContent=person.username ? `@${person.username}` : person.first_name || `Пользователь ${person.tg_id}`;
