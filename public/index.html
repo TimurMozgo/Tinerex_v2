@@ -21,11 +21,11 @@
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="/styles.css?v=20261207e">
+  <link rel="stylesheet" href="/styles.css?v=20261207f">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="/case-audio.js" defer></script>
   <script src="/case-prize-icons.js?v=20261207a" defer></script>
-  <script src="/app.js?v=20261207i" defer></script>
+  <script src="/app.js?v=20261207j" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -105,9 +105,9 @@
         <div class="glass stars-form">
           <div class="stars-field-head"><label for="stars-recipient">Получатель Stars</label><button id="stars-self" class="self-button" type="button">Купить себе</button></div>
           <div class="input-wrap stars-input"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="stars-recipient" type="text" maxlength="33" placeholder="@username" autocomplete="off" spellcheck="false" aria-describedby="stars-recipient-hint"></div>
-          <p id="stars-recipient-hint" class="recipient-hint">Telegram username: латинские буквы, цифры и _ · от 5 до 32 символов.</p>
-          <div class="stars-amount-heading"><label id="stars-amount-label" for="stars-uah-input">Сумма покупки</label><div class="stars-mode-switch" role="group" aria-label="Единица ввода Stars"><button id="stars-mode-uah" class="active" type="button" aria-pressed="true">UAH</button><button id="stars-mode-stars" type="button" aria-pressed="false">Stars</button></div></div>
-          <div class="input-wrap stars-input"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 2 2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.1l-6 3.3 1.3-6.7-5-4.7 6.8-.8L12 2Z" fill="currentColor"/></svg><input id="stars-uah-input" type="text" inputmode="decimal" maxlength="16" placeholder="Введите сумму покупки" autocomplete="off" spellcheck="false" enterkeyhint="done"><b id="stars-amount-unit">UAH</b></div>
+          <p aria-live="polite" id="stars-recipient-hint" class="recipient-hint"></p>
+          <div class="stars-amount-heading"><div class="stars-mode-switch" role="group" aria-label="Единица ввода Stars"><button id="stars-mode-uah" class="active" type="button" aria-pressed="true">UAH</button><button id="stars-mode-stars" type="button" aria-pressed="false">Stars</button></div></div>
+          <div class="input-wrap stars-input"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 2 2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.1l-6 3.3 1.3-6.7-5-4.7 6.8-.8L12 2Z" fill="currentColor"/></svg><input aria-label="Введите сумму покупки" id="stars-uah-input" type="text" inputmode="decimal" maxlength="16" placeholder="Введите сумму покупки" autocomplete="off" spellcheck="false" enterkeyhint="done"><b id="stars-amount-unit">UAH</b></div>
           <div class="stars-estimate"><div class="receive"><span id="stars-estimate-label">Вы получите</span><strong id="stars-result">—</strong></div></div>
           <p id="stars-note" class="stars-info">Введите сумму, чтобы узнать количество звёзд.</p>
           <button id="create-stars-order" class="primary" type="button">Продолжить <span>↗</span></button>

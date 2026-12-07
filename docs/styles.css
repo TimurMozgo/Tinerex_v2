@@ -67,7 +67,7 @@
 .stars-mode #stars-view .primary:disabled{opacity:.65;cursor:not-allowed}
 .stars-hero{text-align:center;padding-top:23px}.stars-hero h1{font-size:30px;line-height:1.17}.stars-hero h1 span{color:#f5c75d;font-size:.8em}.stars-hero p:last-child{max-width:360px;margin:12px auto 0}
 .stars-form{padding:22px 20px}.stars-field-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.stars-field-head label{margin:0}.self-button{border:0;background:none;color:#f5c75d;font-size:12px;font-weight:700;padding:8px 0}
-.stars-input{display:flex;align-items:center;gap:12px;min-height:58px;margin:10px 0 30px}.stars-input svg{width:23px;height:23px;flex:none;color:#f5c75d}.stars-input input{min-width:0;width:100%}.stars-estimate{padding:4px 0 0}.stars-estimate .rate-line{margin:9px 0}.stars-estimate .receive{margin-top:17px}.stars-estimate .footnote{margin:7px 2px 0}.stars-info{padding:12px 14px;border:1px solid rgba(245,199,93,.28);border-radius:12px;background:rgba(245,199,93,.08);color:#e5ce96;font-size:11px;line-height:1.45}
+.stars-input{display:flex;align-items:center;gap:12px;min-height:58px;margin:10px 0 30px}.stars-input svg{width:23px;height:23px;flex:none;color:#f5c75d}.stars-input input{min-width:0;width:100%}.stars-estimate{padding:0}.stars-estimate .rate-line{margin:9px 0}.stars-estimate .receive{margin-top:0}.stars-estimate .footnote{margin:7px 2px 0}.stars-info{padding:12px 14px;border:1px solid rgba(245,199,93,.28);border-radius:12px;background:rgba(245,199,93,.08);color:#e5ce96;font-size:11px;line-height:1.45}
 body:not(.stars-mode) #crypto-view .glass{background:linear-gradient(155deg,rgba(23,54,88,.88),rgba(13,26,48,.95) 70%);border-color:rgba(56,189,248,.35)}
 
 /* Approved storefront: bright accents over a deep violet surface. */
@@ -405,10 +405,10 @@ button,a,input,select,textarea,[role="button"]{-webkit-tap-highlight-color:trans
 .referral-avatar{position:relative;display:grid;place-items:center;flex:none;width:39px;height:39px;overflow:hidden;border:1px solid rgba(139,214,255,.46);border-radius:50%;background:linear-gradient(140deg,#24557c,#544483);color:#fff;font-size:17px;font-weight:850}.referral-avatar img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s ease}.referral-avatar.has-photo img{opacity:1}
 .referral-person-info{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}.referral-person-info strong,.referral-person-info small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.referral-person-info strong{font-size:12px;color:#f8f9ff}.referral-person-info small{font-size:10px;color:#a8b4ca}.referral-badge{flex:none;max-width:88px;padding:6px 7px;border-radius:999px;background:rgba(148,163,184,.12);color:#b7c1d4;font-size:9px;font-weight:750;text-align:center}.referral-badge.earned{background:rgba(31,185,128,.17);color:#8ae6bd}
 html,body{touch-action:manipulation}
-.stars-amount-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:17px}.stars-amount-heading label{margin:0}
+.stars-amount-heading{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:17px}.stars-amount-heading label{margin:0}
 .stars-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:3px;min-width:158px;min-height:39px;padding:4px;border:1px solid rgba(255,211,112,.4);border-radius:13px;background:#29243c}
 .stars-mode-switch button{min-width:0;border:0;border-radius:10px;background:transparent;color:#d9c9ac;font-size:12px;font-weight:800}.stars-mode-switch button.active{background:linear-gradient(135deg,#ffe77b,#ffb84e);color:#211505;box-shadow:0 4px 12px rgba(234,168,57,.24)}
-.stars-amount-heading+.stars-input{margin-top:12px}
+.stars-amount-heading+.stars-input{margin:12px 0 10px}#stars-recipient-hint:empty{display:none}
 @media(max-width:360px){.stars-amount-heading label{font-size:11px}.stars-mode-switch{min-width:140px}}
 @media(max-width:600px){.admin-order-search input,.admin-asset-price-row input,.admin-prize-row input,.admin-prize-row select{font-size:16px}}
 .box-player.is-preparing{z-index:0;opacity:0;pointer-events:none;transform:none}

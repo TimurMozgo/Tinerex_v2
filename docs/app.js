@@ -208,7 +208,7 @@ function updateStarsQuote() {
   $('stars-mode-stars').setAttribute('aria-pressed',String(byStars));
   $('stars-amount-unit').textContent=byStars?'Stars':'UAH';
   $('stars-estimate-label').textContent=byStars?'К оплате':'Вы получите';
-  $('stars-amount-label').textContent=byStars?'Количество звёзд':'Сумма покупки';
+  input.setAttribute('aria-label',byStars?'Количество звёзд':'Сумма покупки');
   input.placeholder=byStars?'Введите количество Stars':'Введите сумму покупки';
   input.inputMode=byStars?'numeric':'decimal';
   $('stars-result').textContent=draft ? byStars ? `${fmt(draft.uahAmount)} UAH` : `${draft.stars.toLocaleString('ru-RU')} Stars` : '—';
@@ -379,7 +379,7 @@ function renderReferrals(referrals, invited) {
   for (const person of referrals) {
     const row=document.createElement('div'); row.className='referral-person';
     const avatar=document.createElement('span'); avatar.className='referral-avatar';
-    avatar.textContent=(person.first_name || person.username || '?').slice(0,1).toUpperCase();
+    avatar.textContent=Array.from((person.first_name || person.username || '?').replace(/^@/, '') || '?')[0].toUpperCase();
     const publicPhoto=/^[A-Za-z0-9_]{5,32}$/.test(person.username || '') ? `https://t.me/i/userpic/320/${person.username}.jpg` : '';
     const photoSources=[person.avatar_url,person.photo_url,publicPhoto].flatMap(source=>{
       try { const url=new URL(source); return url.protocol==='https:'?[url.href]:[]; } catch { return []; }
@@ -906,7 +906,7 @@ $('create-stars-order').addEventListener('click', () => {
 });
 $('review-back').addEventListener('click', () => showFlow(flow));
 $('stars-recipient').addEventListener('input', () => {
-  $('stars-recipient-hint').textContent = 'Telegram username: латинские буквы, цифры и _ · от 5 до 32 символов.';
+  $('stars-recipient-hint').textContent = '';
   $('stars-recipient-hint').classList.remove('invalid');
 });
 $('confirm-order').addEventListener('click', async () => { const button = $('confirm-order'); button.disabled = true; try { const data = await api('/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(pendingQuote) }); state.orders = [data.order, ...(state.orders || []).filter(order => order.id !== data.order.id)]; renderHistory(state.orders); showPayment(data.order); refresh().catch(() => {}); } catch(error) { notice(error.message,true); if (error.message.includes('Курс изменился')) api('/rates').then(rates => { state.rates = rates; updateQuote(); updateStarsQuote(); showFlow(flow); }).catch(() => {}); } finally { button.disabled = false; } });
