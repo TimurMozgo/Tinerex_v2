@@ -32,7 +32,8 @@ let boxRequestPending = false;
 let boxSceneReady = false;
 let boxSceneFailed = false;
 let boxSceneStarted = false;
-const lowPowerMode = window.matchMedia('(prefers-reduced-motion: reduce)').matches || Boolean(navigator.connection?.saveData) || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 3);
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const lowPowerMode = reducedMotion.matches || Boolean(navigator.connection?.saveData) || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 3);
 document.body.classList.toggle('low-power', lowPowerMode);
 const caseAudio = new window.TinerCaseAudio();
 let boxMuted = false;
@@ -1014,8 +1015,7 @@ $('open-box').addEventListener('click', async () => {
     $('box-player').classList.remove('hidden');
     $('box-frame').classList.remove('hidden');
     const index=({daily:0,spark:1,pulse:2,legend:4}[selectedBoxId] ?? 0);
-    boxLoadTimer=setTimeout(()=>{ boxSceneFailed=true; if(boxOpening) playBoxFallback(); else { $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank'; } },7000);
-    $('box-frame').src=`./cases/three/index.html?embed=1&case=${index}&v=20261207a`;
+    $('box-frame').src=`./cases/three/index.html?embed=1&coinReward=1&case=${index}&v=20261207-stage`;
   }
   try {
     const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})});
@@ -1028,7 +1028,8 @@ $('open-box').addEventListener('click', async () => {
     $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden');
     $('box-player').classList.remove('has-result'); $('box-fallback').classList.add('hidden');
     if (lowPowerMode || boxSceneFailed) playBoxFallback();
-    else startBoxSceneIfReady();
+    else if (boxSceneReady) startBoxSceneIfReady();
+    else boxLoadTimer = setTimeout(playBoxFallback, 9000);
   } catch(error) {
     clearTimeout(boxLoadTimer); boxSceneFailed=true; boxOpening=null; boxRequestPending=false;
     $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank';
@@ -1040,32 +1041,47 @@ $('box-frame').addEventListener('load',()=>{ try { const style=$('box-frame').co
 function startBoxSceneIfReady() {
   if (!boxOpening || !boxSceneReady || boxSceneStarted || boxSceneFailed) return;
   boxSceneStarted=true; clearTimeout(boxLoadTimer);
+  armBoxPlaybackTimeout();
   closeCaseSheet(); $('box-player').classList.remove('is-preparing'); showOverlay($('box-player'));
   const index=({daily:0,spark:1,pulse:2,legend:4}[boxOpening.box_id] ?? 0);
   requestAnimationFrame(()=>{ if(boxOpening && !$('box-frame').classList.contains('hidden')) $('box-frame').contentWindow.postMessage({type:'gacha-open',index,prizeId:'stars-1'},location.origin); });
 }
+function armBoxPlaybackTimeout() {
+  clearTimeout(boxLoadTimer);
+  if (!document.hidden && boxSceneStarted && !boxSceneFailed && $('box-reveal').classList.contains('hidden')) {
+    boxLoadTimer = setTimeout(playBoxFallback, 15000);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (boxSceneStarted) armBoxPlaybackTimeout(); });
 function showBoxPrize() {
   if (!boxOpening) return;
+  clearTimeout(boxLoadTimer);
   $('box-reveal').classList.remove('hidden');
   clearTimeout(boxRevealTimer);
   boxRevealTimer=setTimeout(()=>{ if (boxOpening) { $('box-player').classList.add('has-result'); showOverlay($('box-result')); } },1400);
 }
 function playBoxFallback() {
-  if (!boxOpening) return;
+  if (!boxOpening || !$('box-reveal').classList.contains('hidden') || !$('box-fallback').classList.contains('hidden')) return;
   clearTimeout(boxLoadTimer); boxSceneFailed=true;
   $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank';
   $('box-player').classList.remove('is-preparing');
-  $('box-fallback-image').src=`./cases/cards/${({daily:'spark-white',spark:'spark',pulse:'pulse',legend:'legend'}[boxOpening.box_id] || 'spark-white')}-front.jpg`;
+  const art = ({daily:'spark-white',spark:'spark',pulse:'pulse',legend:'legend'}[boxOpening.box_id] || 'spark-white');
+  const imageUrl = new URL(`./cases/cards/${art}-front.jpg`, document.baseURI);
+  $('box-fallback').style.setProperty('--chest-image', `url("${imageUrl.href}")`);
   $('box-fallback').classList.remove('hidden');
   closeCaseSheet(); showOverlay($('box-player'));
-  caseAudio.cue('burst');
+  if (!reducedMotion.matches) caseAudio.cue('charge');
   clearTimeout(boxFallbackTimer);
-  boxFallbackTimer=setTimeout(()=>{ if (boxOpening) { caseAudio.cue('prize'); showBoxPrize(); } },1700);
+  boxFallbackTimer = setTimeout(() => {
+    caseAudio.cue('burst');
+    boxFallbackTimer = setTimeout(() => { caseAudio.cue('prize'); showBoxPrize(); }, reducedMotion.matches ? 120 : 850);
+  }, reducedMotion.matches ? 180 : 1700);
 }
 window.addEventListener('message',event=>{
   if(event.origin!==location.origin || event.source!==$('box-frame').contentWindow || $('box-frame').classList.contains('hidden') || boxSceneFailed) return;
   if(event.data?.type==='gacha-ready') { boxSceneReady=true; startBoxSceneIfReady(); }
   if(event.data?.type==='gacha-audio') caseAudio.cue(event.data.cue, event.data.index);
+  if(event.data?.type==='gacha-audio' && event.data.cue==='burst') armBoxPlaybackTimeout();
   if(event.data?.type==='gacha-audio' && event.data.cue==='prize') showBoxPrize();
   if(event.data?.type==='gacha-error') { boxSceneFailed=true; if(boxOpening) playBoxFallback(); }
 });
@@ -1121,41 +1137,72 @@ function startTabTour({ replay = false } = {}) {
   const steps = [
     { tab: 'exchange', title: 'Главная', text: 'Выберите звёзды или криптовалюту. Можно ввести сумму в гривнах или сразу указать, сколько хотите купить.' },
     ...(state.boxEnabled ? [{ tab: 'box', title: 'Удача', text: 'Открывайте «Сияние» бесплатно раз в 24 часа. Нажмите на бокс, чтобы посмотреть, какие монеты внутри.' }] : []),
-    { tab: 'account', title: 'Кабинет', text: 'Здесь можно проверить статус заявки, посмотреть выигрыши и поделиться ссылкой для приглашения друзей.' }
+    { tab: 'account', title: 'Кабинет', text: 'Откройте «Историю», чтобы проверить статус заявки. В разделе «Выигрыши» собраны призы из ваших боксов.' },
+    { tab: 'account', target: '.cashback-card', title: 'Tinerex за покупки', text: 'После выполнения заявки на звёзды или криптовалюту вы получаете кешбэк в Tinerex. Каждый 1 ₴ кешбэка даёт 10 Tinerex. Их можно потратить на открытие боксов.' },
+    { tab: 'account', target: '[data-account-sheet="referrals"]', title: 'Приглашайте друзей', text: 'Откройте «Рефералы» и поделитесь своей ссылкой. За первую выполненную покупку каждого приглашённого друга вы получите одно дополнительное открытие бокса «Сияние».' }
   ];
-  let index = 0;
+  let index = -1;
   let closing = false;
+  let switching = false;
   let confirmingSkip = false;
   const tip = tourDialog.querySelector('.tour-tip');
   function position() {
-    const orb = $('tab-' + steps[index].tab).firstElementChild.getBoundingClientRect();
-    const center = orb.left + orb.width / 2;
-    const left = Math.max(12, Math.min(center - tip.offsetWidth / 2, tourDialog.clientWidth - tip.offsetWidth - 12));
-    tourDialog.style.setProperty('--tour-x', center + 'px');
-    tourDialog.style.setProperty('--tour-y', (orb.top + orb.height / 2) + 'px');
-    tourDialog.style.setProperty('--tour-size', (orb.width + 12) + 'px');
+    const step = steps[index];
+    const width = tourDialog.clientWidth, height = tourDialog.clientHeight;
+    let center = width / 2, top = (height - tip.offsetHeight) / 2;
+    if (step) {
+      const target = step.target ? document.querySelector(step.target) : $('tab-' + step.tab).firstElementChild;
+      const rect = target.getBoundingClientRect();
+      center = rect.left + rect.width / 2;
+      tourDialog.style.setProperty('--tour-x', center + 'px');
+      tourDialog.style.setProperty('--tour-y', (rect.top + rect.height / 2) + 'px');
+      tourDialog.style.setProperty('--tour-width', (rect.width + 8) + 'px');
+      tourDialog.style.setProperty('--tour-height', (rect.height + 8) + 'px');
+      tourDialog.style.setProperty('--tour-radius', step.target ? '19px' : '50%');
+      top = rect.top - 18 - tip.offsetHeight;
+      if (top < 12) top = rect.bottom + 18;
+    }
+    const left = Math.max(12, Math.min(center - tip.offsetWidth / 2, width - tip.offsetWidth - 12));
     tourDialog.style.setProperty('--tip-left', left + 'px');
-    tourDialog.style.setProperty('--tip-bottom', (tourDialog.clientHeight - orb.top + 20) + 'px');
+    tourDialog.style.setProperty('--tip-top', Math.max(12, Math.min(top, height - tip.offsetHeight - 12)) + 'px');
   }
   function render() {
-    const { tab, title, text } = steps[index];
-    showTab(tab, { preview: true });
-    window.scrollTo(0, 0);
-    $('tour-title').textContent = confirmingSkip ? 'Вы уверены, что хотите пропустить обучение?' : title;
-    $('tour-text').textContent = text;
-    $('tour-text').hidden = $('tour-step').hidden = confirmingSkip;
+    const step = steps[index];
+    const welcome = !step;
+    tourDialog.classList.toggle('welcome', welcome);
+    if (step) {
+      const tab = $(step.tab + '-tab');
+      const changingTab = tab.classList.contains('hidden');
+      showTab(step.tab, { preview: true });
+      if (changingTab && !reducedMotion.matches) tab.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+      if (step.target) document.querySelector(step.target).scrollIntoView({ block: 'center', behavior: 'instant' });
+      else window.scrollTo(0, 0);
+    }
+    $('tour-title').textContent = confirmingSkip ? 'Вы уверены, что хотите пропустить обучение?' : step?.title || 'Добро пожаловать в TinerEX!';
+    $('tour-text').textContent = step?.text || 'Давайте освоимся. Покажем, как оформить покупку, получить кешбэк и пригласить друга.';
+    $('tour-text').hidden = confirmingSkip;
+    $('tour-step').hidden = welcome || confirmingSkip;
     $('tour-spot').disabled = confirmingSkip;
     tip.classList.toggle('confirm-skip', confirmingSkip);
     $('tour-step').textContent = (index + 1) + ' / ' + steps.length;
     $('tour-skip').textContent = confirmingSkip ? 'Да, уверен' : 'Пропустить обучение';
-    $('tour-next').textContent = confirmingSkip ? 'Нет, продолжить обучение' : index === steps.length - 1 ? 'Готово' : 'Далее';
+    $('tour-next').textContent = confirmingSkip ? 'Нет, продолжить обучение' : welcome ? 'Начать обучение' : index === steps.length - 1 ? 'Готово' : 'Далее';
     position();
-    if (!lowPowerMode && tip.animate) {
-      tip.animate([{ opacity: 0, translate: '0 7px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: 'ease-out' });
-    }
+  }
+  async function transition(change) {
+    if (closing || switching) return;
+    switching = true;
+    const animate = typeof tip.animate === 'function';
+    const fadeOnly = reducedMotion.matches;
+    try {
+      if (animate) await tip.animate([{ opacity: 1 }, { opacity: 0, transform: fadeOnly ? 'none' : 'translateY(-5px)' }], { duration: fadeOnly ? 90 : 140, easing: 'ease-in' }).finished;
+      change();
+      render();
+      if (animate) await tip.animate([{ opacity: 0, transform: fadeOnly ? 'none' : 'translateY(9px)' }, { opacity: 1, transform: 'none' }], { duration: fadeOnly ? 140 : 320, easing: 'ease-out' }).finished;
+    } finally { switching = false; }
   }
   function finish() {
-    if (closing) return;
+    if (closing || switching) return;
     closing = true;
     try { localStorage.setItem(key, '1'); } catch {}
     try { tourCloud?.setItem(tourFlag, '1', () => {}); } catch {}
@@ -1173,20 +1220,19 @@ function startTabTour({ replay = false } = {}) {
         $('tab-exchange').focus({ preventScroll: true });
       }
       showNextReward();
-    }, lowPowerMode ? 0 : 240);
+    }, reducedMotion.matches ? 0 : 240);
   }
   function next() {
-    if (closing) return;
+    if (closing || switching) return;
     if (confirmingSkip) return confirmSkip(false);
     if (index === steps.length - 1) return finish();
-    index++;
-    render();
+    transition(() => { index++; });
   }
   function confirmSkip(show) {
-    if (closing) return;
-    confirmingSkip = show;
-    render();
-    $(show ? 'tour-next' : 'tour-skip').focus({ preventScroll: true });
+    transition(() => {
+      confirmingSkip = show;
+      $(show ? 'tour-next' : 'tour-skip').focus({ preventScroll: true });
+    });
   }
   $('tour-next').onclick = $('tour-spot').onclick = next;
   $('tour-skip').onclick = () => confirmingSkip ? finish() : confirmSkip(true);
