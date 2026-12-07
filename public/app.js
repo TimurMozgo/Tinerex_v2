@@ -29,6 +29,9 @@ let boxRevealTimer = null;
 let boxLoadTimer = null;
 let boxFallbackTimer = null;
 let boxRequestPending = false;
+let boxSceneReady = false;
+let boxSceneFailed = false;
+let boxSceneStarted = false;
 const lowPowerMode = window.matchMedia('(prefers-reduced-motion: reduce)').matches || Boolean(navigator.connection?.saveData) || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 3);
 document.body.classList.toggle('low-power', lowPowerMode);
 const caseAudio = new window.TinerCaseAudio();
@@ -60,7 +63,9 @@ const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импуль
 const paidBoxIds = ['spark','pulse','legend'];
 const prizeAssets = ['NIKO','DOGS','GRAM'];
 const prizeIcons = {NIKO:'./assets/coins/niko.png',DOGS:'./assets/coins/dogs.jpg',GRAM:'./assets/coins/gram.png'};
-let casePrizePools = null;
+// Every server-side box pool contains exactly one NIKO, DOGS and GRAM entry.
+// The showcase can render these assets immediately without querying Google Sheets.
+const casePrizePools = Object.fromEntries(Object.keys(boxNames).map(id=>[id,prizeAssets.map(asset=>({asset}))]));
 const prizeAmount = value => Number(value || 0).toLocaleString('ru-RU',{maximumFractionDigits:6});
 function setBoxRevealPrize(asset) { const image=$('box-reveal-coin-image'); image.src=prizeIcons[asset] || prizeIcons.NIKO; image.alt=`Монета ${asset}`; }
 const prizeDate = value => { const date=new Date(value); if (!value || Number.isNaN(date.getTime())) return null; const parts=Object.fromEntries(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(date).map(part=>[part.type,part.value])); return `${parts.day}.${parts.month}.${parts.year} (${parts.hour}:${parts.minute})`; };
@@ -552,16 +557,13 @@ function renderCasePrizes() {
   }
 }
 let caseSheetReturnFocus=null;
-async function openCaseSheet() {
+function openCaseSheet() {
   caseSheetReturnFocus=document.activeElement;
-  casePrizePools=null;
   document.body.classList.add('sheet-open');
   showOverlay($('case-sheet'));
   $('case-sheet-close').focus();
-  $('case-prizes-list').textContent='Загружаем призы…';
-  $('open-box').disabled=true;
-  try { const result=await api('/cases/prizes'); casePrizePools=result.pools; renderCasePrizes(); if(state?.case) renderCase(state.case); }
-  catch(error) { casePrizePools=null; $('case-prizes-list').textContent='Не удалось загрузить призы. Закройте карточку и откройте снова.'; notice(error.message,true); }
+  renderCasePrizes();
+  if(state?.case) renderCase(state.case);
 }
 function closeCaseSheet() {
   if ($('case-sheet').classList.contains('hidden')) return;
@@ -1005,6 +1007,15 @@ $('open-box').addEventListener('click', async () => {
   const button=$('open-box'); if (button.disabled || boxRequestPending) return; boxRequestPending=true; button.disabled=true; button.textContent='Готовим открытие…';
   caseAudio.unlock();
   const requestId=crypto.randomUUID();
+  if (!lowPowerMode) {
+    boxSceneReady=false; boxSceneFailed=false; boxSceneStarted=false;
+    $('box-player').classList.add('is-preparing');
+    $('box-player').classList.remove('hidden');
+    $('box-frame').classList.remove('hidden');
+    const index=({daily:0,spark:1,pulse:2,legend:4}[selectedBoxId] ?? 0);
+    boxLoadTimer=setTimeout(()=>{ boxSceneFailed=true; if(boxOpening) playBoxFallback(); else { $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank'; } },7000);
+    $('box-frame').src=`./cases/three/index.html?embed=1&case=${index}&v=20261207a`;
+  }
   try {
     const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})});
     state.case=result.status; renderCase(result.status); button.disabled=true; button.textContent='Готовим открытие…';
@@ -1015,16 +1026,23 @@ $('open-box').addEventListener('click', async () => {
     $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden');
     $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden');
     $('box-player').classList.remove('has-result'); $('box-fallback').classList.add('hidden');
-    if (lowPowerMode) { playBoxFallback(); return; }
-    const index=({daily:0,spark:1,pulse:2,legend:4}[result.opening.box_id] ?? 0);
-    $('box-player').classList.add('is-preparing');
-    $('box-player').classList.remove('hidden');
-    $('box-frame').classList.remove('hidden');
-    boxLoadTimer=setTimeout(playBoxFallback,7000);
-    $('box-frame').src=`./cases/three/index.html?embed=1&case=${index}&v=20261207a`;
-  } catch(error) { boxOpening=null; boxRequestPending=false; button.textContent='Испытать удачу'; notice(error.message,true); await refreshCase().catch(()=>{}); }
+    if (lowPowerMode || boxSceneFailed) playBoxFallback();
+    else startBoxSceneIfReady();
+  } catch(error) {
+    clearTimeout(boxLoadTimer); boxSceneFailed=true; boxOpening=null; boxRequestPending=false;
+    $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank';
+    $('box-player').classList.remove('is-preparing'); $('box-player').classList.add('hidden');
+    button.textContent='Испытать удачу'; notice(error.message,true); await refreshCase().catch(()=>{});
+  }
 });
 $('box-frame').addEventListener('load',()=>{ try { const style=$('box-frame').contentDocument.createElement('style'); style.textContent='#result{display:none!important}'; $('box-frame').contentDocument.head.append(style); } catch {} });
+function startBoxSceneIfReady() {
+  if (!boxOpening || !boxSceneReady || boxSceneStarted || boxSceneFailed) return;
+  boxSceneStarted=true; clearTimeout(boxLoadTimer);
+  closeCaseSheet(); $('box-player').classList.remove('is-preparing'); showOverlay($('box-player'));
+  const index=({daily:0,spark:1,pulse:2,legend:4}[boxOpening.box_id] ?? 0);
+  requestAnimationFrame(()=>{ if(boxOpening && !$('box-frame').classList.contains('hidden')) $('box-frame').contentWindow.postMessage({type:'gacha-open',index,prizeId:'stars-1'},location.origin); });
+}
 function showBoxPrize() {
   if (!boxOpening) return;
   $('box-reveal').classList.remove('hidden');
@@ -1033,7 +1051,7 @@ function showBoxPrize() {
 }
 function playBoxFallback() {
   if (!boxOpening) return;
-  clearTimeout(boxLoadTimer);
+  clearTimeout(boxLoadTimer); boxSceneFailed=true;
   $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank';
   $('box-player').classList.remove('is-preparing');
   $('box-fallback-image').src=`./cases/cards/${({daily:'spark-white',spark:'spark',pulse:'pulse',legend:'legend'}[boxOpening.box_id] || 'spark-white')}-front.jpg`;
@@ -1044,13 +1062,13 @@ function playBoxFallback() {
   boxFallbackTimer=setTimeout(()=>{ if (boxOpening) { caseAudio.cue('prize'); showBoxPrize(); } },1700);
 }
 window.addEventListener('message',event=>{
-  if(event.origin!==location.origin || event.source!==$('box-frame').contentWindow || !boxOpening || $('box-frame').classList.contains('hidden')) return;
-  if(event.data?.type==='gacha-ready') { clearTimeout(boxLoadTimer); closeCaseSheet(); $('box-player').classList.remove('is-preparing'); showOverlay($('box-player')); const index = ({daily:0,spark:1,pulse:2,legend:4}[boxOpening.box_id] ?? 0); requestAnimationFrame(()=>$('box-frame').contentWindow.postMessage({type:'gacha-open',index,prizeId:'stars-1'},location.origin)); }
+  if(event.origin!==location.origin || event.source!==$('box-frame').contentWindow || $('box-frame').classList.contains('hidden') || boxSceneFailed) return;
+  if(event.data?.type==='gacha-ready') { boxSceneReady=true; startBoxSceneIfReady(); }
   if(event.data?.type==='gacha-audio') caseAudio.cue(event.data.cue, event.data.index);
   if(event.data?.type==='gacha-audio' && event.data.cue==='prize') showBoxPrize();
-  if(event.data?.type==='gacha-error') playBoxFallback();
+  if(event.data?.type==='gacha-error') { boxSceneFailed=true; if(boxOpening) playBoxFallback(); }
 });
-function closeBox(){ caseAudio.stop(); clearTimeout(boxRevealTimer); clearTimeout(boxLoadTimer); clearTimeout(boxFallbackTimer); boxOpening=null; boxRequestPending=false; if(state?.case) renderCase(state.case); hideOverlay($('box-player'),()=>{ $('box-player').classList.remove('is-preparing','has-result'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); $('box-result').classList.remove('is-open'); $('box-fallback').classList.add('hidden'); $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank'; showNextReward(); }); }
+function closeBox(){ caseAudio.stop(); clearTimeout(boxRevealTimer); clearTimeout(boxLoadTimer); clearTimeout(boxFallbackTimer); boxOpening=null; boxRequestPending=false; boxSceneReady=false; boxSceneFailed=false; boxSceneStarted=false; if(state?.case) renderCase(state.case); hideOverlay($('box-player'),()=>{ $('box-player').classList.remove('is-preparing','has-result'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); $('box-result').classList.remove('is-open'); $('box-fallback').classList.add('hidden'); $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank'; showNextReward(); }); }
 $('box-sound').addEventListener('click',()=>{ boxMuted=!boxMuted; caseAudio.setMuted(boxMuted); caseAudio.unlock(); $('box-sound').setAttribute('aria-pressed',String(!boxMuted)); $('box-sound').setAttribute('aria-label',boxMuted?'Включить звук':'Выключить звук'); try { localStorage.setItem('tinerex-box-muted',boxMuted?'1':'0'); } catch {} });
 $('box-sound').setAttribute('aria-pressed',String(!boxMuted));
 $('box-sound').setAttribute('aria-label',boxMuted?'Включить звук':'Выключить звук');
