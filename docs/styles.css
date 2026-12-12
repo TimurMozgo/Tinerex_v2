@@ -727,3 +727,27 @@ html[data-theme=light] body #stars-view .back-link {background:#e5eaf0;color:#33
 #box-tab .box-option .box-option-copy{background:var(--base);padding:9px 12px 12px}
 .box-option-daily{--base:#394655}.box-option-spark{--base:#294e90}.box-option-pulse{--base:#554067}.box-option-legend{--base:#725220}
 html[data-theme=light] .box-option-daily{--base:#eeedf0}html[data-theme=light] .box-option-spark{--base:#b8c8fa}html[data-theme=light] .box-option-pulse{--base:#ddc3f3}html[data-theme=light] .box-option-legend{--base:#ffe09d}
+/* Proportions of the paired concept screens; shrink spacing on short viewports. */
+@media(min-height:680px){
+  #home-view .home-intro {padding-top:clamp(18px,5.7vw,27px);padding-bottom:clamp(26px,7.8vw,37px);margin-bottom:clamp(12px,4vw,19px)}
+  #home-view .home-intro h1{font-size:clamp(40px,12.4vw,58px)}
+  #home-view .home-intro::after{bottom:0}
+  #box-tab .box-header,#account-tab .page-title{margin:clamp(15px,4.5vw,22px) 4px clamp(15px,4.4vw,22px);padding:0}
+  #account-tab .page-title h1,#box-tab .box-header h1{font-size:clamp(45px,13.5vw,64px)}
+}
+#box-tab .box-meta{margin-top:16px;box-shadow:none}
+#account-tab .profile .pill{display:none}
+#account-tab .avatar{width:clamp(70px,22vw,100px)}
+#account-tab .profile{margin-bottom:clamp(12px,4vw,20px)}
+#account-tab .cashback-card{min-height:clamp(116px,39vw,172px);padding:clamp(18px,5vw,28px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+#account-tab .cashback-card .section-heading{margin:0}
+#account-tab .cashback-card h2{font-size:clamp(19px,5vw,26px);margin:0}
+#account-tab .cashback-card #cashback-balance{margin:4px 0;z-index:1}
+#account-tab .cashback-card::after{inset:0 0 0 auto;width:46%;height:100%;content:"";border:0;border-radius:0;transform:none;background:url('./assets/storefront/balance-dark.jpg') right center/cover;mask-image:linear-gradient(90deg,transparent,#000 24%)}
+html[data-theme=light] #account-tab .cashback-card::after{background-image:url('./assets/storefront/balance-light.jpg')}
+#account-tab .cashback-card p{margin:3px 0 0;max-width:59%;font-size:10px}
+#account-tab #profile-support{order:1}
+#account-tab .account-action strong{font-size:clamp(16px,4.4vw,20px)}
+#account-tab .profile-more{margin:12px 0;color:var(--soft-ink);font-size:13px}
+#account-tab .profile-more summary{cursor:pointer;padding:9px}
+#account-tab .profile-more button{width:100%;margin-top:6px}

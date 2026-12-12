@@ -24,12 +24,12 @@
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="./styles.css?v=20261212-studio">
+  <link rel="stylesheet" href="./styles.css?v=20261212-board">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="./case-audio.js" defer></script>
   <script src="./case-prize-icons.js?v=20261207a" defer></script>
   <script>window.TINEREX_API_BASE="https://tinerex-api.tinerex-tinellab.workers.dev";</script>
-  <script src="./app.js?v=20261212-studio" defer></script>
+  <script src="./app.js?v=20261212-board" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -154,15 +154,19 @@
       <div class="glass profile"><div class="avatar" id="avatar"><span id="avatar-letter">T</span><img id="avatar-photo" alt="" referrerpolicy="no-referrer" decoding="async"></div><div class="profile-copy"><h2 id="profile-name">—</h2><p id="profile-id">Telegram ID: —</p></div><span class="pill green">Активен</span></div>
       <div class="glass cashback-card"><div class="section-heading"><h2>Баланс</h2><span class="pill green">Tinerex</span></div><strong id="cashback-balance">0 Tinerex</strong><p class="muted">Кешбэк начисляется после выполнения заявки. 1 грн кешбэка = 10 Tinerex; их можно тратить на боксы.</p></div>
       <div class="account-actions" aria-label="Разделы кабинета">
-        <button class="account-action" data-account-sheet="bonuses" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 9h18v11H3V9Zm-1-4h20v4H2V5Zm10 0v15M10 5C4 4 5 1 7 1c2 0 4 2 5 4Zm4 0c1-2 3-4 5-4 2 0 3 3-5 4Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>Бонусы</strong><span>Призы и вывод</span></button>
+        <button id="profile-support" class="account-action" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1M4 13H3a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h3v-6H4Zm16 0h1a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-3v-6h2Zm-1 6c0 2-2 3-5 3h-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>Поддержка</strong></button>
+
         <button class="account-action" data-account-sheet="referrals" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M3 20v-2a6 6 0 0 1 12 0v2H3Zm13-15a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1h-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><strong>Рефералы</strong><span>Друзья и ссылка</span></button>
         <button class="account-action" data-account-sheet="history" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 3h16v18H4V3Zm4 5h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>История заявок</strong><span>Мои заявки</span></button>
         <button class="account-action" data-account-sheet="winnings" type="button"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16h26v7H7z" fill="rgba(255,225,140,.16)"/><path d="M9.5 23v11h21V23M20 16v18"/><path d="M20 16c-4 0-8.5-2.4-8.5-6.4a4.1 4.1 0 0 1 7-2.8C19.7 8 20 11.2 20 16Zm0 0c4 0 8.5-2.4 8.5-6.4a4.1 4.1 0 0 0-7-2.8C20.3 8 20 11.2 20 16Z"/></svg><strong>Мои выигрыши</strong><span>Мои призы</span></button>
       </div>
+      <details class="profile-more"><summary>Ещё в кабинете</summary>
+        <button class="account-action" data-account-sheet="bonuses" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 9h18v11H3V9Zm-1-4h20v4H2V5Zm10 0v15M10 5C4 4 5 1 7 1c2 0 4 2 5 4Zm4 0c1-2 3-4 5-4 2 0 3 3-5 4Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>Бонусы</strong><span>Призы и вывод</span></button>
       <button id="replay-tour" class="support-entry glass" type="button" aria-haspopup="dialog" aria-controls="tab-tour">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5c3-1.5 6-1 9 1 3-2 6-2.5 9-1v14c-3-1.5-6-1-9 1-3-2-6-2.5-9-1zM12 6v14"/></svg>
         <span><strong>Посмотреть обучение</strong></span><span class="support-arrow" aria-hidden="true">›</span>
       </button>
+      </details>
 
       <div class="glass bonus-wallet"><div class="section-heading"><h2>Бонусы из боксов</h2><span class="pill green">TON</span></div><p class="muted">Призы копятся по каждому активу. Когда достигнете минималки, сможете запросить вывод.</p><div id="prize-balances"></div><div id="case-withdraw-form" class="hidden"><label id="case-withdraw-label" for="case-withdraw-address">TON-адрес для вывода</label><div class="input-wrap"><input id="case-withdraw-address" type="text" placeholder="UQ... или EQ..." autocomplete="off"></div><button id="case-withdraw-submit" class="primary" type="button">Запросить вывод</button><button id="case-withdraw-cancel" class="text-button" type="button">Отмена</button></div><div id="case-withdraw-history" class="case-withdraw-history"></div></div>
       <div id="referral-card" class="glass"><div class="section-heading"><h2>Приглашайте друзей</h2><span class="ref-icon">↗</span></div><p class="muted">За первую выполненную заявку приглашённого друга вы получите дополнительное открытие бокса.</p><div class="stats"><div><strong id="invited">0</strong><span>Приглашено</span></div><div><strong id="balance">0</strong><span>Бонусных открытий</span></div></div><label>Ваша ссылка</label><div class="ref-link"><span id="ref-link">—</span></div><div class="ref-actions"><button id="copy-ref" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="1.8"/></svg>Копировать</button><button id="share-ref" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V3m0 0L7 8m5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Поделиться</button></div><div class="referral-list-head"><strong>Мои рефералы</strong><span id="referral-list-count">0</span></div><div id="referral-list" class="referral-list" aria-live="polite"></div></div>

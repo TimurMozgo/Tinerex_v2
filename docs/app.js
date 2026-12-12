@@ -869,6 +869,7 @@ settingsDialog.addEventListener('change', event => {
   try { localStorage.setItem('tinerex-theme', event.target.value); } catch {}
 });
 $('support-link').addEventListener('click', openSupport);
+$('profile-support').addEventListener('click', openSupport);
 $('status-support').addEventListener('click', openSupport);
 $('admin-back').addEventListener('click', () => showTab('account'));
 document.querySelectorAll('[data-account-sheet]').forEach(button=>button.addEventListener('click',()=>openAccountSheet(button.dataset.accountSheet)));
