@@ -35,7 +35,7 @@ function backend() {
     SpreadsheetApp:{getActiveSpreadsheet:()=>book,flush(){}},
     PropertiesService:{getScriptProperties:()=>({getProperty:()=>secret})},
     LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
-    Utilities:{computeHmacSha256Signature:(value,key)=>[...crypto.createHmac('sha256',key).update(value).digest()],base64EncodeWebSafe:bytes=>Buffer.from(bytes).toString('base64url')},
+    Utilities:{getUuid:()=>crypto.randomUUID(),computeHmacSha256Signature:(value,key)=>[...crypto.createHmac('sha256',key).update(value).digest()],base64EncodeWebSafe:bytes=>Buffer.from(bytes).toString('base64url')},
     ContentService:{MimeType:{JSON:'json'},createTextOutput(text){return {text,setMimeType(){return this;}};}},
     console:{error(){}},Date,JSON,Math,Map,Set,Number,String,Array,Object,RegExp
   };
@@ -184,4 +184,28 @@ test('live box ledger spends Tinerex once, enforces daily cooldown, and reserves
   const second=call('case_withdraw',{userId:user.id,asset:'NIKO',address});
   assert.equal(call('case_finish_withdrawal',{adminId:'6088315974',id:second.data.withdrawal.id,result:'delivered'}).data.withdrawal.status,'delivered');
   assert.equal(call('case_status',{userId:user.id}).data.prize_balances.NIKO,0);
+});
+
+test('broadcast requires an admin test, snapshots all users, leases recipients and settles once',()=>{
+  const {call,sheets}=backend(),adminId='6088315974';
+  call('bootstrap',{user:{id:111111,first_name:'One'}});
+  call('bootstrap',{user:{id:222222,first_name:'Two'}});
+  assert.equal(call('broadcast_test',{adminId:'1',id:'draft',text:'Hi'}).ok,false);
+  assert.equal(call('broadcast_start',{adminId,id:'unknown'}).ok,false);
+  assert.equal(call('broadcast_test',{adminId,id:'draft',text:'=Привет 💙',photoId:'photo'}).ok,true);
+  assert.equal(call('broadcast_start',{adminId:'1246079025',id:'draft'}).ok,false);
+  assert.equal(call('broadcast_start',{adminId,id:'draft'}).data.total,2);
+  assert.equal(call('broadcast_start',{adminId,id:'draft'}).data.total,2);
+  assert.equal(sheets.get('TinerEX Получатели рассылки').rows.length,3);
+  const batch=call('broadcast_batch',{}).data;
+  assert.equal(batch.text,'=Привет 💙');
+  assert.equal(batch.items.length,2);
+  assert.equal(call('broadcast_batch',{}).data.items.length,0);
+  const item=batch.items[0];
+  call('broadcast_settle',{items:[{...item,status:'sent'}]});
+  call('broadcast_settle',{items:[{...item,status:'failed'}]});
+  call('broadcast_settle',{items:[{...batch.items[1],status:'failed',error:'blocked'}]});
+  call('broadcast_batch',{});
+  const status=call('broadcast_status',{adminId,id:'draft'}).data;
+  assert.equal(status.status,'completed');assert.equal(status.sent,1);assert.equal(status.failed,1);
 });

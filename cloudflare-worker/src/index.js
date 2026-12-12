@@ -1,3 +1,4 @@
+import {broadcastApi,runBroadcast} from './broadcast.js';
 const encoder = new TextEncoder();
 const validAssets = new Set(['USDT','DOGS','GRAM','TRUMP','DASH']);
 const fixedNetwork = {DOGS:'TON',GRAM:'TON',TRUMP:'SOL',DASH:'DASH'};
@@ -219,6 +220,7 @@ async function webApi(request,env,path) {
   }
   if (path.startsWith('/api/admin/')) {
     if (!adminIds(env).has(String(identity.user.id))) throw new Error('Нет доступа к админке.');
+    if (path.startsWith('/api/admin/broadcast')) return broadcastApi(request,env,identity,path,{sheet,bot,isImage});
     if (path==='/api/admin/settings' && request.method==='GET') {
       const settings=await sheet(env,'settings',{});
       return {card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices};
@@ -434,6 +436,7 @@ async function webhook(update,env) {
 }
 
 export default {
+  async scheduled(event,env,ctx) { ctx.waitUntil(runBroadcast(env,sheet)); },
   async fetch(request,env) {
     const url=new URL(request.url),headers=cors(request.headers.get('Origin'),env);
     if (request.method==='OPTIONS') return new Response(null,{status:204,headers});

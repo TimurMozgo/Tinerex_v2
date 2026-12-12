@@ -325,3 +325,45 @@ test('Google Sheets signature works for Cyrillic and emoji profile names',async(
     assert.equal((await response.json()).user.first_name,firstName);
   } finally {globalThis.fetch=originalFetch;}
 });
+
+test('broadcast admin API sends the test only to the requesting admin and rejects clients',async()=>{
+  const originalFetch=globalThis.fetch,calls=[];
+  globalThis.fetch=async(url,options)=>{
+    if(String(url).includes('api.telegram.org')){
+      calls.push(JSON.parse(options.body));
+      return answer({ok:true,result:{message_id:10}});
+    }
+    const {signed}=JSON.parse(options.body),input=JSON.parse(signed);
+    assert.equal(input.action,'broadcast_test');
+    return answer({ok:true,data:{id:input.payload.id,status:'tested'}});
+  };
+  try{
+    const body=()=>{const f=new FormData();f.set('text','Проверка рассылки');return f};
+    assert.equal((await worker.fetch(request('/api/admin/broadcast/test',{method:'POST',body:body()}),env)).status,403);
+    assert.equal(calls.length,0);
+    const response=await worker.fetch(request('/api/admin/broadcast/test',{method:'POST',body:body(),init:initData(6088315974)}),env);
+    assert.equal(response.status,200);
+    assert.equal(calls.length,1);assert.equal(calls[0].chat_id,6088315974);
+    assert.equal(calls[0].reply_markup.inline_keyboard[0][0].web_app.url,env.FRONTEND_URL);
+  }finally{globalThis.fetch=originalFetch;}
+});
+
+test('broadcast queue handles success, blocking, rate limits and unknown delivery separately',async()=>{
+  const {runBroadcast}=await import('../cloudflare-worker/src/broadcast.js');
+  const originalFetch=globalThis.fetch,settled=[];
+  let index=0;
+  globalThis.fetch=async()=>{
+    index++;
+    if(index===4) throw new Error('network failure');
+    return answer(index===1?{ok:true}:index===2?{ok:false,error_code:403,description:'blocked'}:{ok:false,error_code:429,parameters:{retry_after:120}});
+  };
+  const sheet=async(env,action,p)=>{
+    if(action==='broadcast_batch')return {text:'Hi',photoId:'image',items:[1,2,3,4].map(row=>({row,token:String(row),userId:String(row)}))};
+    settled.push(p.items[0]);
+  };
+  try{
+    await runBroadcast(env,sheet);
+    assert.deepEqual(settled.map(i=>i.status),['sent','failed','pending','uncertain']);
+    assert.ok(settled[2].retryAt>Date.now()+110000);
+  }finally{globalThis.fetch=originalFetch;}
+});

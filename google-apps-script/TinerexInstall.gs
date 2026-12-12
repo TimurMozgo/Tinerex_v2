@@ -230,6 +230,7 @@ function boxStatus_(id) {
 }
 
 function pagesAction_(action,p) {
+  if(action.indexOf('broadcast_')===0) return broadcastAction_(action,p);
   if (action==='admin_setting') return pagesLock_(()=>{
     if (!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
     if (!['USD_UAH_RATE','MY_BANK_CARD','CASHBACK_PERCENT','ASSET_USD_DOGS','ASSET_USD_GRAM','ASSET_USD_TRUMP','ASSET_USD_DASH'].includes(p.key)) throw new Error('invalid setting');
@@ -412,4 +413,84 @@ function handlePagesRequest_(request) {
     console.error(error);
     return reply_({ok:false,error:String(error.message || 'failed').slice(0,100)});
   }
+}
+function broadcastAction_(action,p) {
+  const jobs=()=>pagesSheet_('TinerEX Рассылки',['ID','Админ','Текст','Фото Telegram','Создана','Статус','Получателей']);
+  const recipients=()=>pagesSheet_('TinerEX Получатели рассылки',['Рассылка','Telegram ID','Статус','Попытка','Повтор после','Ошибка']);
+  const find=()=>{
+    const rows=pagesRows_(jobs(),7),index=rows.findIndex(row=>String(row[0])===String(p.id));
+    if(index<0) throw new Error('Рассылка не найдена.');
+    if(String(rows[index][1])!==String(p.adminId)) throw new Error('forbidden');
+    return {row:rows[index],index:index+2};
+  };
+  const stats=row=>{
+    const counts={pending:0,sending:0,sent:0,failed:0,uncertain:0};
+    for(const r of pagesRows_(recipients(),6).filter(r=>String(r[0])===String(row[0]))) counts[r[2]]=(counts[r[2]]||0)+1;
+    return {id:String(row[0]),status:row[5],total:Number(row[6]),...counts};
+  };
+  if(action==='broadcast_test') return pagesLock_(()=>{
+    if(!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
+    const existing=pagesRows_(jobs(),7).find(r=>String(r[0])===p.id);
+    if(existing) return stats(existing);
+    jobs().appendRow([p.id,String(p.adminId),JSON.stringify(p.text),p.photoId||'',Date.now(),'tested',0]);
+    return {id:p.id,status:'tested',total:0};
+  });
+  if(action==='broadcast_start') return pagesLock_(()=>{
+    if(!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
+    const job=find();
+    if(job.row[5]!=='tested') return stats(job.row);
+    if(Date.now()-Number(job.row[4])>86400000) throw new Error('Сначала отправьте новую проверку себе.');
+    const active=pagesRows_(jobs(),7).some(r=>r[5]==='running');
+    if(active) throw new Error('Дождитесь завершения предыдущей рассылки.');
+    const ids=[...new Set(pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).map(r=>String(r[0])).filter(id=>/^[1-9][0-9]{0,19}$/.test(id)))];
+    if(!ids.length) throw new Error('В базе пока нет получателей.');
+    const sheet=recipients(),rows=ids.map(id=>[p.id,id,'pending','',0,'']);
+    const existing=pagesRows_(sheet,6).some(r=>String(r[0])===String(p.id));
+    if(!existing) sheet.getRange(sheet.getLastRow()+1,1,rows.length,6).setValues(rows);
+    jobs().getRange(job.index,6,1,2).setValues([['running',ids.length]]);
+    return stats([...job.row.slice(0,5),'running',ids.length]);
+  });
+  if(action==='broadcast_status') {
+    if(!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
+    if(!p.id) {
+      const rows=pagesRows_(jobs(),7).filter(r=>String(r[1])===String(p.adminId));
+      return {campaigns:rows.slice(-10).reverse().map(stats)};
+    }
+    return stats(find().row);
+  }
+  if(action==='broadcast_batch') return pagesLock_(()=>{
+    const job=pagesRows_(jobs(),7).find(r=>r[5]==='running');
+    if(!job) return {items:[]};
+    const sheet=recipients(),rows=pagesRows_(sheet,6),items=[],now=Date.now();
+    rows.forEach((r,index)=>{
+      if(String(r[0])!==String(job[0])) return;
+      if(r[2]==='sending' && now-Number(r[4])>900000) {
+        sheet.getRange(index+2,3,1,4).setValues([['uncertain',r[3],0,'Неизвестен результат отправки']]);
+      }
+      if(items.length>=15 || r[2]!=='pending' || Number(r[4])>now) return;
+      const token=Utilities.getUuid();
+      sheet.getRange(index+2,3,1,3).setValues([['sending',token,now]]);
+      items.push({row:index+2,token,userId:String(r[1])});
+    });
+    if(!items.length) {
+      const current=stats(job);
+      if(!current.pending && !current.sending) {
+        const index=pagesRows_(jobs(),7).findIndex(r=>String(r[0])===String(job[0]));
+        jobs().getRange(index+2,6).setValue('completed');
+      }
+    }
+    return {id:String(job[0]),text:JSON.parse(String(job[2])),photoId:String(job[3]||''),items};
+  });
+  if(action==='broadcast_settle') return pagesLock_(()=>{
+    const sheet=recipients();
+    for(const item of p.items||[]) {
+      if(!Number.isInteger(item.row)||item.row<2) continue;
+      const row=sheet.getRange(item.row,1,1,6).getValues()[0];
+      if(row[2]!=='sending'||row[3]!==item.token) continue;
+      if(!['sent','failed','uncertain','pending'].includes(item.status)) continue;
+      sheet.getRange(item.row,3,1,4).setValues([[item.status,item.token,Number(item.retryAt)||0,safeCell_(String(item.error||'').slice(0,150))]]);
+    }
+    return {ok:true};
+  });
+  throw new Error('Unknown broadcast action');
 }

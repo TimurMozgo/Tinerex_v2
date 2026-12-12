@@ -819,3 +819,7 @@ body.checkout #crypto-view :is(#network-field,.crypto-recipient-label){margin:12
 body.checkout #crypto-view #network{background:var(--order-field)}
 body.checkout #crypto-view #create-order{background:var(--order-accent);color:white;min-height:46px;border-radius:10px;margin-top:12px}
 body.checkout #payment .upload{box-shadow:none;padding:0}
+#broadcast-admin textarea{box-sizing:border-box;width:100%;padding:12px;border:1px solid var(--edge);border-radius:12px;background:var(--order-field);color:var(--ink);font:inherit;font-size:16px;resize:vertical}
+#broadcast-photo{max-width:100%;color:var(--ink);font-size:14px}
+#broadcast-message,.broadcast-progress{overflow-wrap:anywhere;font-size:13px;line-height:1.5;color:var(--ink)}
+#broadcast-admin button:disabled{opacity:.5}

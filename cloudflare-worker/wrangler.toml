@@ -14,3 +14,6 @@ BOX_ENABLED = "1"
 
 # Secrets to set with `wrangler secret put`:
 # BOT_TOKEN, APPS_SCRIPT_URL, APPS_SCRIPT_SECRET, TELEGRAM_WEBHOOK_SECRET
+
+[triggers]
+crons = ["* * * * *"]
