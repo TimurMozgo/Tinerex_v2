@@ -24,12 +24,12 @@
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="./styles.css?v=20261212-metal">
+  <link rel="stylesheet" href="./styles.css?v=20261212-studio">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="./case-audio.js" defer></script>
   <script src="./case-prize-icons.js?v=20261207a" defer></script>
   <script>window.TINEREX_API_BASE="https://tinerex-api.tinerex-tinellab.workers.dev";</script>
-  <script src="./app.js?v=20261212-metal" defer></script>
+  <script src="./app.js?v=20261212-studio" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -82,12 +82,12 @@
       <div id="home-view">
         <div class="home-intro"><h1>Звёзды и крипта<br><em>за гривны</em></h1></div>
         <div class="choice-grid">
-          <button id="open-stars" class="choice-card stars-choice" type="button">
+          <button aria-label="Купить Telegram Stars" id="open-stars" class="choice-card stars-choice" type="button">
             <strong>Telegram<br>Stars</strong></button>
-          <button id="open-crypto" class="choice-card" type="button">
+          <button aria-label="Купить криптовалюту" id="open-crypto" class="choice-card" type="button">
             <strong>Купить<br>крипту</strong></button>
         </div>
-        <button type="button" id="daily-banner" hidden><strong>Бесплатный кейс</strong><small>Каждые 24 часа</small></button>
+        <button type="button" id="daily-banner" aria-label="Бесплатный кейс каждые 24 часа" hidden><strong>Бесплатный кейс</strong><small>Каждые 24 часа</small></button>
       </div>
       <div id="crypto-view" class="hidden">
       <button class="back-link crypto-back" data-back-home type="button" aria-label="На главную">←</button>
@@ -176,9 +176,9 @@
     <div id="admin-receipt-view" class="receipt-view hidden" role="dialog" aria-modal="true" aria-label="Чек заявки"><button id="admin-receipt-close" type="button" aria-label="Закрыть">×</button><img id="admin-receipt-image" alt="Чек клиента"></div>
     <div id="box-player" class="box-player hidden" role="dialog" aria-modal="true" aria-label="Открытие бокса"><iframe id="box-frame" class="hidden" title="3D-бокс" allow="autoplay"></iframe><div id="box-fallback" class="box-fallback hidden" aria-hidden="true"><div class="chest-stage"><div class="chest-light"></div><div class="chest-base"></div><div class="chest-lid"></div></div></div><div id="box-reveal" class="box-reveal hidden" aria-live="polite"><div class="box-reveal-coin"><img id="box-reveal-coin-image" src="./assets/coins/niko.png" alt="Монета NIKO" width="110" height="110"></div><small>ТВОЙ ПРИЗ</small><strong id="box-reveal-prize"></strong></div><button id="box-sound" class="box-sound" type="button" aria-label="Выключить звук" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4ZM17 9a5 5 0 0 1 0 6M19.5 6a9 9 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="box-close" class="box-close" type="button" aria-label="Закрыть">×</button><div id="box-result" class="box-result hidden"><strong id="box-prize"></strong><div id="box-credited"><span>Приз добавлен в ваш бонусный баланс.</span><button id="box-account" class="primary" type="button">Посмотреть баланс</button></div><div id="box-legacy-claim" class="hidden"><span id="box-recipient-note">Адрес будет закреплён за этим выигрышем.</span><label for="box-wallet">Адрес TON для получения</label><div class="input-wrap"><input id="box-wallet" type="text" placeholder="UQ... или EQ..." autocomplete="off"></div><button id="box-done" class="primary" type="button">Подтвердить адрес</button></div></div></div>
     <nav class="tabbar" aria-label="Основная навигация">
-      <button id="tab-exchange" class="active" type="button"><span class="nav-orb"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Главная</button>
-      <button id="tab-box" class="box-nav" type="button" disabled aria-disabled="true" aria-label="Удача — скоро"><span class="box-nav-circle"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16h26v7H7z" fill="rgba(255,225,140,.16)"/><path d="M9.5 23v11h21V23M20 16v18"/><path d="M20 16c-4 0-8.5-2.4-8.5-6.4a4.1 4.1 0 0 1 7-2.8C19.7 8 20 11.2 20 16Zm0 0c4 0 8.5-2.4 8.5-6.4a4.1 4.1 0 0 0-7-2.8C20.3 8 20 11.2 20 16Z"/></svg><span class="box-nav-soon">Скоро</span></span>Удача</button>
-      <button id="tab-account" type="button"><span class="nav-orb"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Кабинет</button>
+      <button id="tab-exchange" class="active" type="button"><span class="nav-orb"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="tab-caption">Главная</span></button>
+      <button id="tab-box" class="box-nav" type="button" disabled aria-disabled="true" aria-label="Удача — скоро"><span class="box-nav-circle"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16h26v7H7z" fill="rgba(255,225,140,.16)"/><path d="M9.5 23v11h21V23M20 16v18"/><path d="M20 16c-4 0-8.5-2.4-8.5-6.4a4.1 4.1 0 0 1 7-2.8C19.7 8 20 11.2 20 16Zm0 0c4 0 8.5-2.4 8.5-6.4a4.1 4.1 0 0 0-7-2.8C20.3 8 20 11.2 20 16Z"/></svg><span class="box-nav-soon">Скоро</span></span><span class="tab-caption">Удача</span></button>
+      <button id="tab-account" type="button"><span class="nav-orb"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="tab-caption">Кабинет</span></button>
     </nav>
   </main>
   <dialog id="tab-tour" aria-labelledby="tour-title" aria-describedby="tour-text">

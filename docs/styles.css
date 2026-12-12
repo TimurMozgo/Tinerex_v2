@@ -700,3 +700,30 @@ html[data-theme=light] body #stars-view .stars-estimate .receive {background:#ff
 html[data-theme=light] body #stars-view .stars-estimate :is(span,strong){color:#583a08}
 html[data-theme=light] body #stars-view .back-link {background:#e5eaf0;color:#334258}
 #box-tab .box-option.selected{transform:none;box-shadow:inset 0 0 0 2px var(--blue)}
+/* Scale the approved 510px artboards to the available phone width. */
+.shell{padding-inline:clamp(10px,2.65vw,15px)}
+.topbar{height:clamp(64px,16vw,78px);min-height:0}
+.store-brand{font-size:clamp(32px,9.3vw,43px)}
+.topbar::after{content:"";position:absolute;right:54px;top:0;width:23%;height:32px;background:linear-gradient(150deg,#a9b1c3 30%,#e7edf5 48%,#2349d0 50%,#3366f2);clip-path:polygon(63% 0,100% 0,0 100%);pointer-events:none}
+#home-view{gap:clamp(10px,3vw,15px);padding-top:0}
+#home-view .home-intro{padding:clamp(12px,4vw,24px) 0 clamp(20px,6vw,34px);margin:0;position:relative}
+.home-intro::after{content:"";position:absolute;right:3%;bottom:4px;width:55%;height:16px;background:linear-gradient(160deg,#737d91,#e1e6ec,#626b79);clip-path:polygon(100% 0,86% 87%,0 100%)}
+#home-view .home-intro h1,.box-header h1,#account-tab .page-title h1{font-size:clamp(38px,10.8vw,53px);font-weight:950;line-height:.99}
+#home-view .choice-card,#daily-banner{padding:0;border:0;background:var(--photo) center/100% 100% no-repeat;min-height:0;height:auto;aspect-ratio:240/377;box-shadow:none}
+#home-view #open-stars,#home-view #open-crypto{background:var(--photo) center/100% 100% no-repeat}
+#daily-banner{aspect-ratio:480/162}
+#home-view .choice-card::before,#daily-banner::after,#home-view .choice-card strong,#daily-banner strong,#daily-banner small{display:none}
+#account-tab .profile{background:transparent!important;border:0;box-shadow:none!important}
+#account-tab .avatar{width:clamp(65px,20vw,88px);height:auto;aspect-ratio:1;border-radius:50%}
+#account-tab .profile h2{font-size:clamp(20px,6vw,30px)}
+#account-tab .cashback-card #cashback-balance{font:900 clamp(26px,8vw,40px)/1.1 system-ui;letter-spacing:-.04em}
+#account-tab .cashback-card .muted{font-size:11px;line-height:1.35}
+#account-tab .account-action[data-account-sheet=bonuses]{order:2}
+.tabbar{height:clamp(62px,16vw,78px);width:min(calc(100% - 16px),444px);border-radius:22px}
+.tabbar button.active,.tabbar .box-nav.active{background:transparent}
+.tabbar button .tab-caption{display:block;padding:3px 9px;border-radius:99px;font:750 12px/1.15 system-ui;color:#dfe6f3}
+.tabbar button.active .tab-caption{background:#294bc1;color:#fff}
+.tabbar .box-nav .box-nav-circle svg,.tabbar button .nav-orb svg{width:24px!important;height:24px!important;color:#e4e9f2}
+#box-tab .box-option .box-option-copy{background:var(--base);padding:9px 12px 12px}
+.box-option-daily{--base:#394655}.box-option-spark{--base:#294e90}.box-option-pulse{--base:#554067}.box-option-legend{--base:#725220}
+html[data-theme=light] .box-option-daily{--base:#eeedf0}html[data-theme=light] .box-option-spark{--base:#b8c8fa}html[data-theme=light] .box-option-pulse{--base:#ddc3f3}html[data-theme=light] .box-option-legend{--base:#ffe09d}
