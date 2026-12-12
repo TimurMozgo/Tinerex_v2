@@ -853,6 +853,19 @@ function openSupport() {
   if (tg?.openTelegramLink) tg.openTelegramLink(url);
   else window.open(url, '_blank', 'noopener,noreferrer');
 }
+const settingsDialog = $('settings-dialog');
+function applyAppearance(theme) {
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f3f3f5' : '#202936';
+  settingsDialog.querySelector('input[value="' + theme + '"]').checked = true;
+}
+applyAppearance(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+$('open-settings').addEventListener('click', () => settingsDialog.showModal());
+settingsDialog.addEventListener('change', event => {
+  if (event.target.name !== 'appearance') return;
+  applyAppearance(event.target.value);
+  try { localStorage.setItem('tinerex-theme', event.target.value); } catch {}
+});
 $('support-link').addEventListener('click', openSupport);
 $('status-support').addEventListener('click', openSupport);
 $('admin-back').addEventListener('click', () => showTab('account'));
@@ -1104,20 +1117,7 @@ setupAdminSections();
 setupPagesAdmin();
 setupAccountSheets();
 $('refresh').addEventListener('click', () => refresh().catch(error => notice(error.message, true)));
-if (!lowPowerMode) {
-  const snow=$('snow-layer'), flakes=document.createDocumentFragment();
-  for (let index=0;index<12;index++) {
-    const flake=document.createElement('i');
-    flake.style.setProperty('--x',`${Math.random()*100}%`);
-    flake.style.setProperty('--size',`${2+Math.random()*3}px`);
-    flake.style.setProperty('--opacity',String(.2+Math.random()*.42));
-    flake.style.setProperty('--duration',`${14+Math.random()*14}s`);
-    flake.style.setProperty('--delay',`${-Math.random()*28}s`);
-    flake.style.setProperty('--drift',`${(Math.random()-.5)*58}px`);
-    flakes.append(flake);
-  }
-  snow.append(flakes);
-}
+
 const tourDialog = $('tab-tour');
 const tourFlag = 'tinerex_tab_tour_seen';
 const tourCloud = tg?.initData && tg.isVersionAtLeast?.('6.9') ? tg.CloudStorage : null;
@@ -1294,4 +1294,3 @@ refresh('/session').then(() => {
 }).catch(error => window.tinerexSplashError(error.message === 'Failed to fetch' ? 'Не удалось связаться с сервером. Проверьте интернет.' : error.message || 'Не удалось загрузить приложение.'));
 setInterval(() => { if (!document.hidden && state) { refresh().catch(() => {}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(() => {}); } }, 60000);
 document.addEventListener('visibilitychange',()=>{if (!document.hidden && state) { refresh().catch(()=>{}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(()=>{}); }});
-document.addEventListener('visibilitychange',()=>$('snow-layer').classList.toggle('is-paused',document.hidden));

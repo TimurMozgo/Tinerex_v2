@@ -570,3 +570,63 @@ body, body.stars-mode {
 .tabbar .box-nav.active .box-nav-circle { background: #523c27; transform: none; }
 #box-tab .box-option img { object-fit: contain; object-position: right center; }
 #open-crypto::before { background-position: right center; }
+/* Shared settings and storefront appearance */
+:root {
+  --canvas: #202936;
+  --surface: #303c4a;
+  --ink: #edf1f6;
+  --soft-ink: #bdc9d8;
+  --edge: #586577;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #f3f3f5;
+  --surface: #fff;
+  --ink: #1b2431;
+  --soft-ink: #46576b;
+  --edge: #bac3cf;
+}
+body, body.stars-mode { background: var(--canvas); }
+.shell { background: transparent; color: var(--ink); }
+.shell::before, #snow-layer, #home-view .choice-card::after, #box-tab .box-option::after { display: none; }
+.topbar { position: relative; }
+#open-settings, #settings-dialog form button {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--edge); border-radius: 14px;
+}
+#open-settings { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+#settings-dialog {
+  box-sizing: border-box; width: min(360px,calc(100vw - 32px)); padding: 20px;
+  border: 1px solid var(--edge); border-radius: 20px; color: var(--ink); background: var(--surface);
+}
+#settings-dialog::backdrop { background: #101823a6; }
+#settings-dialog form, #settings-dialog fieldset, #settings-dialog label { display: flex; align-items: center; gap: 10px; }
+#settings-dialog form { justify-content: space-between; }
+#settings-dialog h2 { margin: 0; color: inherit; }
+#settings-dialog form button { font-size: 24px; }
+#settings-dialog fieldset { margin: 18px 0; border: 0; padding: 0; }
+#settings-dialog legend { padding: 0 0 8px; font-weight: 700; }
+#settings-dialog label { flex: 1; min-height: 44px; margin: 0; padding: 0 8px; color: inherit; border: 1px solid var(--edge); border-radius: 10px; }
+#settings-dialog input { width: 18px; height: 18px; accent-color: #477cf1; }
+#settings-dialog .support-entry { width: 100%; margin: 0; }
+#home-view .choice-grid, #box-tab .box-options { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+#home-view .choice-card { min-height: 180px; justify-content: flex-start; padding: 14px 9px; }
+#home-view .choice-card::before { inset: auto 0 0; width: 100%; height: 68%; mask-image: linear-gradient(transparent,black 30%); }
+#home-view .choice-card strong { font-size: clamp(16px,4.7vw,22px); }
+#box-tab .box-option { display: flex; flex-direction: column; min-height: 0; }
+#box-tab .box-option img { position: static; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; mask-image: none; }
+#box-tab .box-option .box-option-copy { padding: 9px 12px 14px; margin: 0; }
+#box-tab .box-option .box-option-copy strong { font-size: 18px; }
+#home-view .home-intro h1, .shell .page-title h1, .shell .crypto-heading h1 { color: var(--ink); text-shadow: none; }
+:root[data-theme="light"] .shell :is(.glass,.sheet-panel,#payment,.account-action,.support-entry,.crypto-price-card,.cashback-card,#referral-card) {
+  background: var(--surface); color: var(--ink); border-color: var(--edge); box-shadow: 0 3px 12px #29394f13;
+}
+:root[data-theme="light"] :is(.glass,.sheet-panel,.account-action,.support-entry,.crypto-price-card,.cashback-card) :is(h2,h3) { color: var(--ink); }
+:root[data-theme="light"] :is(.profile,.support-entry,.account-action,.cashback-card,.crypto-price-card) :is(strong,small,p) { color: var(--ink); }
+:root[data-theme="light"] .glass > :is(label,.muted), :root[data-theme="light"] .page-title p { color: var(--soft-ink); }
+:root[data-theme="light"] .glass :is(.input-wrap,.stats,.ref-link,.history-item), .tabbar { color: #edf1f6; }
+/* These surfaces are opaque in both storefront themes. */
+.glass, .asset, .account-action, .tabbar, .tabbar .nav-orb,
+.tabbar .box-nav-circle, #box-tab .box-option-tag, .back-link, .mini-link {
+  backdrop-filter: none;
+}

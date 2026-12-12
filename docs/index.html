@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090d16">
+  <script>
+    try { if (localStorage.getItem('tinerex-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch {}
+  </script>
   <title>TinerEX — Stars и криптовалюта</title>
   <style>
     body.app-loading{margin:0;background:#090d16;color:#f8fafc}
@@ -21,12 +24,12 @@
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="./styles.css?v=20261212-winter">
+  <link rel="stylesheet" href="./styles.css?v=20261212-themes-r2">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="./case-audio.js" defer></script>
   <script src="./case-prize-icons.js?v=20261207a" defer></script>
   <script>window.TINEREX_API_BASE="https://tinerex-api.tinerex-tinellab.workers.dev";</script>
-  <script src="./app.js?v=20261207-type2" defer></script>
+  <script src="./app.js?v=20261212-settings-r2" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -58,11 +61,21 @@
       else if (event instanceof ErrorEvent) window.tinerexSplashError('Ошибка запуска приложения. Попробуйте ещё раз.');
     }, true);
   </script>
-  <div id="snow-layer" aria-hidden="true"></div>
   <main class="shell">
     <header class="topbar">
       <img class="brand-logo" src="./assets/logo-tinerex-01.svg" alt="TinerEX" width="285" height="104">
+      <button type="button" id="open-settings" aria-label="Настройки" aria-haspopup="dialog" aria-controls="settings-dialog">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m10 3-.6 2.2-1.5.9-2.2-.6-2 3.4 1.6 1.6v2.9L3.7 15l2 3.5 2.2-.6 1.5.9.6 2.2h4l.6-2.2 1.5-.9 2.2.6 2-3.5-1.6-1.6v-2.9l1.6-1.6-2-3.4-2.2.6-1.5-.9L14 3Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
     </header>
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <form method="dialog"><h2 id="settings-title">Настройки</h2><button aria-label="Закрыть настройки">×</button></form>
+      <fieldset><legend>Тема оформления</legend>
+        <label><input type="radio" name="appearance" value="dark">Тёмная</label>
+        <label><input type="radio" name="appearance" value="light">Светлая</label>
+      </fieldset>
+      <button id="support-link" class="support-entry glass" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1M4 13H3a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h3v-6H4Zm16 0h1a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-3v-6h2Zm-1 6c0 2-2 3-5 3h-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Поддержка</strong><small id="support-handle">@TinerexSupportBot</small></span><span class="support-arrow" aria-hidden="true">↗</span></button>
+    </dialog>
     <div id="notice" class="notice hidden" role="alert"></div>
     <section id="exchange-tab" class="tab">
       <div id="home-view">
@@ -128,10 +141,10 @@
   <div class="box-meta"><span id="box-free">Бесплатно: —</span><span id="box-bonus">Бонусы: —</span><span class="box-wallet">Баланс <strong id="box-florcoin-balance">0 Tinerex</strong></span></div>
   <p class="box-picker-label">Выбери бокс. Испытай удачу.</p>
   <div class="box-options" role="group" aria-label="Выбор бокса">
-    <button class="box-option box-option-daily selected" data-box-id="daily" type="button" aria-pressed="true"><span class="box-option-tag">КАЖДЫЙ ДЕНЬ</span><img src="./assets/winter/daily.webp" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Сияние</strong><span id="box-cost-daily">Бесплатно раз в день</span></span></button>
-    <button class="box-option box-option-spark" data-box-id="spark" type="button" aria-pressed="false"><img src="./assets/winter/spark.webp" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Искра</strong><span id="box-cost-spark">50 Tinerex</span></span></button>
-    <button class="box-option box-option-pulse" data-box-id="pulse" type="button" aria-pressed="false"><img src="./assets/winter/pulse.webp" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Импульс</strong><span id="box-cost-pulse">100 Tinerex</span></span></button>
-    <button class="box-option box-option-legend" data-box-id="legend" type="button" aria-pressed="false"><img src="./assets/winter/legend.webp" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Легенда</strong><span id="box-cost-legend">250 Tinerex</span></span></button>
+    <button class="box-option box-option-daily selected" data-box-id="daily" type="button" aria-pressed="true"><span class="box-option-tag">КАЖДЫЙ ДЕНЬ</span><img src="./cases/cards/spark-white-front.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Сияние</strong><span id="box-cost-daily">Бесплатно раз в день</span></span></button>
+    <button class="box-option box-option-spark" data-box-id="spark" type="button" aria-pressed="false"><img src="./cases/cards/spark-front.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Искра</strong><span id="box-cost-spark">50 Tinerex</span></span></button>
+    <button class="box-option box-option-pulse" data-box-id="pulse" type="button" aria-pressed="false"><img src="./cases/cards/pulse-front.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Импульс</strong><span id="box-cost-pulse">100 Tinerex</span></span></button>
+    <button class="box-option box-option-legend" data-box-id="legend" type="button" aria-pressed="false"><img src="./cases/cards/legend-front.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Легенда</strong><span id="box-cost-legend">250 Tinerex</span></span></button>
   </div>
 </section>
     <section id="account-tab" class="tab hidden">
@@ -148,7 +161,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5c3-1.5 6-1 9 1 3-2 6-2.5 9-1v14c-3-1.5-6-1-9 1-3-2-6-2.5-9-1zM12 6v14"/></svg>
         <span><strong>Посмотреть обучение</strong></span><span class="support-arrow" aria-hidden="true">›</span>
       </button>
-      <button id="support-link" class="support-entry glass" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1M4 13H3a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h3v-6H4Zm16 0h1a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-3v-6h2Zm-1 6c0 2-2 3-5 3h-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Поддержка</strong><small id="support-handle">@TinerexSupportBot</small></span><span class="support-arrow" aria-hidden="true">↗</span></button>
+
       <div class="glass bonus-wallet"><div class="section-heading"><h2>Бонусы из боксов</h2><span class="pill green">TON</span></div><p class="muted">Призы копятся по каждому активу. Когда достигнете минималки, сможете запросить вывод.</p><div id="prize-balances"></div><div id="case-withdraw-form" class="hidden"><label id="case-withdraw-label" for="case-withdraw-address">TON-адрес для вывода</label><div class="input-wrap"><input id="case-withdraw-address" type="text" placeholder="UQ... или EQ..." autocomplete="off"></div><button id="case-withdraw-submit" class="primary" type="button">Запросить вывод</button><button id="case-withdraw-cancel" class="text-button" type="button">Отмена</button></div><div id="case-withdraw-history" class="case-withdraw-history"></div></div>
       <div id="referral-card" class="glass"><div class="section-heading"><h2>Приглашайте друзей</h2><span class="ref-icon">↗</span></div><p class="muted">За первую выполненную заявку приглашённого друга вы получите дополнительное открытие бокса.</p><div class="stats"><div><strong id="invited">0</strong><span>Приглашено</span></div><div><strong id="balance">0</strong><span>Бонусных открытий</span></div></div><label>Ваша ссылка</label><div class="ref-link"><span id="ref-link">—</span></div><div class="ref-actions"><button id="copy-ref" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="1.8"/></svg>Копировать</button><button id="share-ref" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V3m0 0L7 8m5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Поделиться</button></div><div class="referral-list-head"><strong>Мои рефералы</strong><span id="referral-list-count">0</span></div><div id="referral-list" class="referral-list" aria-live="polite"></div></div>
       <button id="admin-panel" class="admin-entry glass hidden" type="button"><strong>Панель администратора</strong><span>Заявки, призы и курс UAH/USDT ↗</span></button>
