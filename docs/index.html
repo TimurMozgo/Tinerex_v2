@@ -21,7 +21,7 @@
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="./styles.css?v=20261207-type">
+  <link rel="stylesheet" href="./styles.css?v=20261212-winter">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="./case-audio.js" defer></script>
   <script src="./case-prize-icons.js?v=20261207a" defer></script>
@@ -69,13 +69,9 @@
         <div class="home-intro"><h1>Покупайте звёзды<br>или криптовалюту</h1></div>
         <div class="choice-grid">
           <button id="open-stars" class="choice-card stars-choice" type="button">
-            <span class="choice-art star-art" aria-hidden="true"><svg viewBox="0 0 96 96" fill="none"><path d="m48 10 10.8 23.4 25.5 3.1-18.8 17.5 4.9 25.1L48 66.7 25.6 79.1l4.9-25.1-18.8-17.5 25.5-3.1L48 10Z" fill="currentColor"/></svg><i>✦</i><i>✦</i><i>✦</i></span>
-            <strong>Купить звёзды</strong><span class="choice-description">Telegram Stars для себя или в подарок другу.</span><span class="choice-cta">Купить Stars <b>↗</b></span>
-          </button>
+            <strong>Telegram<br>Stars</strong></button>
           <button id="open-crypto" class="choice-card" type="button">
-            <span class="choice-art crypto-art" aria-hidden="true"><b class="crypto-symbol">$</b><i>✦</i><i>✦</i><i>✦</i></span>
-            <strong>Купить криптовалюту</strong><span class="choice-description">GRAM, USDT, DOGS, TRUMP и DASH.</span><span class="choice-cta">Купить крипту <b>↗</b></span>
-          </button>
+            <strong>Криптовалюта</strong></button>
         </div>
       </div>
       <div id="crypto-view" class="hidden">
@@ -132,10 +128,10 @@
   <div class="box-meta"><span id="box-free">Бесплатно: —</span><span id="box-bonus">Бонусы: —</span><span class="box-wallet">Баланс <strong id="box-florcoin-balance">0 Tinerex</strong></span></div>
   <p class="box-picker-label">Выбери бокс. Испытай удачу.</p>
   <div class="box-options" role="group" aria-label="Выбор бокса">
-    <button class="box-option box-option-daily selected" data-box-id="daily" type="button" aria-pressed="true"><span class="box-option-tag">КАЖДЫЙ ДЕНЬ</span><img src="./cases/cards/spark-white-front.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Сияние</strong><span id="box-cost-daily">Бесплатно раз в день</span></span></button>
-    <button class="box-option box-option-spark" data-box-id="spark" type="button" aria-pressed="false"><img src="./cases/cards/spark-front.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Искра</strong><span id="box-cost-spark">50 Tinerex</span></span></button>
-    <button class="box-option box-option-pulse" data-box-id="pulse" type="button" aria-pressed="false"><img src="./cases/cards/pulse-front.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Импульс</strong><span id="box-cost-pulse">100 Tinerex</span></span></button>
-    <button class="box-option box-option-legend" data-box-id="legend" type="button" aria-pressed="false"><img src="./cases/cards/legend-front.jpg" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Легенда</strong><span id="box-cost-legend">250 Tinerex</span></span></button>
+    <button class="box-option box-option-daily selected" data-box-id="daily" type="button" aria-pressed="true"><span class="box-option-tag">КАЖДЫЙ ДЕНЬ</span><img src="./assets/winter/daily.webp" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Сияние</strong><span id="box-cost-daily">Бесплатно раз в день</span></span></button>
+    <button class="box-option box-option-spark" data-box-id="spark" type="button" aria-pressed="false"><img src="./assets/winter/spark.webp" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Искра</strong><span id="box-cost-spark">50 Tinerex</span></span></button>
+    <button class="box-option box-option-pulse" data-box-id="pulse" type="button" aria-pressed="false"><img src="./assets/winter/pulse.webp" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Импульс</strong><span id="box-cost-pulse">100 Tinerex</span></span></button>
+    <button class="box-option box-option-legend" data-box-id="legend" type="button" aria-pressed="false"><img src="./assets/winter/legend.webp" alt="" width="640" height="640" loading="lazy" decoding="async"><span class="box-option-copy"><strong>Легенда</strong><span id="box-cost-legend">250 Tinerex</span></span></button>
   </div>
 </section>
     <section id="account-tab" class="tab hidden">

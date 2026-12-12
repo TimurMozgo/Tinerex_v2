@@ -503,3 +503,70 @@ body.tour-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   #tab-tour[open], #tab-tour * { animation-duration: .01ms; transition-duration: .01ms; }
 }
+
+/* Winter storefront */
+body, body.stars-mode {
+  background: radial-gradient(ellipse 90% 24% at 72% 10%, #074660 0%, transparent 61%),
+    radial-gradient(ellipse 80% 26% at 32% 18%, #262451, transparent 70%), #060d1c;
+}
+.shell { background: linear-gradient(165deg, transparent 15%, #07132480 68%); }
+.topbar { background: transparent; border: 0; }
+.shell::before {
+  content: ""; position: absolute; top: 0; left: 3%; width: 94%; height: 30px;
+  background: url('./assets/winter/ice.webp') top center / 100% 30px no-repeat;
+  pointer-events: none;
+}
+#home-view .choice-grid, #box-tab .box-options { grid-template-columns: 1fr; gap: 17px; }
+#home-view { gap: 24px; }
+.home-intro h1 { font-size: clamp(26px, 8vw, 39px); font-weight: 900; line-height: 1.02; }
+#home-view .choice-card, #box-tab .box-option {
+  position: relative; isolation: isolate; display: flex; align-items: flex-start; justify-content: center;
+  border: 1px solid var(--rim, #83e7ff); border-radius: 21px; text-align: left;
+  background: linear-gradient(115deg,var(--shade,#082a52),var(--light,#137cac));
+  box-shadow: inset 0 0 13px #adf3ff45, 0 3px 0 #082036, 0 5px 16px #010819aa;
+  backdrop-filter: none; overflow: hidden;
+}
+#home-view .choice-card { min-height: clamp(118px, 19vh, 165px); padding: 20px; transform: none; }
+#home-view .stars-choice { --shade: #713b05; --light: #db9515; --rim: #ffe198; --art: url('./assets/winter/stars.webp'); }
+#open-crypto { --art: url('./assets/winter/crypto.webp'); }
+#home-view .choice-card::before {
+  content: ""; position: absolute; inset: 0 0 0 auto; width: 54%; background: var(--art) center / cover;
+  mask-image: linear-gradient(to right, transparent, black 24%); opacity: 1; transform: none;
+}
+#home-view .choice-card::after, #box-tab .box-option::after {
+  content: ""; position: absolute; inset: 0 0 auto; width: 100%; height: 26px; z-index: 2;
+  background: url('./assets/winter/ice.webp') top center / 100% 26px no-repeat; pointer-events: none;
+}
+#home-view .choice-card strong { position: relative; color: white; font-size: clamp(22px,6.2vw,30px); line-height: 1.04; font-weight: 900; text-shadow: 0 2px 8px #020915aa; }
+#box-tab .box-option { min-height: 108px; height: auto; --rim: var(--box-accent); --shade: #101f3d; --light: #096690; }
+#box-tab .box-option-daily { --light: #10879a; }
+#box-tab .box-option-pulse { --shade: #24153c; --light: #66299b; }
+#box-tab .box-option-legend { --shade: #462907; --light: #965509; }
+#box-tab .box-option::before { display: none; }
+#box-tab .box-option img { position: absolute; inset: 0 0 0 auto; height: 100%; width: 51%; margin: 0; object-fit: cover; object-position: center; mask-image: linear-gradient(to right, transparent,black 20%); }
+#box-tab .box-option .box-option-copy { padding: 18px; min-height: 0; background: none; align-items: flex-start; }
+#box-tab .box-option .box-option-copy strong { font-size: 24px; }
+#box-tab .box-option-tag { display: none; }
+.glass, #payment, .sheet-panel, .account-action, .crypto-price-card {
+  background: linear-gradient(145deg,#192d49,#10182c 75%); border-color: #617f9d;
+  box-shadow: inset 0 1px 0 #dafaff44, 0 6px 18px #01071280;
+}
+#stars-view .stars-form, .stars-mode #review-view, .stars-mode #payment {
+  background: linear-gradient(155deg,#383023,#151d2c 52%); border-color: #c9ab70;
+}
+#stars-view .stars-estimate, .stars-mode .payment-row { border-color: #e4b457; background: linear-gradient(115deg,#3f301b,#201f28); }
+.crypto-price-card, .cashback-card { background: radial-gradient(ellipse at top right,#175d84,transparent 76%),#11223b; border-color: #69d4fc; }
+#account-tab .profile, #referral-card { border-color: #95b9db; }
+#referral-card { background: linear-gradient(135deg,#302747,#172137 70%); }
+.tabbar {
+  bottom: max(7px,env(safe-area-inset-bottom)); width: min(calc(100% - 20px),440px);
+  height: 67px; padding: 4px 8px; align-items: center; border: 1px solid #98d4ef;
+  border-radius: 23px; background: linear-gradient(#182e48,#071222); box-shadow: inset 0 1px 5px #adeaff70,0 4px 18px #020713;
+}
+.tabbar button,.tabbar .box-nav { min-height: 0; height: 54px; gap: 1px; justify-content: center; }
+.tabbar .nav-orb,.tabbar .box-nav-circle { height: 33px; width: 54px; border-radius: 13px; background: transparent; border-color: transparent; box-shadow: none; }
+.tabbar .box-nav-circle svg { width: 28px!important; height: 28px!important; }
+.tabbar button.active .nav-orb { background: linear-gradient(#287baa,#154362); transform: none; }
+.tabbar .box-nav.active .box-nav-circle { background: #523c27; transform: none; }
+#box-tab .box-option img { object-fit: contain; object-position: right center; }
+#open-crypto::before { background-position: right center; }
