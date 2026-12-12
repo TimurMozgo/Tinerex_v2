@@ -156,6 +156,8 @@ function setQuoteMode(nextMode) {
   updateQuote();
 }
 function updateQuote() {
+  const coinIcon = document.querySelector('#assets [data-asset="' + asset + '"] img');
+  if (coinIcon) $('checkout-coin').src = coinIcon.src;
   if (!state) return;
   const current = state.rates.prices[asset];
   const price = current?.stale ? null : current?.usd_price;
@@ -217,6 +219,7 @@ function updateStarsQuote() {
 }
 function showTab(name, { preview = false } = {}) {
   if (name === 'box' && !state?.boxEnabled) return notice('Бокс скоро вернётся. Пока он недоступен.');
+  document.body.classList.toggle('checkout', name === 'exchange' && $('home-view').classList.contains('hidden'));
   closeAccountSheet();
   $('exchange-tab').classList.toggle('hidden', name !== 'exchange');
   $('box-tab').classList.toggle('hidden', name !== 'box');
@@ -301,6 +304,7 @@ function showFlow(name) {
   window.scrollTo(0, 0);
 }
 function showPayment(order) {
+  resetReceipt();
   activeOrder = order;
   flow = order.asset === 'STARS' ? 'stars' : 'crypto';
   $('pay-id').textContent = `#${order.public_code || order.id}`;
@@ -309,14 +313,21 @@ function showPayment(order) {
   $('pay-card').textContent = order.card_number || state.card;
   showFlow('payment');
 }
+function renderOrderStatus(order, warning = '') {
+  const done = order.status === 'completed';
+  const rejected = order.status === 'rejected';
+  const layer = $('status-view');
+  layer.dataset.status = order.status;
+  layer.dataset.orderId = String(order.id);
+  $('status-code').textContent = '№ ' + (order.public_code || order.id);
+  $('success-title').textContent = done ? 'Заявка выполнена' : rejected ? 'Заявка отклонена' : 'На проверке';
+  $('status-description').textContent = rejected ? order.rejection_reason || 'Уточните причину в поддержке.' : done ? 'Выдача подтверждена' : warning ? 'Чек получен. Уведомление администратору задерживается.' : 'Чек получен';
+  $('status-items').textContent = [fmtCrypto(order.crypto_amount) + ' ' + (order.asset === 'STARS' ? 'Stars' : order.asset), order.recipient].filter(Boolean).join(' · ');
+  $('status-support').classList.toggle('hidden', !rejected && !warning);
+  $('success-icon-path').setAttribute('d', done ? 'm18 32 10 10 18-20' : rejected ? 'm22 22 20 20m0-20L22 42' : 'M32 15v17l12 7');
+}
 function showSuccess(order, warning = '') {
-  activeOrder = order;
-  $('status-code').textContent = order.public_code;
-  $('status-view').classList.toggle('is-warning', !!warning);
-  $('success-title').textContent = warning ? 'Чек принят, нужна помощь' : 'Заявка создана';
-  $('status-description').textContent = warning ? 'Заявка сохранена, но уведомление администратору не доставлено. Свяжитесь с поддержкой и назовите номер заявки.' : 'Ваша заявка успешно создана, ожидайте несколько минут.';
-  $('status-support').classList.toggle('hidden', !warning);
-  $('success-icon-path').setAttribute('d',warning ? 'M32 17v20m0 10v.1' : 'm18 32 10 10 18-20');
+  renderOrderStatus(order, warning);
   showFlow('home');
   showOverlay($('status-view'));
   $('status-home').focus();
@@ -353,6 +364,9 @@ async function finishReward(openBox=false) {
   finally { $('reward-close').disabled=false; $('reward-box').disabled=false; }
 }
 function renderHistory(orders) {
+  const layer = $('status-view');
+  const current = !layer.classList.contains('hidden') && orders.find(order => String(order.id) === layer.dataset.orderId);
+  if (current && current.status !== layer.dataset.status) renderOrderStatus(current);
   const host = $('history'); host.replaceChildren();
   if (!orders.length) { const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = 'Заявок пока нет'; host.append(empty); return; }
   for (const order of orders) {
@@ -365,7 +379,11 @@ function renderHistory(orders) {
     const detail = document.createElement('span'); detail.textContent = `${fmt(order.uah_amount)} UAH → ${order.asset === 'STARS' ? Number(order.crypto_amount) : fmtCrypto(order.crypto_amount)} ${order.asset}${order.status === 'rejected' && order.rejection_reason ? ` · Причина: ${order.rejection_reason}` : ''}`;
     const date = document.createElement('span'); date.textContent = order.created_at?.slice(0, 10) || '';
     bottom.append(detail, date); row.append(top, bottom);
-    if (order.status === 'pending_payment') { row.style.cursor = 'pointer'; row.addEventListener('click', () => showPayment(order)); }
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    const open = () => order.status === 'pending_payment' ? showPayment(order) : showSuccess(order);
+    row.onclick = open;
+    row.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } };
     host.append(row);
   }
 }
@@ -955,19 +973,38 @@ $('share-ref').addEventListener('click', async () => {
   }
   window.location.assign(shareLink.toString());
 });
+function resetReceipt() {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+  $('receipt').value = '';
+  $('preview').removeAttribute('src');
+  $('preview').classList.add('hidden');
+  $('receipt-name').textContent = 'Выбрать изображение';
+  $('clear-receipt').hidden = true;
+  $('submit-receipt').disabled = true;
+}
+$('clear-receipt').onclick = resetReceipt;
 $('receipt').addEventListener('change', () => {
   const file = $('receipt').files[0];
+  if (!file || file.size > 5 * 1024 * 1024 || !file.type.startsWith('image/')) {
+    resetReceipt();
+    if (file) notice('Выберите изображение до 5 МБ.', true);
+    return;
+  }
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  if (!file) { $('preview').classList.add('hidden'); return; }
-  if (file.size > 5 * 1024 * 1024 || !file.type.startsWith('image/')) { $('receipt').value = ''; $('preview').classList.add('hidden'); return notice('Выберите изображение до 5 МБ.', true); }
-  previewUrl = URL.createObjectURL(file); $('preview').src = previewUrl; $('preview').classList.remove('hidden');
+  previewUrl = URL.createObjectURL(file);
+  $('preview').src = previewUrl;
+  $('preview').classList.remove('hidden');
+  $('receipt-name').textContent = file.name;
+  $('clear-receipt').hidden = false;
+  $('submit-receipt').disabled = false;
 });
 $('submit-receipt').addEventListener('click', async () => {
   const file = $('receipt').files[0];
   if (!file || !activeOrder) return notice('Сначала выберите чек.', true);
   const button = $('submit-receipt'); button.disabled = true;
-  try { const body = new FormData(); body.append('receipt', file); const data=await api(`/orders/${activeOrder.id}/receipt`, { method: 'POST', body, suppressWarning:true }); $('receipt').value = ''; $('preview').classList.add('hidden'); state.orders = (state.orders || []).map(order => order.id === data.order.id ? data.order : order); renderHistory(state.orders); showSuccess(data.order,data.warning); refresh().catch(() => {}); }
-  catch (error) { notice(error.message, true); } finally { button.disabled = false; }
+  try { const body = new FormData(); body.append('receipt', file); const data=await api(`/orders/${activeOrder.id}/receipt`, { method: 'POST', body, suppressWarning:true }); resetReceipt(); state.orders = (state.orders || []).map(order => order.id === data.order.id ? data.order : order); renderHistory(state.orders); showSuccess(data.order,data.warning); refresh().catch(() => {}); }
+  catch (error) { notice(error.message, true); } finally { button.disabled = !$('receipt').files.length; }
 });
 $('save-rate').addEventListener('click', async () => { const button=$('save-rate'); button.disabled=true; try { const data=await api('/admin/rate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usdUahRate:Number($('admin-rate').value)})}); state.rates=data.rates; delete $('admin-rate').dataset.dirty; updateQuote(); updateStarsQuote(); notice('Курс UAH/USDT сохранён.'); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
 $('admin-availability-toggle').addEventListener('click', async () => { const button=$('admin-availability-toggle'); button.disabled=true; try { const online = !(state.availability?.online && state.availability.until > Date.now()); const data=await api('/admin/availability',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({online})}); state.availability=data.availability; renderAvailability(data.availability); notice(online ? 'Вы онлайн на 8 часов.' : 'Вы офлайн.'); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });

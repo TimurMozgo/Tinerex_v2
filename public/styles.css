@@ -751,3 +751,71 @@ html[data-theme=light] #account-tab .cashback-card::after{background-image:url('
 #account-tab .profile-more{margin:12px 0;color:var(--soft-ink);font-size:13px}
 #account-tab .profile-more summary{cursor:pointer;padding:9px}
 #account-tab .profile-more button{width:100%;margin-top:6px}
+/* Purchase screens share the same control geometry in both palettes. */
+:root { --order-field:#292e38; --order-line:#545e6e; --order-accent:linear-gradient(#235dff,#0739c8); --order-gold:linear-gradient(#ffc851,#d49c19) }
+html[data-theme=light]{--order-field:#edf0f6;--order-line:#cbd1db}
+body.checkout .tabbar{display:none}
+body.checkout .shell{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+body.checkout .topbar .store-brand{margin-left:0!important}
+body.checkout .checkout-heading,body.checkout #review-view h2,body.checkout #payment h2{margin:12px 0 18px}
+body.checkout :is(#stars-view,#crypto-view) .back-link{position:static;display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:36px;background:none;color:var(--ink);border:0;box-shadow:none}
+body.checkout .checkout-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
+body.checkout .checkout-heading h1,body.checkout :is(#review-view,#payment)>h2{font:950 clamp(33px,9vw,44px)/1 system-ui;letter-spacing:-.055em;color:var(--ink);text-align:left;margin:0 0 14px}
+body.checkout .checkout-heading :is(img,.checkout-star){order:2;margin-right:6px}
+.checkout-star{font-size:56px;line-height:1;color:#efb32b;text-shadow:1px 2px #966002}
+body.checkout :is(#exchange-form.glass,#stars-view .stars-form,#review-view,#payment){padding:0 4px;background:transparent!important;border:0;box-shadow:none}
+body.checkout :is(#review-view,#payment)>h2{margin-top:22px}
+body.checkout :is(#stars-view,#crypto-view) .input-wrap,body.checkout #crypto-view #network{min-height:46px;margin:4px 0 12px;border-radius:10px;background:var(--order-field);border:1px solid var(--order-line);box-shadow:inset 0 1px 3px #0001}
+body.checkout :is(#stars-view,#crypto-view) .input-wrap input{min-height:44px;background:none;color:var(--ink)}
+body.checkout :is(.stars-mode-switch,.crypto-mode-switch){display:flex;width:100%;padding:4px;border-radius:14px;background:var(--order-field);border:1px solid var(--order-line)}
+body.checkout :is(.stars-mode-switch,.crypto-mode-switch) button{flex:1;min-height:35px}
+body.checkout :is(.stars-mode-switch,.crypto-mode-switch) button.active{background:var(--order-accent)!important;color:white!important}
+body.checkout .stars-amount-heading,body.checkout .crypto-amount-heading{margin:12px 0 8px}
+body.checkout #crypto-view .crypto-price-card{padding:8px 12px;display:flex;align-items:baseline;justify-content:flex-start;gap:6px;flex-wrap:wrap;background:var(--order-field);color:var(--ink);box-shadow:none;border:1px solid var(--order-line);border-radius:10px}
+body.checkout .crypto-price-card :is(span,strong,small){font-size:14px;margin:0;color:var(--ink)}
+body.checkout .crypto-price-card strong{font-size:19px}
+body.checkout :is(#stars-view,#crypto-view) .receive{padding:10px 12px;border-radius:10px;border:1px solid var(--order-line);background:var(--order-field);color:var(--ink)}
+body.checkout #stars-view .stars-estimate{padding:0;border:0;margin:8px 0;background:none;box-shadow:none}
+body.checkout :is(#stars-view,#crypto-view) .receive strong{color:var(--ink)}
+body.checkout :is(#exchange-tab,#status-view) .primary,#status-view #status-home{background:var(--order-accent);color:#fff;box-shadow:inset 0 1px 1px #ffffff45;border:0;border-radius:10px;min-height:46px}
+body.checkout #review-view #confirm-order{background:var(--order-gold);color:#181300}
+body.checkout #review-back{width:100%;margin-top:10px;background:var(--order-field);color:var(--ink);border-color:var(--order-line)}
+.order-summary,.order-total,#status-view .success-number{background:var(--order-field);border:1px solid var(--order-line);border-radius:13px;padding:4px 12px;color:var(--ink)}
+body.checkout #review-view .payment-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 0;background:none;border:0;border-bottom:1px solid var(--order-line);color:var(--soft-ink)}
+body.checkout #review-view .payment-row:last-child{border:0}
+body.checkout #review-view .payment-row strong{color:var(--ink);overflow-wrap:anywhere;min-width:0}
+.order-total{display:grid;text-align:center;padding:14px;gap:4px;margin:10px 0 18px}
+.order-total strong{font:900 32px/1.2 system-ui;letter-spacing:-.04em}
+#payment .checkout-label{display:block;font-weight:750;color:var(--ink);margin:14px 0 6px}
+.bank-card{display:grid;grid-template-columns:1fr auto;width:100%;gap:8px;text-align:left;color:white;background:linear-gradient(125deg,#1d66e0,#0f3591 68%,#122655);border:1px solid #4888e3;border-radius:12px;padding:14px}
+.bank-card span{grid-column:1/-1;font-size:11px;letter-spacing:3px}
+.bank-card strong{font:750 clamp(18px,5vw,24px)/1.2 system-ui;letter-spacing:.04em;overflow-wrap:anywhere}
+.receipt-field{display:flex;align-items:center;gap:6px;background:var(--order-field);border:1px solid var(--order-line);border-radius:10px;padding:0 10px}
+#payment .upload{display:flex;flex:1;min-width:0;min-height:48px;flex-direction:row;justify-content:flex-start;gap:8px;margin:0;border:none;background:none;color:var(--ink)}
+#receipt-name,#status-items{overflow-wrap:anywhere}
+#payment .preview{width:38px;height:38px;object-fit:cover;border-radius:6px;margin:3px 0}
+#clear-receipt{padding:8px;color:var(--ink);background:transparent;border:0;font-size:20px}
+#payment>small{color:var(--soft-ink)}#payment #submit-receipt:disabled{opacity:.55}
+#status-view{--signal:#d59419}
+#status-view[data-status=completed]{--signal:#24a960}
+#status-view[data-status=rejected]{--signal:#db4e58}
+#status-view .success-card{background:var(--surface);border:1px solid var(--order-line);border-radius:18px;color:var(--ink)}
+#status-view .success-check{color:var(--signal);box-shadow:none;background:transparent;width:64px;height:64px}
+#status-view .success-check svg{width:64px;height:64px}
+#status-view .success-card :is(h2,p,strong){color:var(--ink)}
+#status-view .success-number span{color:var(--soft-ink)}#status-view .success-number strong{font-size:24px;letter-spacing:0}
+#status-view #status-items{margin:12px auto}
+body.checkout #crypto-view .crypto-heading{padding:0;margin:5px 0 12px}
+body.checkout #crypto-view .crypto-heading h1{color:var(--ink);font:950 clamp(33px,9vw,44px)/1 system-ui;letter-spacing:-.055em}
+body.checkout #crypto-view .assets{background:var(--order-field);border-color:var(--order-line);padding:3px;box-shadow:none;margin:0 0 10px}
+body.checkout #crypto-view .crypto-price-card{min-height:0;flex-direction:row}
+body.checkout #crypto-view .crypto-price-card :is(span,strong,small){color:var(--ink);margin:0}
+body.checkout #crypto-view .crypto-price-card strong{font-size:20px}
+body.checkout #crypto-view .crypto-mode-switch{width:100%}
+body.checkout #crypto-view .crypto-amount-heading{margin:10px 0 6px}
+body.checkout #crypto-view .crypto-receive{min-height:48px;box-shadow:none;margin:4px 0}
+body.checkout #crypto-view :is(#network-field label,.crypto-recipient-label,.crypto-receive span,#amount-unit,#network){color:var(--ink)}
+body.checkout #crypto-view :is(#network-field,.crypto-recipient-label){margin:12px 0 4px}
+body.checkout #crypto-view #network{background:var(--order-field)}
+body.checkout #crypto-view #create-order{background:var(--order-accent);color:white;min-height:46px;border-radius:10px;margin-top:12px}
+body.checkout #payment .upload{box-shadow:none;padding:0}
