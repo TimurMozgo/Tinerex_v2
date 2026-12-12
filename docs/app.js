@@ -120,8 +120,8 @@ function closeAccountSheet() {
 async function api(path, options = {}) {
   const { suppressWarning = false, ...requestOptions } = options;
   const response = await fetch(apiBase + '/api' + path, { ...requestOptions, headers: { 'X-Telegram-Init-Data': tg?.initData || localInitData || '', ...(requestOptions.headers || {}) } });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Ошибка запроса');
+  const data = await response.json().catch(() => { throw Object.assign(new Error('Сервер вернул неполный ответ.'), { status: response.status }); });
+  if (!response.ok) throw Object.assign(new Error(data.error || 'Ошибка запроса'), { status: response.status });
   if (data.warning && !suppressWarning) notice(data.warning, true);
   return data;
 }
@@ -400,8 +400,8 @@ function renderReferrals(referrals, invited) {
     row.append(avatar,info,badge); host.append(row);
   }
 }
-async function refresh(path = '/bootstrap') {
-  const nextState = await api(path);
+async function refresh(path = '/bootstrap', options) {
+  const nextState = await api(path, options);
   // Capture the latest state after the request: /rates may finish while /bootstrap is in flight.
   const previousCase = state?.case;
   const previousRates = state?.rates;
@@ -430,6 +430,7 @@ async function refresh(path = '/bootstrap') {
   $('share-ref').disabled = !state.botUsername;
   $('support-handle').textContent = `@${state.supportUsername || 'TinerexSupportBot'}`;
   $('admin-panel').classList.toggle('hidden', !state.isAdmin);
+  $('daily-banner').hidden = !state.boxEnabled;
   $('tab-box').disabled = !state.boxEnabled;
   $('tab-box').setAttribute('aria-disabled', String(!state.boxEnabled));
   $('tab-box').setAttribute('aria-label', state.boxEnabled ? 'Удача' : 'Удача — скоро');
@@ -501,20 +502,20 @@ function renderCase(data) {
   const free = Date.now() + caseClockOffsetMs >= data.next_free_at;
   $('box-free').textContent = `Бесплатно: ${free ? '1/1' : '0/1'}`;
   $('box-bonus').textContent = `Бонусы: ${data.bonus_opens}`;
-  const cost = data.case_costs_tenths?.[selectedBoxId] || 0;
+  const cost = data.case_costs_tenths?.[selectedBoxId];
   const useFree = selectedBoxId === 'daily' && free;
   const useBonus = selectedBoxId === 'daily' && !free && data.bonus_opens > 0;
   $('box-florcoin-balance').textContent = `${fmtTinerex((data.florcoin_balance_tenths || 0)/10)} Tinerex`;
   $('cashback-balance').textContent = `${fmtTinerex((data.florcoin_balance_tenths || 0)/10)} Tinerex`;
   for (const id of Object.keys(boxNames)) {
-    $(`box-cost-${id}`).textContent = id === 'daily' ? (free ? 'Бесплатно сегодня' : data.bonus_opens > 0 ? 'Бонусное открытие' : 'Идёт обратный отсчёт') : `${fmtTinerex((data.case_costs_tenths?.[id] || 0)/10)} Tinerex`;
+    $(`box-cost-${id}`).textContent = id === 'daily' ? (free ? 'Бесплатно сегодня' : data.bonus_opens > 0 ? 'Бонусное открытие' : 'Идёт обратный отсчёт') : data.case_costs_tenths?.[id] == null ? 'Уточняем цену…' : `${fmtTinerex(data.case_costs_tenths[id]/10)} Tinerex`;
     const option = document.querySelector(`[data-box-id="${id}"]`);
     option.classList.toggle('selected', selectedBoxId === id);
     option.setAttribute('aria-pressed', String(selectedBoxId === id));
   }
-  $('open-box').disabled = boxRequestPending || state?.caseDeferred || !casePrizePools?.[selectedBoxId] || (selectedBoxId === 'daily' ? !useFree && !useBonus : (data.florcoin_balance_tenths || 0) < cost);
+  $('open-box').disabled = boxRequestPending || state?.caseDeferred || !casePrizePools?.[selectedBoxId] || (selectedBoxId === 'daily' ? !useFree && !useBonus : cost == null || (data.florcoin_balance_tenths || 0) < cost);
   $('open-box').textContent = 'Испытать удачу';
-  $('box-next').textContent = selectedBoxId === 'daily' ? (useFree ? 'Бесплатное открытие доступно' : useBonus ? 'Доступно бонусное открытие' : 'Следующее открытие после таймера') : `Стоимость: ${fmtTinerex(cost/10)} Tinerex`;
+  $('box-next').textContent = selectedBoxId === 'daily' ? (useFree ? 'Бесплатное открытие доступно' : useBonus ? 'Доступно бонусное открытие' : 'Следующее открытие после таймера') : cost == null ? 'Уточняем цену…' : `Стоимость: ${fmtTinerex(cost/10)} Tinerex`;
   $('case-prizes-countdown').classList.toggle('hidden', selectedBoxId !== 'daily');
   $('case-sheet-title').textContent = boxNames[selectedBoxId];
   updateDailyCountdown();
@@ -844,6 +845,7 @@ $('open-stars').addEventListener('click', () => showFlow('stars'));
 $('open-crypto').addEventListener('click', () => showFlow('crypto'));
 document.querySelectorAll('[data-back-home]').forEach(button => button.addEventListener('click', () => showFlow('home')));
 $('tab-exchange').addEventListener('click', () => showFlow('home'));
+$('daily-banner').addEventListener('click', () => showTab('box'));
 $('tab-box').addEventListener('click', () => { if (state?.boxEnabled) showTab('box'); });
 $('tab-account').addEventListener('click', () => showTab('account'));
 $('admin-panel').addEventListener('click', () => showTab('admin'));
@@ -1274,7 +1276,23 @@ function startTabTour({ replay = false } = {}) {
 $('replay-tour').addEventListener('click', () => startTabTour({ replay: true }));
 
 const splashStartedAt = performance.now();
-refresh('/session').then(() => {
+async function openSession() {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 11000);
+    try { return await refresh('/session', { signal: controller.signal }); }
+    catch (error) {
+      if (error.status === 401 || error.status === 403) {
+        $('session-bot').hidden = false;
+        throw new Error('Откройте приложение заново из Telegram для подтверждения входа.');
+      }
+      const temporary = error.name === 'AbortError' || error instanceof TypeError || error.status >= 500 || error.status === 429;
+      if (!temporary || attempt === 1) throw error;
+    } finally { clearTimeout(timer); }
+    await new Promise(resolve => setTimeout(resolve, 700));
+  }
+}
+openSession().then(() => {
   const splash = $('app-splash');
   const wait = Math.max(0, 1100 - (performance.now() - splashStartedAt));
   setTimeout(() => {

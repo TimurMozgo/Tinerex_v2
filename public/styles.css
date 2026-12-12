@@ -630,3 +630,73 @@ body, body.stars-mode { background: var(--canvas); }
 .tabbar .box-nav-circle, #box-tab .box-option-tag, .back-link, .mini-link {
   backdrop-filter: none;
 }
+/* Metal storefront. Both palettes keep the same layout and touch targets. */
+:root { --blue:#78aaff; --tile:#374656; --sale:#bfd88b; --bar:#202831 }
+:root[data-theme=light] { --bg:#f4f4f6; --panel:#edf0f4; --card:#fff; --text:#181d26; --muted:#495665; --blue:#193de0; --tile:#f7f7fa; --sale:#d5f45c; --border:#c4cad3; --bar:#292b30 }
+.store-brand {color:var(--ink);font:italic 950 32px/1 system-ui;letter-spacing:-2.5px}.store-brand b,.home-intro em{color:var(--blue)}
+.topbar{justify-content:flex-start}.topbar:has(~ #exchange-tab:not(.hidden) #home-view.hidden) .store-brand{margin-left:54px}
+#home-view{align-items:stretch;justify-content:flex-start;min-height:0;gap:14px;padding:8px 0 18px}
+#home-view .home-intro{text-align:left;margin:4px 0 15px;padding:0}
+#home-view .home-intro h1,.box-header h1,#account-tab .page-title h1{font:900 clamp(33px,9vw,46px)/1 system-ui;letter-spacing:-.055em;margin:0;text-align:left;color:var(--ink)}
+#home-view .choice-grid,#box-tab .box-options{gap:8px}
+#home-view .choice-card{height:clamp(180px,58vw,255px);padding:13px;box-shadow:none;border-radius:17px;border:0;background:#c29436}
+#home-view #open-crypto{background:#254a99}
+#home-view .choice-card::before{height:73%;background:var(--photo) center/cover;mask-image:linear-gradient(transparent,#000 13%);border-radius:0}
+#home-view .choice-card strong{font:850 clamp(21px,6.5vw,32px)/.99 system-ui;letter-spacing:-.045em;text-shadow:none;color:#fff}
+#home-view #open-stars strong{color:#241601}
+#daily-banner{position:relative;text-align:left;width:100%;min-height:100px;padding:15px 38% 15px 16px;border:0;border-radius:16px;background:var(--sale);color:#19230c;isolation:isolate;overflow:hidden}
+#daily-banner[hidden]{display:none}#daily-banner strong,#daily-banner small{display:block}#daily-banner strong{font:900 clamp(21px,7vw,34px)/1 system-ui;letter-spacing:-.045em}#daily-banner small{margin-top:7px;font-weight:700}
+#daily-banner::after{content:"";position:absolute;inset:0 0 0 61%;background:var(--photo) center/cover;mask-image:linear-gradient(to right,transparent,#000 20%);z-index:-1}
+#box-tab{display:flex;flex-direction:column}#box-tab .box-meta{order:2;margin:12px 0}#box-tab .box-option{overflow:hidden;border-radius:15px;padding:0;border:1px solid var(--edge);box-shadow:none;background:var(--tile)}
+#box-tab .vault-art{display:block;width:100%;aspect-ratio:1.13;background:var(--photo) center/cover}
+#box-tab .box-option .box-option-copy{width:100%;align-items:flex-start;padding:8px 12px 11px;background:var(--tile)}
+#box-tab .box-option .box-option-copy strong{color:var(--ink);text-shadow:none;font:850 20px/1.1 system-ui}
+#box-tab .box-option .box-option-copy>span{color:#251901;background:#f1c868;padding:4px 8px;border-radius:7px;margin-top:5px}
+#box-tab .box-option-daily .box-option-copy>span{background:var(--sale)}
+#account-tab .page-title{padding:6px 0 15px}
+#account-tab .profile{background:none;border:0;box-shadow:none;padding:0;margin:0 0 14px}
+#account-tab .cashback-card{position:relative;background:linear-gradient(118deg,#233897,#184db4);color:#f6f8ff;border:0;border-radius:18px;padding:22px 18px;overflow:hidden}
+#account-tab .cashback-card::after{content:"T";position:absolute;right:-7px;top:6px;display:grid;place-items:center;width:80px;height:80px;border-radius:50%;border:4px double #a8b0bd;background:linear-gradient(135deg,#6d7788,#edf2f8 40%,#717b8e);color:#343c49;font:italic 900 52px/1 system-ui;transform:rotate(-12deg)}
+#account-tab .cashback-card :is(h2,strong,p){color:#fff;max-width:76%}#account-tab .cashback-card .pill{display:none}
+#account-tab .account-actions{display:grid;grid-template-columns:1fr;gap:8px}
+#account-tab .account-action{min-height:46px;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:10px 14px;border:1px solid var(--edge);background:var(--surface);color:var(--ink);box-shadow:none}
+#account-tab .account-action svg{width:22px;height:22px;color:inherit}#account-tab .account-action span{display:none}#account-tab .account-action::after{content:"›";margin-left:auto}#account-tab [data-account-sheet=winnings]{order:-1}
+.tabbar{background:var(--bar);border:1px solid #535962;box-shadow:none;border-radius:17px}
+.tabbar button,.tabbar .box-nav{color:#d7dbe4}.tabbar button.active,.tabbar .box-nav.active{color:#fff;background:#294bc1;border-radius:12px}
+.tabbar button .nav-orb,.tabbar button.active .nav-orb,.tabbar .box-nav .box-nav-circle{background:none;border:0;box-shadow:none;color:inherit}
+#session-bot{color:#9fcaff;margin-top:14px}
+html[data-theme=light] body :is(.glass,.sheet-panel,.account-action,.asset,.sheet-content,.history-item,.sheet-heading,.support-entry){color:var(--ink)}
+html[data-theme=light] body :is(#exchange-form,#stars-view .stars-form,#review-view,#payment,.sheet-panel,.support-entry,.history-item,#referral-card,.account-sheet-pane .glass){background:#fff;border-color:#c6cbd6;color:#19212f}
+html[data-theme=light] body :is(.input-wrap,#network,.stars-estimate,.stars-info,.crypto-receive,.stars-mode-switch,.crypto-mode-switch,.asset,.ref-link,.stats div,.payment-row,.crypto-price-card,.box-meta>span){background:#edf1f6;border-color:#bdc5d1;color:#1c2532}
+html[data-theme=light] body :is(.input-wrap input,select,.input-wrap b,.asset span,.stars-info p,.stars-estimate strong,.stars-estimate span,.crypto-price-card strong,.crypto-price-card small,.crypto-receive strong,.payment-row strong,.sheet-heading h2,.ref-link span,.box-meta strong){color:#192840}
+html[data-theme=light] body :is(input::placeholder){color:#58667b}
+html[data-theme=light] body :is(.muted,.footnote,.network-hint,.crypto-recipient-label,.stars-field-head label,.stars-amount-heading label,.receive span){color:#49576a}
+html[data-theme=light] body :is(.crypto-mode-switch,.stars-mode-switch) button{color:#424d60}
+html[data-theme=light] body :is(.crypto-mode-switch,.stars-mode-switch) button.active,html[data-theme=light] body .asset.selected{background:#224ac2;color:#fff}
+html[data-theme=light] body .asset.selected span{color:white}
+html[data-theme=light] #open-crypto{background:#1537cf}html[data-theme=light] #open-stars{background:#ffd663}
+.box-option-spark { --photo: url('./assets/storefront/spark.jpg'); }
+html[data-theme=light] .box-option-spark { --photo: url('./assets/storefront/spark-light.jpg'); }
+.box-option-legend { --photo: url('./assets/storefront/legend.jpg'); }
+html[data-theme=light] .box-option-legend { --photo: url('./assets/storefront/legend-light.jpg'); }
+#open-crypto { --photo: url('./assets/storefront/crypto.jpg'); }
+html[data-theme=light] #open-crypto { --photo: url('./assets/storefront/crypto-light.jpg'); }
+#open-stars { --photo: url('./assets/storefront/stars.jpg'); }
+html[data-theme=light] #open-stars { --photo: url('./assets/storefront/stars-light.jpg'); }
+#daily-banner { --photo: url('./assets/storefront/banner.jpg'); }
+html[data-theme=light] #daily-banner { --photo: url('./assets/storefront/banner-light.jpg'); }
+.box-option-daily { --photo: url('./assets/storefront/daily.jpg'); }
+html[data-theme=light] .box-option-daily { --photo: url('./assets/storefront/daily-light.jpg'); }
+.box-option-pulse { --photo: url('./assets/storefront/pulse.jpg'); }
+html[data-theme=light] .box-option-pulse { --photo: url('./assets/storefront/pulse-light.jpg'); }
+#account-tab button.account-action {flex-direction:row;height:auto;text-align:left}
+#account-tab button.account-action::after {position:static;inset:auto;width:auto;height:auto;background:none;transform:none}
+html[data-theme=light] body #account-tab .glass.cashback-card {background:linear-gradient(112deg,#152bb0,#2754d1);color:white}
+html[data-theme=light] #account-tab .cashback-card :is(h2,#cashback-balance,.muted){color:white}
+html[data-theme=light] body #stars-view .stars-form .stars-input {background:#f4f5f7;border:1px solid #b7c1cc;box-shadow:none}
+html[data-theme=light] body #stars-view .stars-form :is(input,input::placeholder){color:#475366}
+html[data-theme=light] body #stars-view .stars-form :is(label,.self-button,.stars-input svg,.stars-input b){color:#795015}
+html[data-theme=light] body #stars-view .stars-estimate .receive {background:#fff2cd;border:1px solid #dfc382}
+html[data-theme=light] body #stars-view .stars-estimate :is(span,strong){color:#583a08}
+html[data-theme=light] body #stars-view .back-link {background:#e5eaf0;color:#334258}
+#box-tab .box-option.selected{transform:none;box-shadow:inset 0 0 0 2px var(--blue)}
