@@ -2,7 +2,6 @@ export async function runCaseReminders(env,sheet) {
   if(env.BOX_ENABLED!=='1') return;
   const batch=await sheet(env,'case_reminder_batch',{});
   const url=new URL(env.FRONTEND_URL);
-  url.searchParams.set('screen','box');
   const summary={claimed:(batch.items||[]).length,sent:0,failed:0,uncertain:0,pending:0,skipped:0};
   for(const item of batch.items||[]) {
     const check=await sheet(env,'case_reminder_check',item);
@@ -14,7 +13,7 @@ export async function runCaseReminders(env,sheet) {
         body:JSON.stringify({
           chat_id:item.userId,
           text:'🎁 Ваш бесплатный кейс «Сияние» снова доступен!\n\nЗагляните в TinerEX и испытайте удачу.',
-          reply_markup:{inline_keyboard:[[{text:'Открыть бесплатный кейс',web_app:{url:url.href}}]]}
+          reply_markup:{inline_keyboard:[[{text:'Открыть TinerEX',web_app:{url:url.href}}]]}
         }),
         signal:AbortSignal.timeout(12000)
       });

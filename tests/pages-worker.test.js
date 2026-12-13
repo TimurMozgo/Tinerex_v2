@@ -449,7 +449,7 @@ test('daily reminder scheduler checks the cycle and settles each delivery indepe
    assert.equal(sent.length,2);
    assert.deepEqual(settled.map(item=>item.status),['sent','pending']);
    assert.ok(settled[1].retryAt>Date.now()+110000);
-   assert.ok(sent[0].reply_markup.inline_keyboard[0][0].web_app.url.includes('screen=box'));
+   assert.equal(sent[0].reply_markup.inline_keyboard[0][0].web_app.url,env.FRONTEND_URL);
    sent.length=0;
    await runCaseReminders({...env,BOX_ENABLED:'0'},()=>{throw new Error('should not read')});
    assert.equal(sent.length,0);
