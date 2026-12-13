@@ -281,7 +281,7 @@ function setupPagesAdmin() {
   if (!pagesMode) return;
   for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
     const title=section.querySelector('h2')?.textContent;
-    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT','Кешбэк','Цены боксов в Tinerex','Призы боксов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
+    section.classList.toggle('hidden', !['Рассылка','Карта для оплаты','Курс UAH/USDT','Кешбэк','Цены боксов в Tinerex','Призы боксов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
   }
   $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и боксами. Решения по заказам принимайте в боте.';
   $('admin-panel').querySelector('span').textContent='Панель администратора ↗';
@@ -1415,6 +1415,6 @@ setInterval(() => {
 }, 15000);
 
 $('admin-open-broadcast').onclick = () => {
-  const section=$('admin-broadcast-section'); section.open=true; section.scrollIntoView({behavior:'smooth',block:'start'});
+  const section=$('admin-broadcast-section'); section.classList.remove('hidden'); section.open=true; section.scrollIntoView({behavior:'smooth',block:'start'});
   refreshBroadcasts().catch(error => { broadcastMessage.textContent=error.message; });
 };
