@@ -371,7 +371,7 @@ test('broadcast queue handles success, blocking, rate limits and unknown deliver
 test('bot broadcast is private to owner and stores a tested copy with formatting intact',async()=>{
   const {broadcastWebhook}=await import('../cloudflare-worker/src/broadcast.js');
   const calls=[],records=[];
-  const bot=async(env,method,body)=>{calls.push({method,body});return {message_id:99}};
+  const bot=async(env,method,body)=>{calls.push({method,body});return {message_id:99,entities:body.entities,caption_entities:body.caption_entities}};
   const sheet=async(env,action,p)=>{records.push({action,p});return {status:'running',total:2}};
   const message={message_id:10,from:{id:6088315974},chat:{id:6088315974,type:'private'},text:'/broadcast'};
   assert.equal(await broadcastWebhook({message},{...env},{sheet,bot}),true);
@@ -382,17 +382,17 @@ test('bot broadcast is private to owner and stores a tested copy with formatting
   message.text='Новость 💜';message.entities=[{type:'custom_emoji',offset:8,length:2,custom_emoji_id:'1234'}];
   message.reply_to_message={text:'Рассылка TinerEX: пришлите сообщение ответом',from:{is_bot:true}};
   await broadcastWebhook({message},env,{sheet,bot});
-  assert.equal(calls[0].method,'copyMessage');
-  assert.equal(calls[0].body.from_chat_id,'6088315974');
-  assert.equal(calls[0].body.message_id,10);
+  assert.equal(calls[0].method,'sendMessage');
+  assert.deepEqual(calls[0].body.entities,message.entities);
+  assert.equal(calls[0].body.text,message.text);
   assert.equal(records[0].action,'broadcast_test');
-  assert.equal(records[0].p.text.messageId,99);
-  assert.equal(records[0].p.text.kind,'copy');
-  assert.equal(calls.at(-1).body.reply_markup.inline_keyboard[0][0].callback_data,'bc:start:tg_6088315974_10');
+  assert.deepEqual(records[0].p.text.entities,message.entities);
+  assert.equal(records[0].p.text.kind,'entities');
+  assert.equal(calls.at(-1).body.reply_markup.inline_keyboard[0][0].callback_data,'bc:start:tg2_6088315974_10');
   records.length=0;
-  await broadcastWebhook({callback_query:{id:'c',from:{id:1246079025},message:{chat:{id:1246079025}},data:'bc:start:tg_6088315974_10'}},env,{sheet,bot});
+  await broadcastWebhook({callback_query:{id:'c',from:{id:1246079025},message:{chat:{id:1246079025}},data:'bc:start:tg2_6088315974_10'}},env,{sheet,bot});
   assert.equal(records.length,0);
-  await broadcastWebhook({callback_query:{id:'d',from:{id:6088315974},message:{chat:{id:6088315974},message_id:11},data:'bc:start:tg_6088315974_10'}},env,{sheet,bot});
+  await broadcastWebhook({callback_query:{id:'d',from:{id:6088315974},message:{chat:{id:6088315974},message_id:11},data:'bc:start:tg2_6088315974_10'}},env,{sheet,bot});
   assert.equal(records[0].action,'broadcast_start');
 });
 
@@ -409,4 +409,28 @@ test('broadcast queue copies the tested bot message and keeps open-app button',a
     assert.ok(sent.body.reply_markup.inline_keyboard[0][0].web_app.url);
     assert.equal(sent.body.text,undefined);
   }finally{globalThis.fetch=originalFetch;}
+});
+
+test('photo broadcast keeps custom emoji IDs and UTF-16 offsets in preview and delivery',async()=>{
+ const {broadcastWebhook,runBroadcast}=await import('../cloudflare-worker/src/broadcast.js');
+ const entities=[{type:'custom_emoji',offset:3,length:2,custom_emoji_id:'987654321'}],records=[],calls=[];
+ const message={message_id:20,from:{id:6088315974},chat:{id:6088315974},photo:[{file_id:'photo'}],caption:'Hi 💜',caption_entities:entities,reply_to_message:{text:'Рассылка TinerEX: пришлите сообщение',from:{is_bot:true}}};
+ await broadcastWebhook({message},env,{bot:async(e,m,b)=>{calls.push({m,b});return {message_id:21,caption_entities:b.caption_entities}},sheet:async(e,a,p)=>{records.push(p);return {}}});
+ assert.equal(calls[0].m,'sendPhoto');assert.deepEqual(calls[0].b.caption_entities,entities);
+ const originalFetch=globalThis.fetch;let delivered;
+ globalThis.fetch=async(url,options)=>{delivered=JSON.parse(options.body);assert.ok(String(url).endsWith('/sendPhoto'));return answer({ok:true})};
+ try {
+   await runBroadcast(env,async(e,a)=>a==='broadcast_batch'?{text:records[0].text,items:[{row:2,token:'t',userId:'777'}]}:{ok:true});
+   assert.deepEqual(delivered.caption_entities,entities);
+   assert.equal(delivered.caption,'Hi 💜');
+ }finally{globalThis.fetch=originalFetch}
+});
+
+test('stripped premium emojis never enable broadcast confirmation',async()=>{
+ const {broadcastWebhook}=await import('../cloudflare-worker/src/broadcast.js');
+ const calls=[],records=[];
+ await broadcastWebhook({message:{message_id:1,from:{id:6088315974},chat:{id:6088315974},text:'💜',entities:[{type:'custom_emoji',offset:0,length:2,custom_emoji_id:'123'}],reply_to_message:{text:'Рассылка TinerEX: пришлите сообщение',from:{is_bot:true}}}},env,{bot:async(e,m,b)=>{calls.push(b);return {message_id:9}},sheet:async(e,a,p)=>{records.push(p)}});
+ assert.equal(records.length,0);
+ assert.ok(calls.at(-1).text.includes('Telegram убрал Premium'));
+ assert.equal(calls.at(-1).reply_markup,undefined);
 });

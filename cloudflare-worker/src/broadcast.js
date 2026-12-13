@@ -28,8 +28,9 @@ export async function runBroadcast(env,sheet) {
     let status='uncertain',retryAt=0,error='';
     try{
       const copy=job.text && typeof job.text==='object' && job.text.kind==='copy';
-      const data={chat_id:item.userId,reply_markup:{inline_keyboard:[[{text:'Открыть TinerEX',web_app:{url:env.FRONTEND_URL}}]]},...(copy?{from_chat_id:job.text.chatId,message_id:job.text.messageId}:job.photoId?{photo:job.photoId,caption:job.text}:{text:job.text})};
-      const response=await fetch('https://api.telegram.org/bot'+env.BOT_TOKEN+'/'+(copy?'copyMessage':job.photoId?'sendPhoto':'sendMessage'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(12000)});
+      const formatted=job.text?.kind==='entities';
+      const data={chat_id:item.userId,reply_markup:{inline_keyboard:[[{text:'Открыть TinerEX',web_app:{url:env.FRONTEND_URL}}]]},...(formatted?messageContent(job.text):copy?{from_chat_id:job.text.chatId,message_id:job.text.messageId}:job.photoId?{photo:job.photoId,caption:job.text}:{text:job.text})};
+      const response=await fetch('https://api.telegram.org/bot'+env.BOT_TOKEN+'/'+(formatted?(job.text.photoId?'sendPhoto':'sendMessage'):copy?'copyMessage':job.photoId?'sendPhoto':'sendMessage'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(12000)});
       const result=await response.json();
       if(result.ok) status='sent';
       else if(result.error_code===429){status='pending';retryAt=Date.now()+Math.max(60,result.parameters?.retry_after||60)*1000;}
@@ -48,8 +49,12 @@ export async function broadcastWebhook(update,env,{sheet,bot}) {
       return true;
     }
     await bot(env,'answerCallbackQuery',{callback_query_id:callback.id});
-    const match=/^bc:(start|status):(tg_[0-9_]+)$/.exec(callback.data);
+    const match=/^bc:(start|status):(tg2?_[0-9_]+)$/.exec(callback.data);
     if(!match) return true;
+    if(match[1]==='start' && match[2].startsWith('tg_')) {
+      await bot(env,'sendMessage',{chat_id:broadcastOwnerId,text:'Эта проверка создана до обновления Premium-эмодзи. Создайте новую через /broadcast.'});
+      return true;
+    }
     try {
       const result=await sheet(env,match[1]==='start'?'broadcast_start':'broadcast_status',{adminId:broadcastOwnerId,id:match[2]});
       if(match[1]==='start') await bot(env,'editMessageReplyMarkup',{chat_id:broadcastOwnerId,message_id:callback.message.message_id,reply_markup:{inline_keyboard:[[{text:'Проверить статус',callback_data:'bc:status:'+match[2]}]]}}).catch(()=>{});
@@ -78,9 +83,16 @@ export async function broadcastWebhook(update,env,{sheet,bot}) {
     return true;
   }
   try {
-    const preview=await bot(env,'copyMessage',{chat_id:broadcastOwnerId,from_chat_id:broadcastOwnerId,message_id:message.message_id,reply_markup:{inline_keyboard:[[{text:'Открыть TinerEX',web_app:{url:env.FRONTEND_URL}}]]}});
-    const id='tg_'+broadcastOwnerId+'_'+message.message_id;
-    await sheet(env,'broadcast_test',{adminId:broadcastOwnerId,id,text:{kind:'copy',chatId:broadcastOwnerId,messageId:preview.message_id}});
+    const content={kind:'entities',photoId:message.photo?.at(-1)?.file_id||'',text:message.photo?message.caption||'':message.text||'',entities:message.photo?message.caption_entities||[]:message.entities||[],showCaptionAboveMedia:!!message.show_caption_above_media};
+    const method=content.photoId?'sendPhoto':'sendMessage';
+    const preview=await bot(env,method,{chat_id:broadcastOwnerId,...messageContent(content),reply_markup:{inline_keyboard:[[{text:'Открыть TinerEX',web_app:{url:env.FRONTEND_URL}}]]}});
+    const expected=content.entities.filter(entity=>entity.type==='custom_emoji');
+    const returned=(content.photoId?preview.caption_entities:preview.entities)||[];
+    const preserved=expected.every(entity=>returned.some(other=>other.type==='custom_emoji' && other.custom_emoji_id===entity.custom_emoji_id && other.offset===entity.offset && other.length===entity.length));
+    console.info('broadcast emoji check',JSON.stringify({incoming:expected.length,preserved}));
+    if(!preserved) throw new Error('Telegram убрал Premium-эмодзи из пробного сообщения. Проверьте, что Premium активен у владельца @Tinerex_bot в BotFather. Рассылка не подготовлена.');
+    const id='tg2_'+broadcastOwnerId+'_'+message.message_id;
+    await sheet(env,'broadcast_test',{adminId:broadcastOwnerId,id,text:content});
     await bot(env,'sendMessage',{chat_id:broadcastOwnerId,text:'Пробная копия выше. Проверьте картинку, текст и эмодзи. Отправить именно эту версию всем пользователям?',reply_markup:{inline_keyboard:[[{text:'Подтвердить рассылку всем',callback_data:'bc:start:'+id}]]}});
   } catch(error) {await bot(env,'sendMessage',{chat_id:broadcastOwnerId,text:'Не удалось подготовить рассылку: '+error.message});}
   return true;
@@ -88,4 +100,9 @@ export async function broadcastWebhook(update,env,{sheet,bot}) {
 function describeBroadcast(job) {
   const names={tested:'Проверено, ожидает запуска',running:'Отправляется',completed:'Завершено'};
   return (names[job.status]||job.status)+'\nПолучателей: '+(job.total||0)+'\nОтправлено: '+(job.sent||0)+'\nОшибок: '+(job.failed||0)+'\nНе подтверждено: '+(job.uncertain||0);
+}
+
+function messageContent(content) {
+  if(content.photoId) return {photo:content.photoId,caption:content.text,caption_entities:content.entities,show_caption_above_media:content.showCaptionAboveMedia};
+  return {text:content.text,entities:content.entities};
 }
