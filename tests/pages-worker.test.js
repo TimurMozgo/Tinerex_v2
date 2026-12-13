@@ -367,3 +367,46 @@ test('broadcast queue handles success, blocking, rate limits and unknown deliver
     assert.ok(settled[2].retryAt>Date.now()+110000);
   }finally{globalThis.fetch=originalFetch;}
 });
+
+test('bot broadcast is private to owner and stores a tested copy with formatting intact',async()=>{
+  const {broadcastWebhook}=await import('../cloudflare-worker/src/broadcast.js');
+  const calls=[],records=[];
+  const bot=async(env,method,body)=>{calls.push({method,body});return {message_id:99}};
+  const sheet=async(env,action,p)=>{records.push({action,p});return {status:'running',total:2}};
+  const message={message_id:10,from:{id:6088315974},chat:{id:6088315974,type:'private'},text:'/broadcast'};
+  assert.equal(await broadcastWebhook({message},{...env},{sheet,bot}),true);
+  assert.ok(calls.some(c=>c.method==='sendMessage' && c.body.reply_markup.force_reply));
+  calls.length=0;
+  assert.equal(await broadcastWebhook({message:{...message,from:{id:1246079025},chat:{id:1246079025}}},env,{sheet,bot}),false);
+  assert.equal(calls.length,0);
+  message.text='Новость 💜';message.entities=[{type:'custom_emoji',offset:8,length:2,custom_emoji_id:'1234'}];
+  message.reply_to_message={text:'Рассылка TinerEX: пришлите сообщение ответом',from:{is_bot:true}};
+  await broadcastWebhook({message},env,{sheet,bot});
+  assert.equal(calls[0].method,'copyMessage');
+  assert.equal(calls[0].body.from_chat_id,'6088315974');
+  assert.equal(calls[0].body.message_id,10);
+  assert.equal(records[0].action,'broadcast_test');
+  assert.equal(records[0].p.text.messageId,99);
+  assert.equal(records[0].p.text.kind,'copy');
+  assert.equal(calls.at(-1).body.reply_markup.inline_keyboard[0][0].callback_data,'bc:start:tg_6088315974_10');
+  records.length=0;
+  await broadcastWebhook({callback_query:{id:'c',from:{id:1246079025},message:{chat:{id:1246079025}},data:'bc:start:tg_6088315974_10'}},env,{sheet,bot});
+  assert.equal(records.length,0);
+  await broadcastWebhook({callback_query:{id:'d',from:{id:6088315974},message:{chat:{id:6088315974},message_id:11},data:'bc:start:tg_6088315974_10'}},env,{sheet,bot});
+  assert.equal(records[0].action,'broadcast_start');
+});
+
+test('broadcast queue copies the tested bot message and keeps open-app button',async()=>{
+  const {runBroadcast}=await import('../cloudflare-worker/src/broadcast.js');
+  const originalFetch=globalThis.fetch;let sent;
+  globalThis.fetch=async(url,options)=>{sent={url:String(url),body:JSON.parse(options.body)};return answer({ok:true})};
+  try{
+    await runBroadcast(env,async(e,action)=>action==='broadcast_batch'?{text:{kind:'copy',chatId:'6088315974',messageId:99},items:[{row:2,token:'t',userId:'123'}]}:{ok:true});
+    assert.ok(sent.url.endsWith('/copyMessage'));
+    assert.equal(sent.body.message_id,99);
+    assert.equal(sent.body.from_chat_id,'6088315974');
+    assert.equal(sent.body.chat_id,'123');
+    assert.ok(sent.body.reply_markup.inline_keyboard[0][0].web_app.url);
+    assert.equal(sent.body.text,undefined);
+  }finally{globalThis.fetch=originalFetch;}
+});

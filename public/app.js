@@ -239,7 +239,6 @@ function setupAdminSections() {
     const heading = card.querySelector('h2');
     const section = document.createElement('details');
     section.className = 'glass admin-section';
-    if (card.id === 'broadcast-admin') section.id = 'admin-broadcast-section';
     const summary = document.createElement('summary');
     summary.textContent = heading?.textContent || 'Настройки';
     if (card.querySelector('#admin-orders')) { section.id = 'admin-orders-section'; section.open = true; }
@@ -281,7 +280,7 @@ function setupPagesAdmin() {
   if (!pagesMode) return;
   for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
     const title=section.querySelector('h2')?.textContent;
-    section.classList.toggle('hidden', !['Рассылка','Карта для оплаты','Курс UAH/USDT','Кешбэк','Цены боксов в Tinerex','Призы боксов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
+    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT','Кешбэк','Цены боксов в Tinerex','Призы боксов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
   }
   $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и боксами. Решения по заказам принимайте в боте.';
   $('admin-panel').querySelector('span').textContent='Панель администратора ↗';
@@ -1353,68 +1352,10 @@ openSession().then(() => {
 setInterval(() => { if (!document.hidden && state) { refresh().catch(() => {}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(() => {}); } }, 60000);
 document.addEventListener('visibilitychange',()=>{if (!document.hidden && state) { refresh().catch(()=>{}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(()=>{}); }});
 
-let broadcastDraftId = null;
-let broadcastPhotoUrl = null;
-const broadcastMessage = $('broadcast-message');
-function invalidateBroadcast() {
-  broadcastDraftId = null;
-  $('broadcast-start').disabled = true;
-}
-$('broadcast-text').addEventListener('input', invalidateBroadcast);
-$('broadcast-photo').addEventListener('change', () => {
-  invalidateBroadcast();
-  if (broadcastPhotoUrl) URL.revokeObjectURL(broadcastPhotoUrl);
-  broadcastPhotoUrl = null;
-  const file = $('broadcast-photo').files[0];
-  const valid = file && file.size <= 5*1024*1024 && ['image/jpeg','image/png','image/webp'].includes(file.type);
-  if (file && !valid) { $('broadcast-photo').value = ''; broadcastMessage.textContent = 'Выберите JPG, PNG или WebP до 5 МБ.'; }
-  if (valid) { broadcastPhotoUrl = URL.createObjectURL(file); $('broadcast-preview').src = broadcastPhotoUrl; }
-  $('broadcast-preview').classList.toggle('hidden', !valid);
-  $('broadcast-clear').hidden = !valid;
-});
-$('broadcast-clear').onclick = () => { $('broadcast-photo').value = ''; $('broadcast-photo').dispatchEvent(new Event('change')); };
-$('broadcast-test').onclick = async () => {
-  invalidateBroadcast();
-  const text = $('broadcast-text').value.trim(),photo = $('broadcast-photo').files[0];
-  if (!text || [...text].length > (photo ? 1000 : 4000)) { broadcastMessage.textContent = 'Проверьте текст и его длину.'; return; }
-  $('broadcast-test').disabled = true;
-  $('broadcast-text').disabled = true; $('broadcast-photo').disabled = true; $('broadcast-clear').disabled = true;
-  broadcastMessage.textContent = 'Отправляем проверку в ваш личный чат с @Tinerex_bot…';
-  try {
-    const body = new FormData(); body.set('text',text); if (photo) body.set('photo',photo);
-    const result = await api('/admin/broadcast/test',{method:'POST',body});
-    broadcastDraftId = result.id; $('broadcast-start').disabled = false;
-    broadcastMessage.textContent = 'Проверка доставлена вам. Посмотрите сообщение в боте перед отправкой всем.';
-  } catch (error) { broadcastMessage.textContent = error.message; }
-  finally { $('broadcast-test').disabled = false; $('broadcast-text').disabled = false; $('broadcast-photo').disabled = false; $('broadcast-clear').disabled = false; }
-};
-async function refreshBroadcasts() {
-  const result = await api('/admin/broadcast/status');
-  const host = $('broadcast-history'); host.replaceChildren();
-  const names = {tested:'Проверено',running:'Отправляется',completed:'Завершено'};
-  for (const job of result.campaigns || []) {
-    const item = document.createElement('p'); item.className = 'broadcast-progress';
-    item.textContent = (names[job.status] || job.status) + ' · Отправлено ' + job.sent + ' из ' + job.total + ' · Ошибок ' + job.failed + ' · Не подтверждено ' + job.uncertain;
-    host.append(item);
-  }
-}
-$('broadcast-start').onclick = async () => {
-  if (!broadcastDraftId || !confirm('Вы проверили сообщение в боте? Отправить его всем пользователям базы?')) return;
-  $('broadcast-start').disabled = true;
-  try {
-    const result = await api('/admin/broadcast/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:broadcastDraftId,confirm:true})});
-    broadcastMessage.textContent = 'Рассылка запущена. Получателей: ' + result.total + '. Можно закрыть приложение. Отправка идёт небольшими партиями каждую минуту.';
-    broadcastDraftId = null; await refreshBroadcasts();
-  } catch (error) { broadcastMessage.textContent = error.message; $('broadcast-start').disabled = !broadcastDraftId; }
-};
-$('broadcast-refresh').onclick = () => refreshBroadcasts().catch(error => { broadcastMessage.textContent = error.message; });
 
 setInterval(() => {
   if (document.hidden || !state || ($('account-tab').classList.contains('hidden') && $('box-tab').classList.contains('hidden'))) return;
   refreshCase().catch(() => {});
 }, 15000);
 
-$('admin-open-broadcast').onclick = () => {
-  const section=$('admin-broadcast-section'); section.classList.remove('hidden'); section.open=true; section.scrollIntoView({behavior:'smooth',block:'start'});
-  refreshBroadcasts().catch(error => { broadcastMessage.textContent=error.message; });
-};
+

@@ -1,4 +1,4 @@
-import {broadcastApi,runBroadcast} from './broadcast.js';
+import {broadcastApi,runBroadcast,broadcastWebhook} from './broadcast.js';
 const encoder = new TextEncoder();
 const validAssets = new Set(['USDT','DOGS','GRAM','TRUMP','DASH']);
 const fixedNetwork = {DOGS:'TON',GRAM:'TON',TRUMP:'SOL',DASH:'DASH'};
@@ -370,6 +370,7 @@ async function notifyBoxWithdrawal(env,item,adminId) {
   for (const admin of adminIds(env)) if (admin!==String(adminId)) await bot(env,'sendMessage',{chat_id:admin,text:`Вывод #${item.id}: ${result}. Решение администратора ${adminId}.`}).catch(()=>{});
 }
 async function webhook(update,env) {
+  if (await broadcastWebhook(update,env,{sheet,bot})) return;
   const callback=update.callback_query;
   if (callback) {
     const admin=String(callback.from?.id || '');
