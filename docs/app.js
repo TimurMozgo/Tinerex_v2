@@ -1342,6 +1342,7 @@ openSession().then(() => {
       splash.classList.add('is-leaving');
       setTimeout(() => {
         splash.remove();
+        if (new URLSearchParams(location.search).get('screen')==='box' && state?.boxEnabled) showTab('box');
         startTabTour();
         showNextReward();
         refresh().catch(error => notice(`Данные кабинета пока не загрузились: ${error.message}`,true));

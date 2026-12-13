@@ -252,6 +252,7 @@ function boxStatus_(id) {
 }
 
 function pagesAction_(action,p) {
+  if(action.indexOf('case_reminder_')===0) return caseReminderAction_(action,p);
   if(action.indexOf('broadcast_')===0) return broadcastAction_(action,p);
   if (action==='admin_setting') return pagesLock_(()=>{
     if (!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
@@ -509,4 +510,54 @@ function broadcastAction_(action,p) {
     return {ok:true};
   });
   throw new Error('Unknown broadcast action');
+}
+function caseReminderLatest_() {
+  const latest=new Map();
+  for(const row of pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length)) {
+    if(row[6]!=='free') continue;
+    const time=Date.parse(String(row[9]));
+    if(Number.isFinite(time)) latest.set(String(row[1]),{cycle:String(row[0])+':'+time,due:time+86400000});
+  }
+  return latest;
+}
+function caseReminderAction_(action,p) {
+  return pagesLock_(()=>{
+    const sheet=pagesSheet_('TinerEX Напоминания',['Telegram ID','Цикл','Доступен с','Статус','Попытка','Повтор после','Ошибка']);
+    const rows=pagesRows_(sheet,7),now=Date.now();
+    if(action==='case_reminder_batch') {
+      const latest=caseReminderLatest_(),byCycle=new Map(rows.map((row,index)=>[String(row[0])+':'+row[1],{row,index:index+2}]));
+      const users=new Set(pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).map(row=>String(row[0])));
+      const items=[];
+      for(const [userId,current] of latest) {
+        if(!users.has(userId)||current.due>now||items.length>=5) continue;
+        const entry=byCycle.get(userId+':'+current.cycle);
+        if(entry && entry.row[3]==='sending' && now-Number(entry.row[5])>900000) {
+          sheet.getRange(entry.index,4,1,4).setValues([['uncertain',entry.row[4],0,'Результат отправки неизвестен']]);
+          continue;
+        }
+        if(entry && (entry.row[3]!=='pending'||Number(entry.row[5])>now)) continue;
+        const token=Utilities.getUuid(),position=entry?entry.index:sheet.getLastRow()+1;
+        sheet.getRange(position,1,1,7).setValues([[userId,current.cycle,current.due,'sending',token,now,'']]);
+        items.push({row:position,userId,cycle:current.cycle,token});
+      }
+      return {items};
+    }
+    if(!Number.isInteger(p.row)||p.row<2) throw new Error('invalid reminder');
+    const row=sheet.getRange(p.row,1,1,7).getValues()[0];
+    if(row[3]!=='sending'||row[4]!==p.token) return {valid:false};
+    if(action==='case_reminder_check') {
+      const current=caseReminderLatest_().get(String(row[0]));
+      if(!current || current.cycle!==String(row[1]) || current.due>now) {
+        sheet.getRange(p.row,4).setValue('superseded');
+        return {valid:false};
+      }
+      return {valid:true};
+    }
+    if(action==='case_reminder_settle') {
+      if(!['sent','failed','uncertain','pending'].includes(p.status)) throw new Error('invalid reminder state');
+      sheet.getRange(p.row,4,1,4).setValues([[p.status,p.token,Number(p.retryAt)||0,safeCell_(String(p.error||'').slice(0,150))]]);
+      return {ok:true};
+    }
+    throw new Error('invalid reminder action');
+  });
 }

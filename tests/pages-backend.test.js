@@ -231,3 +231,46 @@ test('new referral gives 10 Tinerex once, preserves legacy rewards and follows s
  assert.equal(call('case_status',{userId:owner.id}).data.bonus_opens,1);
  assert.equal(call('case_status',{userId:owner.id}).data.florcoin_balance_tenths,900);
 });
+
+test('daily reminder is claimed once after cooldown and invalidated by a new free opening',()=>{
+ const {call,sheets}=backend(),user={id:888001};
+ call('bootstrap',{user});
+ assert.equal(call('case_reminder_batch',{}).data.items.length,0);
+ const opening=call('case_open',{user,boxId:'daily',requestId:'11111111-aaaa-4111-8111-111111111111',roll:0});
+ assert.equal(opening.ok,true);
+ assert.equal(call('case_reminder_batch',{}).data.items.length,0);
+ const rows=sheets.get('TinerEX Открытия бокса').rows;
+ rows[1][9]=new Date(Date.now()-86400001).toISOString();
+ const first=call('case_reminder_batch',{}).data.items[0];
+ assert.ok(first);
+ assert.equal(call('case_reminder_batch',{}).data.items.length,0);
+ assert.equal(call('case_reminder_check',first).data.valid,true);
+ call('case_reminder_settle',{...first,status:'sent'});
+ assert.equal(call('case_reminder_batch',{}).data.items.length,0);
+ const second=call('case_open',{user,boxId:'daily',requestId:'22222222-aaaa-4222-8222-222222222222',roll:0});
+ assert.equal(second.ok,true);
+ rows[2][9]=new Date(Date.now()-86400001).toISOString();
+ const reminder=call('case_reminder_batch',{}).data.items[0];
+ assert.ok(reminder);assert.notEqual(reminder.cycle,first.cycle);
+ call('case_open',{user,boxId:'daily',requestId:'33333333-aaaa-4333-8333-333333333333',roll:0});
+ assert.equal(call('case_reminder_check',reminder).data.valid,false);
+ call('case_reminder_settle',{...reminder,status:'sent'});
+ assert.equal(call('case_reminder_batch',{}).data.items.length,0);
+});
+
+test('reminder retries rate limits but never resends a blocked or ambiguous cycle',()=>{
+ const {call,sheets}=backend(),user={id:888002};
+ call('bootstrap',{user});
+ call('case_open',{user,boxId:'daily',requestId:'11111111-bbbb-4111-8111-111111111111',roll:0});
+ sheets.get('TinerEX Открытия бокса').rows[1][9]=new Date(Date.now()-86400001).toISOString();
+ const first=call('case_reminder_batch',{}).data.items[0];
+ call('case_reminder_settle',{...first,status:'pending',retryAt:Date.now()+60000});
+ assert.equal(call('case_reminder_batch',{}).data.items.length,0);
+ sheets.get('TinerEX Напоминания').rows[1][5]=0;
+ const retry=call('case_reminder_batch',{}).data.items[0];
+ assert.ok(retry);assert.notEqual(retry.token,first.token);
+ call('case_reminder_settle',{...first,status:'sent'});
+ assert.equal(call('case_reminder_check',retry).data.valid,true);
+ call('case_reminder_settle',{...retry,status:'failed'});
+ assert.equal(call('case_reminder_batch',{}).data.items.length,0);
+});

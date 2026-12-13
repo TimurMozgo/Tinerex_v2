@@ -1,3 +1,4 @@
+import {runCaseReminders} from './case-reminders.js';
 import {broadcastApi,runBroadcast,broadcastWebhook} from './broadcast.js';
 const encoder = new TextEncoder();
 const validAssets = new Set(['USDT','DOGS','GRAM','TRUMP','DASH']);
@@ -437,7 +438,11 @@ async function webhook(update,env) {
 }
 
 export default {
-  async scheduled(event,env,ctx) { ctx.waitUntil(runBroadcast(env,sheet)); },
+  async scheduled(event,env,ctx) {
+    ctx.waitUntil(Promise.allSettled([runBroadcast(env,sheet),runCaseReminders(env,sheet)]).then(results=>{
+      results.forEach((result,index)=>{ if(result.status==='rejected') console.warn(index===0?'broadcast scheduler failed':'case reminder scheduler failed'); });
+    }));
+  },
   async fetch(request,env) {
     const url=new URL(request.url),headers=cors(request.headers.get('Origin'),env);
     if (request.method==='OPTIONS') return new Response(null,{status:204,headers});

@@ -434,3 +434,24 @@ test('stripped premium emojis never enable broadcast confirmation',async()=>{
  assert.ok(calls.at(-1).text.includes('Telegram убрал Premium'));
  assert.equal(calls.at(-1).reply_markup,undefined);
 });
+
+test('daily reminder scheduler checks the cycle and settles each delivery independently',async()=>{
+ const {runCaseReminders}=await import('../cloudflare-worker/src/case-reminders.js');
+ const originalFetch=globalThis.fetch,sent=[],settled=[];
+ globalThis.fetch=async(url,options)=>{sent.push(JSON.parse(options.body));return answer(sent.length===1?{ok:true}:{ok:false,error_code:429,parameters:{retry_after:120}})};
+ const sheet=async(e,action,p)=>{
+   if(action==='case_reminder_batch') return {items:[1,2,3].map(row=>({row,userId:String(row),token:String(row)}))};
+   if(action==='case_reminder_check') return {valid:p.row!==2};
+   settled.push(p);
+ };
+ try {
+   await runCaseReminders({...env,BOX_ENABLED:'1'},sheet);
+   assert.equal(sent.length,2);
+   assert.deepEqual(settled.map(item=>item.status),['sent','pending']);
+   assert.ok(settled[1].retryAt>Date.now()+110000);
+   assert.ok(sent[0].reply_markup.inline_keyboard[0][0].web_app.url.includes('screen=box'));
+   sent.length=0;
+   await runCaseReminders({...env,BOX_ENABLED:'0'},()=>{throw new Error('should not read')});
+   assert.equal(sent.length,0);
+ }finally{globalThis.fetch=originalFetch}
+});
