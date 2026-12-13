@@ -761,8 +761,6 @@ body.checkout .checkout-heading,body.checkout #review-view h2,body.checkout #pay
 body.checkout :is(#stars-view,#crypto-view) .back-link{position:static;display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:36px;background:none;color:var(--ink);border:0;box-shadow:none}
 body.checkout .checkout-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
 body.checkout .checkout-heading h1,body.checkout :is(#review-view,#payment)>h2{font:950 clamp(33px,9vw,44px)/1 system-ui;letter-spacing:-.055em;color:var(--ink);text-align:left;margin:0 0 14px}
-body.checkout .checkout-heading :is(img,.checkout-star){order:2;margin-right:6px}
-.checkout-star{font-size:56px;line-height:1;color:#efb32b;text-shadow:1px 2px #966002}
 body.checkout :is(#exchange-form.glass,#stars-view .stars-form,#review-view,#payment){padding:0 4px;background:transparent!important;border:0;box-shadow:none}
 body.checkout :is(#review-view,#payment)>h2{margin-top:22px}
 body.checkout :is(#stars-view,#crypto-view) .input-wrap,body.checkout #crypto-view #network{min-height:46px;margin:4px 0 12px;border-radius:10px;background:var(--order-field);border:1px solid var(--order-line);box-shadow:inset 0 1px 3px #0001}
@@ -819,3 +817,17 @@ body.checkout #crypto-view :is(#network-field,.crypto-recipient-label){margin:12
 body.checkout #crypto-view #network{background:var(--order-field)}
 body.checkout #crypto-view #create-order{background:var(--order-accent);color:white;min-height:46px;border-radius:10px;margin-top:12px}
 body.checkout #payment .upload{box-shadow:none;padding:0}
+
+/* Consistent visible back buttons in both purchase forms. */
+body.checkout :is(#stars-view,#crypto-view) button[data-back-home] {
+  display:grid;place-items:center;position:static;width:46px;height:46px;
+  min-width:46px;min-height:46px;margin:6px 0 12px;padding:0;
+  border:1px solid var(--edge);border-radius:13px;background:var(--surface);
+  color:var(--ink);box-shadow:inset 0 1px 0 #ffffff18,0 3px 8px #0002;
+}
+body.checkout :is(#stars-view,#crypto-view) button[data-back-home]:focus-visible {
+  outline:2px solid var(--blue);outline-offset:3px;
+}
+body.checkout :is(#stars-view,#crypto-view) button[data-back-home]:active { transform:scale(.96); }
+body.checkout :is(#stars-view,#crypto-view) .checkout-heading {justify-content:center;text-align:center;padding:0;margin:8px 0 22px}
+body.checkout :is(#stars-view,#crypto-view) .checkout-heading h1 {width:100%;text-align:center;margin:0}

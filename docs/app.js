@@ -156,8 +156,6 @@ function setQuoteMode(nextMode) {
   updateQuote();
 }
 function updateQuote() {
-  const coinIcon = document.querySelector('#assets [data-asset="' + asset + '"] img');
-  if (coinIcon) $('checkout-coin').src = coinIcon.src;
   if (!state) return;
   const current = state.rates.prices[asset];
   const price = current?.stale ? null : current?.usd_price;

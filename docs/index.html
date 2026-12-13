@@ -24,12 +24,12 @@
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="./styles.css?v=20261213-reminder-home">
+  <link rel="stylesheet" href="./styles.css?v=20261213-checkout-headers">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="./case-audio.js" defer></script>
   <script src="./case-prize-icons.js?v=20261207a" defer></script>
   <script>window.TINEREX_API_BASE="https://tinerex-api.tinerex-tinellab.workers.dev";</script>
-  <script src="./app.js?v=20261213-reminder-home" defer></script>
+  <script src="./app.js?v=20261213-checkout-headers" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -90,8 +90,8 @@
         <button type="button" id="daily-banner" aria-label="Бесплатный кейс каждые 24 часа" hidden><strong>Бесплатный кейс</strong><small>Каждые 24 часа</small></button>
       </div>
       <div id="crypto-view" class="hidden">
-      <button class="back-link crypto-back" data-back-home type="button" aria-label="На главную">←</button>
-      <div class="checkout-heading crypto-heading"><img id="checkout-coin" src="./assets/coins/usdt.png" width="52" height="52" alt=""><h1>Купить <span id="crypto-title-asset">USDT</span></h1></div>
+      <button class="back-link crypto-back" data-back-home type="button" aria-label="На главную"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+      <div class="checkout-heading crypto-heading"><h1>Купить <span id="crypto-title-asset">USDT</span></h1></div>
       <div id="exchange-form" class="glass">
         <div class="assets" id="assets" role="group" aria-label="Выберите монету">
           <button class="asset selected" data-asset="USDT" type="button"><img class="coin coin-img" src="./assets/coins/usdt.png" alt=""><span>USDT</span></button>
@@ -122,8 +122,8 @@
         <button id="review-back" class="secondary" type="button">Изменить</button>
       </section>
       <div id="stars-view" class="hidden">
-        <button class="back-link" data-back-home type="button" aria-label="На главную">←</button>
-        <div class="checkout-heading"><span class="checkout-star" aria-hidden="true">★</span><h1>Купить<br>звёзды</h1></div>
+        <button class="back-link" data-back-home type="button" aria-label="На главную"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+        <div class="checkout-heading"><h1>Купить звёзды</h1></div>
         <div class="glass stars-form">
           <div class="stars-field-head"><label for="stars-recipient">Получатель Stars</label><button id="stars-self" class="self-button" type="button">Купить себе</button></div>
           <div class="input-wrap stars-input"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="stars-recipient" type="text" maxlength="33" placeholder="@username" autocomplete="off" spellcheck="false" aria-describedby="stars-recipient-hint"></div>
