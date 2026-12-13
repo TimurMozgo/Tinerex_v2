@@ -229,7 +229,7 @@ function showTab(name, { preview = false } = {}) {
   $('tab-box').classList.toggle('active', name === 'box');
   $('tab-account').classList.toggle('active', name === 'account' || name === 'admin');
   if (name !== 'exchange') document.body.classList.remove('stars-mode');
-  if (!preview && (name === 'box' || name === 'account') && state?.boxEnabled) refreshCase().catch(error => notice(error.message,true));
+  if (!preview && (name === 'box' || name === 'account') && state) refreshCase().catch(error => notice(error.message,true));
   if (name === 'admin') refreshAdmin().catch(error => notice(error.message,true));
 }
 function setupAdminSections() {
@@ -239,6 +239,7 @@ function setupAdminSections() {
     const heading = card.querySelector('h2');
     const section = document.createElement('details');
     section.className = 'glass admin-section';
+    if (card.id === 'broadcast-admin') section.id = 'admin-broadcast-section';
     const summary = document.createElement('summary');
     summary.textContent = heading?.textContent || 'Настройки';
     if (card.querySelector('#admin-orders')) { section.id = 'admin-orders-section'; section.open = true; }
@@ -413,8 +414,8 @@ function renderReferrals(referrals, invited) {
     const name=document.createElement('strong'); name.textContent=person.username ? `@${person.username}` : person.first_name || `Пользователь ${person.tg_id}`;
     const sub=document.createElement('small'); sub.textContent=person.username && person.first_name ? person.first_name : person.joined_at ? `С нами с ${prizeDate(person.joined_at)?.slice(0,8) || ''}` : '';
     info.append(name,sub);
-    const badge=document.createElement('span'); badge.className=`referral-badge ${person.bonus_credited ? 'earned' : ''}`;
-    badge.textContent=person.bonus_credited ? '+1 открытие' : 'Ждём покупку';
+    const badge=document.createElement('span'); badge.className=`referral-badge ${(person.referral_tinerex_tenths || person.bonus_credited) ? 'earned' : ''}`;
+    badge.textContent=person.referral_tinerex_tenths ? '+10 Tinerex' : person.bonus_credited ? '+1 открытие ранее' : 'Приглашён ранее';
     row.append(avatar,info,badge); host.append(row);
   }
 }
@@ -441,7 +442,7 @@ async function refresh(path = '/bootstrap', options) {
   } else { profileAvatar.classList.remove('has-photo'); profilePhoto.removeAttribute('src'); }
   $('invited').textContent = state.invited;
   renderReferrals(state.referrals,state.invited);
-  $('balance').textContent = state.case.bonus_opens;
+  $('balance').textContent = (state.referralEarned || 0) / 10;
   $('cashback-balance').textContent = `${fmtTinerex((state.user.florcoin_balance_tenths || 0)/10)} Tinerex`;
   $('ref-link').textContent = state.botUsername ? `https://t.me/${state.botUsername}?start=ref_${state.user.tg_id}` : 'BOT_USERNAME не настроен';
   $('copy-ref').disabled = !state.botUsername;
@@ -460,6 +461,7 @@ async function refresh(path = '/bootstrap', options) {
   updateQuote();
   updateNetwork();
   updateStarsQuote();
+  if (path === '/bootstrap' && (!$('account-tab').classList.contains('hidden') || !$('box-tab').classList.contains('hidden'))) refreshCase().catch(() => {});
   if (Date.now() - ratesLastLoadedAt > 180000) refreshRates().catch(() => {});
 }
 let ratesRefreshPromise = null;
@@ -1179,7 +1181,7 @@ function startTabTour({ replay = false } = {}) {
     ...(state.boxEnabled ? [{ tab: 'box', title: 'Удача', text: 'Открывайте «Сияние» бесплатно раз в 24 часа. Нажмите на бокс, чтобы посмотреть, какие монеты внутри.' }] : []),
     { tab: 'account', title: 'Кабинет', text: 'Откройте «Историю», чтобы проверить статус заявки. В разделе «Выигрыши» собраны призы из ваших боксов.' },
     { tab: 'account', target: '.cashback-card', title: 'Tinerex за покупки', text: 'После выполнения заявки на звёзды или криптовалюту вы получаете кешбэк в Tinerex. Каждый 1 ₴ кешбэка даёт 10 Tinerex. Их можно потратить на открытие боксов.' },
-    { tab: 'account', target: '[data-account-sheet="referrals"]', title: 'Приглашайте друзей', text: 'Откройте «Рефералы» и поделитесь своей ссылкой. За первую выполненную покупку каждого приглашённого друга вы получите одно дополнительное открытие бокса «Сияние».' }
+    { tab: 'account', target: '[data-account-sheet="referrals"]', title: 'Приглашайте друзей', text: 'Откройте «Рефералы» и поделитесь своей ссылкой. За каждого нового пользователя, который впервые откроет TinerEX по вашей ссылке, вы сразу получите 10 Tinerex.' }
   ];
   let index = -1;
   let closing = false;
@@ -1406,3 +1408,13 @@ $('broadcast-start').onclick = async () => {
   } catch (error) { broadcastMessage.textContent = error.message; $('broadcast-start').disabled = !broadcastDraftId; }
 };
 $('broadcast-refresh').onclick = () => refreshBroadcasts().catch(error => { broadcastMessage.textContent = error.message; });
+
+setInterval(() => {
+  if (document.hidden || !state || ($('account-tab').classList.contains('hidden') && $('box-tab').classList.contains('hidden'))) return;
+  refreshCase().catch(() => {});
+}, 15000);
+
+$('admin-open-broadcast').onclick = () => {
+  const section=$('admin-broadcast-section'); section.open=true; section.scrollIntoView({behavior:'smooth',block:'start'});
+  refreshBroadcasts().catch(error => { broadcastMessage.textContent=error.message; });
+};
