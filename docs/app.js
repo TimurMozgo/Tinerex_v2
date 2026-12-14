@@ -22,6 +22,9 @@ let starsQuoteMode = 'uah';
 let cachedRatesPending = false;
 let flow = 'home';
 let activeOrder = null;
+let resumeCandidates = null;
+let resumePromptDone = false;
+let resumeOrder = null;
 let previewUrl = null;
 let pendingQuote = null;
 let boxOpening = null;
@@ -311,6 +314,43 @@ function showPayment(order) {
   $('pay-card').textContent = order.card_number || state.card;
   showFlow('payment');
 }
+function maybeShowResumeOrder() {
+  const dialog=$('resume-order');
+  if(dialog.open) return true;
+  if(resumePromptDone || resumeCandidates===null || document.hidden || $('app-splash') || $('tab-tour').open || $('settings-dialog').open || rewardActive || !$('box-player').classList.contains('hidden') || !$('status-view').classList.contains('hidden')) return false;
+  resumePromptDone=true;
+  if(activeOrder) return false;
+  resumeOrder=resumeCandidates.find(candidate=>state.orders?.some(order=>String(order.id)===String(candidate.id) && order.status==='pending_payment'));
+  if(!resumeOrder) return false;
+  $('resume-order-details').textContent=`№ ${resumeOrder.public_code || resumeOrder.id} · ${resumeOrder.asset==='STARS' ? Number(resumeOrder.crypto_amount).toLocaleString('ru-RU')+' Stars' : fmtCrypto(resumeOrder.crypto_amount)+' '+resumeOrder.asset} · ${fmt(resumeOrder.uah_amount)} UAH`;
+  dialog.showModal();
+  showOverlay(dialog);
+  $('resume-continue').focus({preventScroll:true});
+  return true;
+}
+function closeResumeOrder(after) {
+  hideOverlay($('resume-order'),()=>{ $('resume-order').close(); resumeOrder=null; after?.(); });
+}
+$('resume-order').addEventListener('cancel',event=>event.preventDefault());
+$('resume-continue').addEventListener('click',()=>{
+  const order=resumeOrder;
+  if(!order) return;
+  closeResumeOrder(()=>showPayment(order));
+});
+$('resume-cancel').addEventListener('click',async()=>{
+  if(!resumeOrder) return;
+  const code=resumeOrder.id;
+  $('resume-continue').disabled=true; $('resume-cancel').disabled=true;
+  $('resume-cancel').textContent='Отменяем…';
+  $('resume-error').hidden=true;
+  try {
+    await api(`/orders/${code}/cancel`,{method:'POST'});
+    state.orders=(state.orders || []).filter(order=>String(order.id)!==String(code));
+    renderHistory(state.orders);
+    closeResumeOrder(()=>{ notice('Заявка отменена'); showNextReward(); });
+  } catch(error) { $('resume-error').textContent=error.message; $('resume-error').hidden=false; }
+  finally { $('resume-continue').disabled=false; $('resume-cancel').disabled=false; $('resume-cancel').textContent='Отменить'; }
+});
 function renderOrderStatus(order, warning = '') {
   const done = order.status === 'completed';
   const rejected = order.status === 'rejected';
@@ -342,6 +382,7 @@ function fillRewardCoins() {
   }
 }
 function showNextReward() {
+  if(maybeShowResumeOrder()) return;
   if (rewardActive || !rewardQueue.length || document.hidden || $('app-splash') || $('tab-tour').open || !$('status-view').classList.contains('hidden') || !$('box-player').classList.contains('hidden')) return;
   rewardActive=rewardQueue.shift();
   $('reward-amount').textContent=`+${fmtTinerex(rewardActive.cashback_florcoin_tenths/10)} Tinerex`;
@@ -428,6 +469,7 @@ async function refresh(path = '/bootstrap', options) {
   if (nextState.caseDeferred && previousCase) nextState.case = previousCase;
   if (previousRates?.sellUsdUah > 0) { nextState.rates = previousRates; nextState.ratesDeferred = false; }
   state = nextState;
+  if(path==='/bootstrap' && resumeCandidates===null) resumeCandidates=(state.orders || []).filter(order=>order.status==='pending_payment');
   renderAvailability(state.availability);
   $('minimum').textContent = fmt(state.minOrder, 0);
   $('profile-name').textContent = state.user.username ? '@' + state.user.username : state.user.first_name || 'Пользователь';

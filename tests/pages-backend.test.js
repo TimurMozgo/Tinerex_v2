@@ -305,3 +305,21 @@ test('only accepted receipts enter order sheet, draft survives retries and archi
  assert.equal(call('create',input).data.order.status,'waiting_admin');
  assert.equal(call('bootstrap',{user}).data.orders.length,1);
 });
+
+test('a client can cancel only their unpaid draft, with receipt/cancellation races serialized',()=>{
+ const {call,sheets}=backend(),user={id:123010};
+ call('bootstrap',{user});call('settings',{});
+ sheets.get('TinerEX Настройки').rows.find(row=>row[0]==='MY_BANK_CARD')[1]='1234567890123456';
+ const input={user,requestId:'88888888-aaaa-4888-8888-888888888888',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:100,cryptoAmount:92};
+ const code=call('create',input).data.order.id;
+ assert.equal(call('cancel',{code,actorId:999}).ok,false);
+ assert.equal(call('cancel',{code,actorId:user.id}).data.order.status,'cancelled');
+ assert.equal(call('cancel',{code,actorId:user.id}).data.already,true);
+ assert.equal(call('paid',{code,actorId:user.id,fileId:'photo'}).ok,false);
+ assert.equal(call('bootstrap',{user}).data.orders.length,0);
+ assert.equal(sheets.get('TinerEX Заявки').rows.length,1);
+ const second=call('create',{...input,requestId:'77777777-aaaa-4777-8777-777777777777'}).data.order.id;
+ assert.equal(call('paid',{code:second,actorId:user.id,fileId:'photo'}).ok,true);
+ assert.equal(call('cancel',{code:second,actorId:user.id}).ok,false);
+ assert.equal(call('order',{code:second,actorId:user.id}).data.order.status,'waiting_admin');
+});

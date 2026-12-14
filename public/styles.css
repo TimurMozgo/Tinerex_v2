@@ -831,3 +831,18 @@ body.checkout :is(#stars-view,#crypto-view) button[data-back-home]:focus-visible
 body.checkout :is(#stars-view,#crypto-view) button[data-back-home]:active { transform:scale(.96); }
 body.checkout :is(#stars-view,#crypto-view) .checkout-heading {justify-content:center;text-align:center;padding:0;margin:8px 0 22px}
 body.checkout :is(#stars-view,#crypto-view) .checkout-heading h1 {width:100%;text-align:center;margin:0}
+#resume-order{position:fixed;inset:auto 0 18px;margin:0 auto;width:calc(100% - 28px);max-width:432px;max-height:calc(100dvh - 40px);height:auto;overflow:auto;padding:26px 22px 22px;border:1px solid var(--edge);border-radius:24px;background:var(--surface);color:var(--ink);box-shadow:0 20px 65px #0006;opacity:0;transform:translateY(48px);transition:transform .4s cubic-bezier(.2,.75,.25,1),opacity .4s ease;text-align:center}
+#resume-order.is-open{opacity:1;transform:translateY(0)}
+#resume-order::backdrop{background:#050b1680;opacity:0;transition:opacity .4s ease}
+#resume-order.is-open::backdrop{opacity:1}
+#resume-order .resume-symbol{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 16px;border-radius:18px;background:#38bdf818;color:#38bdf8;border:1px solid #38bdf840}
+#resume-order h2{margin:0 0 10px;font-size:24px;line-height:1.15;color:var(--ink)}
+#resume-order p{margin:0 0 16px;color:var(--soft-ink);line-height:1.5;font-size:15px}
+#resume-order #resume-order-details{padding:13px 10px;background:var(--order-field);border:1px solid var(--edge);border-radius:13px;color:var(--ink);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#resume-order .resume-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+#resume-order button{min-height:48px;padding:12px;border-radius:13px;font-size:15px;font-weight:800}
+#resume-continue{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#06101f;border:0}
+#resume-cancel{background:var(--order-field);color:var(--ink);border:1px solid var(--edge)}
+#resume-order #resume-error{margin:12px 0 0;color:var(--error);font-size:13px}
+#resume-order button:disabled{opacity:.55;cursor:wait}
+@media(prefers-reduced-motion:reduce){#resume-order,#resume-order::backdrop{transition-duration:.01ms;transform:none}}

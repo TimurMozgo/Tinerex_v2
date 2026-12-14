@@ -309,7 +309,7 @@ function pagesAction_(action,p) {
     const all=pagesAllOrderRows_().map(pagesOrder_);
     const referrals=pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).filter(row=>String(row[3])===user.tg_id);
     const invited=referrals.length;
-    const orders=all.filter(order=>order.user_id===user.tg_id).reverse().slice(0,50);
+    const orders=all.filter(order=>order.user_id===user.tg_id && order.status!=='cancelled').reverse().slice(0,50);
     return {user,invited,referralEarned:pagesReferralTotal_(user.tg_id),referrals:referrals.slice(-50).reverse().map(row=>({tg_id:String(row[0]),username:String(row[1] || '').replace(/^'/,''),first_name:String(row[2] || '').replace(/^'/,''),photo_url:String(row[8] || ''),joined_at:row[4] instanceof Date ? row[4].toISOString() : String(row[4] || ''),bonus_credited:Boolean(Number(row[6])),referral_tinerex_tenths:Number(row[9])||0})),orders:orders.map(pagesPublicOrder_),rewardPending:orders.filter(order=>order.status==='completed' && order.cashback_rewarded && !order.cashback_revealed && order.cashback_florcoin_tenths>0).map(order=>({id:order.id,public_code:order.public_code,cashback_florcoin_tenths:order.cashback_florcoin_tenths}))};
   }
   if (action==='order') {
@@ -336,6 +336,17 @@ function pagesAction_(action,p) {
     sheet.appendRow(row);
     pagesEvent_(code,'created',user.tg_id,`${p.asset} ${p.uahAmount} UAH`);
     return {order:pagesPublicOrder_(pagesOrder_(row.map(String)))};
+  });
+  if (action==='cancel') return pagesLock_(()=>{
+    const found=pagesFindOrder_(p.code);
+    if(!found || found.order.user_id!==String(p.actorId)) throw new Error('order not found');
+    if(found.order.status==='cancelled') return {order:pagesPublicOrder_(found.order),already:true};
+    if(found.order.status!=='pending_payment' || found.order.receipt_file_id) throw new Error('Заявка уже отправлена на проверку. Отменить её нельзя.');
+    const now=new Date().toISOString();
+    found.sheet.getRange(found.rowNumber,12).setValue('cancelled');
+    found.sheet.getRange(found.rowNumber,16).setValue(now);
+    pagesEvent_(p.code,'cancelled',p.actorId,'Клиент отменил черновик');
+    return {order:pagesPublicOrder_({...found.order,status:'cancelled',updated_at:now})};
   });
   if (action==='paid') return pagesLock_(()=>{
     const found=pagesFindOrder_(p.code);

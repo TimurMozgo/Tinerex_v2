@@ -24,12 +24,12 @@
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="./styles.css?v=20261214-receipt-orders">
+  <link rel="stylesheet" href="./styles.css?v=20261214-resume-order">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="./case-audio.js" defer></script>
   <script src="./case-prize-icons.js?v=20261207a" defer></script>
   <script>window.TINEREX_API_BASE="https://tinerex-api.tinerex-tinellab.workers.dev";</script>
-  <script src="./app.js?v=20261214-receipt-orders" defer></script>
+  <script src="./app.js?v=20261214-resume-order" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -195,6 +195,14 @@
       <button id="tab-account" type="button"><span class="nav-orb"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="tab-caption">Кабинет</span></button>
     </nav>
   </main>
+  <dialog id="resume-order" class="hidden" aria-labelledby="resume-title" aria-describedby="resume-description">
+    <span class="resume-symbol" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7V3m0 4h4M5 7a8 8 0 1 1-1 9"/><path d="M12 8v5l3 2"/></svg></span>
+    <h2 id="resume-title">Продолжим покупку?</h2>
+    <p id="resume-description">У вас осталась незавершённая заявка. Хотите вернуться к оплате?</p>
+    <p id="resume-order-details"></p>
+    <div class="resume-actions"><button id="resume-continue" type="button" autofocus>Продолжить</button><button id="resume-cancel" type="button">Отменить</button></div>
+    <p id="resume-error" role="status" hidden></p>
+  </dialog>
   <dialog id="tab-tour" aria-labelledby="tour-title" aria-describedby="tour-text">
     <button id="tour-spot" type="button" tabindex="-1" aria-label="Продолжить обучение"></button>
     <div class="tour-tip">

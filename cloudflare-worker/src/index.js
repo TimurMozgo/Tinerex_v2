@@ -315,6 +315,8 @@ async function webApi(request,env,path) {
     if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error('Повторите создание заявки.');
     return sheet(env,'create',{...identity,requestId,asset,network,recipient,uahAmount,cryptoAmount:amount});
   }
+  const cancel=/^\/api\/orders\/(\d{6})\/cancel$/.exec(path);
+  if (cancel && request.method==='POST') return sheet(env,'cancel',{code:cancel[1],actorId:identity.user.id});
   const receipt=/^\/api\/orders\/(\d{6})\/receipt$/.exec(path);
   if (receipt && request.method==='POST') return receiveReceipt(request,env,identity,receipt[1]);
   const rewardSeen=/^\/api\/orders\/(\d{6})\/reward-seen$/.exec(path);
