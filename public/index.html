@@ -24,11 +24,11 @@
     .app-splash.is-error .app-splash-retry{display:block}
     @media(prefers-reduced-motion:reduce){.app-splash{transition-duration:.01ms}.app-splash-letter{animation:none;opacity:1;color:var(--letter-color)}}
   </style>
-  <link rel="stylesheet" href="/styles.css?v=20261213-checkout-headers">
+  <link rel="stylesheet" href="/styles.css?v=20261214-receipt-orders">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="/case-audio.js" defer></script>
   <script src="/case-prize-icons.js?v=20261207a" defer></script>
-  <script src="/app.js?v=20261213-checkout-headers" defer></script>
+  <script src="/app.js?v=20261214-receipt-orders" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -140,7 +140,7 @@
         <p class="checkout-label">Банковская карта</p>
         <button id="copy-card" class="bank-card" type="button" aria-label="Скопировать номер банковской карты"><span aria-hidden="true">)))</span><strong id="pay-card"></strong><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V4H4v13h2"/></svg></button>
         <label class="checkout-label" for="receipt">Прикрепить чек</label>
-        <div class="receipt-field"><label class="upload" for="receipt"><input id="receipt" type="file" accept="image/*"><img id="preview" class="preview hidden" alt="Миниатюра чека"><strong id="receipt-name">Выбрать изображение</strong></label><button id="clear-receipt" type="button" hidden aria-label="Удалить чек">×</button></div>
+        <div class="receipt-field"><label class="upload" for="receipt"><input id="receipt" type="file" accept="image/*" required><img id="preview" class="preview hidden" alt="Миниатюра чека"><strong id="receipt-name">Выбрать изображение</strong></label><button id="clear-receipt" type="button" hidden aria-label="Удалить чек">×</button></div>
         <small>Фото или скриншот · до 5 МБ</small>
         <button id="submit-receipt" class="primary" disabled type="button">Я оплатил</button>
         <button id="back-exchange" class="text-button" type="button">Вернуться к покупке</button>

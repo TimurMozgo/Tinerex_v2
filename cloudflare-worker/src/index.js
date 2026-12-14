@@ -333,6 +333,7 @@ async function isImage(file) {
 }
 async function receiveReceipt(request,env,identity,code) {
   const found=(await sheet(env,'order',{code,actorId:identity.user.id})).order;
+  if (found.status==='waiting_admin' && found.receipt_file_id) return {order:found,warning:''};
   if (found.status!=='pending_payment') throw new Error('Чек по этой заявке уже принят.');
   const form=await request.formData();
   const file=form.get('receipt');

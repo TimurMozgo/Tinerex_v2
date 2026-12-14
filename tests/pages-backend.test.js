@@ -15,6 +15,9 @@ function backend() {
         getLastRow:()=>rows.length,
         getMaxRows:()=>1000,
         setFrozenRows(){},
+        isSheetHidden(){return !!this.hidden;},
+        hideSheet(){this.hidden=true;},
+        deleteRow(number){rows.splice(number-1,1);},
         appendRow(row){rows.push([...row]);},
         getRange(start,column,height,width){
           if(typeof start==='string') throw new Error('Unexpected A1 range');
@@ -73,7 +76,8 @@ test('sheet is the source of truth and decisions are one-time',()=>{
   assert.match(created.data.order.public_code,/^\d{6}$/);
   assert.equal(created.data.order.uah_amount,100.5);
   assert.equal(call('create',input).data.order.public_code,created.data.order.public_code);
-  assert.equal(sheets.get('TinerEX Заявки').rows.length,2);
+  assert.equal(sheets.get('TinerEX Черновики').rows.length,2);
+  assert.equal(sheets.get('TinerEX Заявки').rows.length,1);
   const code=created.data.order.public_code;
   assert.equal(call('paid',{code,actorId:user.id,fileId:'photo-file-id'}).data.order.status,'waiting_admin');
   assert.equal(call('decision',{code,adminId:'6088315974',approved:false,reason:''}).ok,false);
@@ -95,13 +99,14 @@ test('numeric codes and Telegram IDs read from Google Sheets remain findable',()
   sheets.get('TinerEX Настройки').rows.find(row=>row[0]==='MY_BANK_CARD')[1]='1234567890123456';
   const input={user,requestId:'12345678-1234-4234-8234-123456789abc',asset:'STARS',network:'TELEGRAM',recipient:'@Tinellar',uahAmount:100,cryptoAmount:92};
   const created=call('create',input).data.order;
-  const orderRow=sheets.get('TinerEX Заявки').rows[1];
+  const orderRow=sheets.get('TinerEX Черновики').rows[1];
   orderRow[0]=Number(created.id);
   orderRow[2]=Number(user.id);
   sheets.get('TinerEX Пользователи').rows[1][0]=Number(user.id);
 
   assert.equal(call('create',input).data.order.id,created.id);
-  assert.equal(sheets.get('TinerEX Заявки').rows.length,2);
+  assert.equal(sheets.get('TinerEX Черновики').rows.length,2);
+  assert.equal(sheets.get('TinerEX Заявки').rows.length,1);
   assert.equal(call('bootstrap',{user}).data.orders[0].id,created.id);
   assert.equal(sheets.get('TinerEX Пользователи').rows.length,2);
   assert.equal(call('order',{code:created.id,actorId:user.id}).data.order.id,created.id);
@@ -273,4 +278,30 @@ test('reminder retries rate limits but never resends a blocked or ambiguous cycl
  assert.equal(call('case_reminder_check',retry).data.valid,true);
  call('case_reminder_settle',{...retry,status:'failed'});
  assert.equal(call('case_reminder_batch',{}).data.items.length,0);
+});
+
+test('only accepted receipts enter order sheet, draft survives retries and archive keeps old codes',()=>{
+ const {call,sheets}=backend(),user={id:123009};
+ call('bootstrap',{user});call('settings',{});
+ sheets.get('TinerEX Настройки').rows.find(row=>row[0]==='MY_BANK_CARD')[1]='1234567890123456';
+ const input={user,requestId:'99999999-aaaa-4999-8999-999999999999',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:100,cryptoAmount:92};
+ const created=call('create',input).data.order,code=created.public_code;
+ const draft=sheets.get('TinerEX Черновики'),main=sheets.get('TinerEX Заявки');
+ assert.equal(main.rows.length,1);assert.equal(draft.rows.length,2);assert.equal(draft.hidden,true);
+ assert.equal(call('paid',{code,actorId:user.id,fileId:''}).ok,false);
+ assert.equal(main.rows.length,1);
+ assert.equal(call('paid',{code,actorId:111,fileId:'photo'}).ok,false);
+ // Simulate an old pending-payment order in the main sheet.
+ main.rows.push(draft.rows[1]);draft.rows.splice(1,1);
+ assert.equal(call('archive_unpaid',{adminId:'111'}).ok,false);
+ assert.equal(call('archive_unpaid',{adminId:'6088315974'}).data.moved,1);
+ assert.equal(main.rows.length,1);assert.equal(draft.rows.length,2);
+ assert.equal(call('order',{code,actorId:user.id}).data.order.public_code,code);
+ assert.equal(call('paid',{code,actorId:user.id,fileId:'photo'}).data.order.status,'waiting_admin');
+ assert.equal(main.rows.length,2);assert.equal(draft.rows.length,1);
+ assert.equal(main.rows[1][12],'photo');
+ assert.equal(call('paid',{code,actorId:user.id,fileId:'photo'}).data.already,true);
+ assert.equal(main.rows.length,2);
+ assert.equal(call('create',input).data.order.status,'waiting_admin');
+ assert.equal(call('bootstrap',{user}).data.orders.length,1);
 });

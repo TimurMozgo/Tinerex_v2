@@ -166,11 +166,38 @@ function pagesOrder_(row) {
 }
 
 function pagesOrderSheet_() { return pagesSheet_('TinerEX Заявки',PAGES_ORDERS); }
+function pagesDraftSheet_() {
+  pagesOrderSheet_();
+  const sheet=pagesSheet_('TinerEX Черновики',PAGES_ORDERS);
+  if(!sheet.isSheetHidden()) sheet.hideSheet();
+  return sheet;
+}
+function pagesAllOrderRows_() {
+  const rows=new Map();
+  for(const sheet of [pagesOrderSheet_(),pagesDraftSheet_()]) {
+    for(const row of pagesRows_(sheet,PAGES_ORDERS.length)) if(row[0] && !rows.has(String(row[0]))) rows.set(String(row[0]),row);
+  }
+  return [...rows.values()].sort((a,b)=>Date.parse(String(a[14]))-Date.parse(String(b[14])));
+}
 function pagesFindOrder_(code) {
-  const sheet = pagesOrderSheet_();
-  const rows = pagesRows_(sheet,PAGES_ORDERS.length);
-  const index = rows.findIndex(row=>String(row[0])===String(code));
-  return index < 0 ? null : {sheet,rowNumber:index+2,order:pagesOrder_(rows[index])};
+  for(const [sheet,draft] of [[pagesOrderSheet_(),false],[pagesDraftSheet_(),true]]) {
+    const rows=pagesRows_(sheet,PAGES_ORDERS.length),index=rows.findIndex(row=>String(row[0])===String(code));
+    if(index>=0) return {sheet,draft,rowNumber:index+2,order:pagesOrder_(rows[index])};
+  }
+  return null;
+}
+function pagesArchiveUnpaid_() {
+  const source=pagesOrderSheet_(),target=pagesDraftSheet_();
+  const archived=new Set(pagesRows_(target,1).map(row=>String(row[0])));
+  const rows=pagesRows_(source,PAGES_ORDERS.length);
+  let moved=0;
+  for(let index=rows.length-1;index>=0;index--) {
+    const row=rows[index];
+    if(row[11]!=='pending_payment' || row[12]) continue;
+    if(!archived.has(String(row[0]))) {target.appendRow(row);archived.add(String(row[0]));SpreadsheetApp.flush();}
+    source.deleteRow(index+2);moved++;
+  }
+  return {moved};
 }
 function pagesEvent_(code,action,actor,description) {
   pagesSheet_('TinerEX События',PAGES_EVENTS).appendRow([new Date().toISOString(),String(code),action,String(actor),safeCell_(description || '')]);
@@ -252,6 +279,10 @@ function boxStatus_(id) {
 }
 
 function pagesAction_(action,p) {
+  if(action==='archive_unpaid') {
+    if(!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
+    return pagesLock_(()=>pagesArchiveUnpaid_());
+  }
   if(action.indexOf('case_reminder_')===0) return caseReminderAction_(action,p);
   if(action.indexOf('broadcast_')===0) return broadcastAction_(action,p);
   if (action==='admin_setting') return pagesLock_(()=>{
@@ -275,7 +306,7 @@ function pagesAction_(action,p) {
   }
   if (action==='bootstrap') {
     const user=pagesLock_(()=>pagesUser_(p.user,p.startParam));
-    const all=pagesRows_(pagesOrderSheet_(),PAGES_ORDERS.length).map(pagesOrder_);
+    const all=pagesAllOrderRows_().map(pagesOrder_);
     const referrals=pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).filter(row=>String(row[3])===user.tg_id);
     const invited=referrals.length;
     const orders=all.filter(order=>order.user_id===user.tg_id).reverse().slice(0,50);
@@ -290,12 +321,13 @@ function pagesAction_(action,p) {
     const user=pagesUser_(p.user,p.startParam);
     const requestId=String(p.requestId || '');
     if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error('invalid request');
-    const sheet=pagesOrderSheet_();
-    const existing=pagesRows_(sheet,PAGES_ORDERS.length).map(pagesOrder_).find(order=>order.request_id===requestId && order.user_id===user.tg_id);
+    const all=pagesAllOrderRows_();
+    const sheet=pagesDraftSheet_();
+    const existing=all.map(pagesOrder_).find(order=>order.request_id===requestId && order.user_id===user.tg_id);
     if (existing) return {order:pagesPublicOrder_(existing)};
     const settings=pagesSettings_();
     if (!/^\d{16,19}$/.test(String(settings.MY_BANK_CARD || '').replace(/\s/g,''))) throw new Error('bank card not set');
-    const codes=new Set(pagesRows_(sheet,1).map(row=>String(row[0])));
+    const codes=new Set(all.map(row=>String(row[0])));
     let code;
     do {code=String(Math.floor(100000+Math.random()*900000));} while(codes.has(code));
     const now=new Date().toISOString();
@@ -311,7 +343,13 @@ function pagesAction_(action,p) {
     if (found.order.status==='waiting_admin') return {order:found.order,already:true};
     if (found.order.status!=='pending_payment' || !String(p.fileId || '')) throw new Error('order not payable');
     const now=new Date().toISOString();
-    found.sheet.getRange(found.rowNumber,12,1,5).setValues([['waiting_admin',String(p.fileId),'',found.order.created_at,now]]);
+    if(found.draft) {
+      const row=found.sheet.getRange(found.rowNumber,1,1,PAGES_ORDERS.length).getValues()[0];
+      row[11]='waiting_admin';row[12]=String(p.fileId);row[15]=now;
+      pagesOrderSheet_().appendRow(row);
+      SpreadsheetApp.flush();
+      found.sheet.deleteRow(found.rowNumber);
+    } else found.sheet.getRange(found.rowNumber,12,1,5).setValues([['waiting_admin',String(p.fileId),'',found.order.created_at,now]]);
     pagesEvent_(p.code,'receipt_uploaded',p.actorId,'Чек отправлен в Telegram');
     return {order:{...found.order,status:'waiting_admin',receipt_file_id:String(p.fileId),updated_at:now}};
   });
