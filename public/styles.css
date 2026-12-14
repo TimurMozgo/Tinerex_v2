@@ -846,3 +846,19 @@ body.checkout :is(#stars-view,#crypto-view) .checkout-heading h1 {width:100%;tex
 #resume-order #resume-error{margin:12px 0 0;color:var(--error);font-size:13px}
 #resume-order button:disabled{opacity:.55;cursor:wait}
 @media(prefers-reduced-motion:reduce){#resume-order,#resume-order::backdrop{transition-duration:.01ms;transform:none}}
+/* Receipt picker: one full-width touch target, with theme-specific contrast. */
+body #payment .receipt-field{--receipt-bg:#19394e;--receipt-ink:#daf2ff;--receipt-edge:#4084a7;position:relative;display:block;width:100%;padding:0;border:1px solid var(--receipt-edge);border-radius:16px;background:var(--receipt-bg);box-shadow:inset 0 1px 0 #ffffff0d;overflow:hidden;transition:border-color .18s ease,background-color .18s ease}
+html[data-theme=light] body #payment .receipt-field{--receipt-bg:#e5f2fc;--receipt-ink:#164f77;--receipt-edge:#9ac5e4;box-shadow:inset 0 1px 0 #fff}
+body #payment .receipt-field .upload{position:relative;display:flex;width:100%;min-height:68px;align-items:center;justify-content:flex-start;flex-direction:row;gap:13px;margin:0;padding:16px 18px;border:0;border-radius:15px;background:transparent;color:var(--receipt-ink);box-shadow:none;line-height:1.35;cursor:pointer}
+body #payment .receipt-field .upload input{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0;cursor:pointer}
+body #payment #receipt-name{min-width:0;font-size:17px;font-weight:750;line-height:1.4;overflow-wrap:anywhere}
+body #payment .receipt-upload-icon{flex-shrink:0}
+body #payment .receipt-field:focus-within{outline:3px solid #38bdf855;outline-offset:3px;border-color:#38bdf8}
+body #payment .receipt-field.has-receipt .upload{padding-right:60px}
+body #payment .receipt-field.has-receipt .receipt-upload-icon{display:none}
+body #payment .receipt-field #preview{flex-shrink:0;width:44px;height:44px;margin:0;border-radius:9px;object-fit:cover}
+body #payment #clear-receipt{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:2;display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--receipt-edge);border-radius:12px;background:var(--receipt-bg);color:var(--receipt-ink);font-size:26px;line-height:1}
+body #payment #clear-receipt[hidden]{display:none}
+body #payment label.checkout-label[for=receipt]{font-size:16px;line-height:1.4;margin:20px 0 9px;color:var(--ink)}
+body #payment .receipt-field+small{display:block;margin:9px 2px 0;font-size:14px;line-height:1.45;color:var(--soft-ink)}
+@media(hover:hover){body #payment .receipt-field:hover{border-color:#38bdf8}}

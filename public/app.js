@@ -1022,6 +1022,7 @@ function resetReceipt() {
   $('preview').classList.add('hidden');
   $('receipt-name').textContent = 'Выбрать изображение';
   $('clear-receipt').hidden = true;
+  $('receipt').closest('.receipt-field').classList.remove('has-receipt');
   $('submit-receipt').disabled = true;
 }
 $('clear-receipt').onclick = resetReceipt;
@@ -1038,6 +1039,7 @@ $('receipt').addEventListener('change', () => {
   $('preview').classList.remove('hidden');
   $('receipt-name').textContent = file.name;
   $('clear-receipt').hidden = false;
+  $('receipt').closest('.receipt-field').classList.add('has-receipt');
   $('submit-receipt').disabled = false;
 });
 $('submit-receipt').addEventListener('click', async () => {
