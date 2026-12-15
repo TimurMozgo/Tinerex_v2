@@ -65,18 +65,20 @@ function openingHarness() {
   return {context,$,request,advance,click:()=>handlers['open-box:click'](),animations:()=>animations};
 }
 const result={opening:{box_id:'daily',prize_asset:'NIKO',prize_amount:'5'},status:{}};
-test('box animation starts before the response; fast response reveals the confirmed prize at three seconds',async()=>{
+test('box animation starts before the response and keeps the original prize reveal timing',async()=>{
   const h=openingHarness(),finished=h.click();
   assert.equal(h.animations(),1);assert.equal(h.$('box-player').classList.contains('hidden'),false);
   h.advance(100);h.request.resolve(result);await finished;
-  h.advance(2550);h.context.finishBoxAnimation();
-  h.advance(2999);assert.equal(h.$('box-result').classList.contains('hidden'),true);
-  h.advance(3000);assert.equal(h.$('box-result').classList.contains('hidden'),false);
+  h.advance(5899);assert.equal(h.$('box-reveal').classList.contains('hidden'),true);
+  h.advance(5900);h.context.finishBoxAnimation();
+  assert.equal(h.$('box-reveal').classList.contains('hidden'),false);
+  h.advance(7299);assert.equal(h.$('box-result').classList.contains('hidden'),true);
+  h.advance(7300);assert.equal(h.$('box-result').classList.contains('hidden'),false);
 });
 test('slow box response never fabricates a prize or restarts the animation',async()=>{
   const h=openingHarness(),finished=h.click();
-  h.advance(3000);h.context.finishBoxAnimation();
+  h.advance(5900);h.context.finishBoxAnimation();
   assert.equal(h.$('box-result').classList.contains('hidden'),true);
-  h.advance(11000);h.request.resolve(result);await finished;h.advance(11000);
+  h.advance(11000);h.request.resolve(result);await finished;h.advance(12400);
   assert.equal(h.animations(),1);assert.equal(h.$('box-result').classList.contains('hidden'),false);
 });

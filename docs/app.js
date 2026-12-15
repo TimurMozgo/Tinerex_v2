@@ -29,7 +29,6 @@ let previewUrl = null;
 let pendingQuote = null;
 let boxOpening = null;
 let boxActiveId = null;
-let boxClickedAt = 0;
 let boxAnimationFinished = false;
 let boxRevealTimer = null;
 let boxLoadTimer = null;
@@ -1126,13 +1125,13 @@ function prepareBoxScene() {
   $('box-player').classList.add('is-preparing');
   $('box-player').classList.remove('hidden');
   frame.classList.remove('hidden');
-  frame.src=`./cases/three/index.html?embed=1&coinReward=1&case=${index}&v=20261215-fast-opening`;
+  frame.src=`./cases/three/index.html?embed=1&coinReward=1&case=${index}&v=20261215-original-motion`;
 }
 $('open-box').addEventListener('click', async () => {
   const button=$('open-box'); if (button.disabled || boxRequestPending) return; boxRequestPending=true; button.disabled=true; button.textContent='Готовим открытие…';
   caseAudio.unlock();
   const requestId=crypto.randomUUID();
-  boxActiveId=selectedBoxId; boxClickedAt=performance.now(); boxAnimationFinished=false; boxOpening=null;
+  boxActiveId=selectedBoxId; boxAnimationFinished=false; boxOpening=null;
   $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); $('box-result').classList.remove('is-open');
   $('box-player').classList.remove('has-result','is-preparing');
   $('box-progress').textContent='Открываем бокс…'; $('box-progress').hidden=false;
@@ -1165,7 +1164,7 @@ function startBoxSceneIfReady() {
 function armBoxPlaybackTimeout() {
   clearTimeout(boxLoadTimer);
   if (!document.hidden && boxSceneStarted && !boxSceneFailed && $('box-reveal').classList.contains('hidden')) {
-    boxLoadTimer = setTimeout(playBoxFallback, 4200);
+    boxLoadTimer = setTimeout(playBoxFallback, 15000);
   }
 }
 document.addEventListener('visibilitychange', () => { if (boxSceneStarted) armBoxPlaybackTimeout(); });
@@ -1174,11 +1173,11 @@ function showBoxPrize() {
   clearTimeout(boxLoadTimer);
   if (!boxOpening) return;
   clearTimeout(boxRevealTimer);
+  $('box-progress').hidden=true;
+  $('box-reveal').classList.remove('hidden');
   boxRevealTimer=setTimeout(()=>{ if (boxOpening) {
-    $('box-progress').hidden=true;
-    $('box-reveal').classList.remove('hidden');
     $('box-player').classList.add('has-result'); showOverlay($('box-result'));
-  } },Math.max(0,3000-(performance.now()-boxClickedAt)));
+  } },1400);
 }
 function finishBoxAnimation() {
   $('box-progress').textContent='Подтверждаем приз…';
