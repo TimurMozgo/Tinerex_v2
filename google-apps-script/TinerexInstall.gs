@@ -112,8 +112,9 @@ function pagesSettings_() {
   const sheet = pagesSheet_('TinerEX Настройки',['Параметр','Значение']);
   const rows = pagesRows_(sheet,2);
   const defaults = [['USD_UAH_RATE','60'],['MY_BANK_CARD',''],['CASHBACK_PERCENT','2'],['ASSET_USD_DOGS','0.00002538'],['ASSET_USD_GRAM','0.897'],['ASSET_USD_TRUMP','0.873'],['ASSET_USD_DASH','33.12']];
-  for (const [key,value] of defaults) if (!rows.some(row=>row[0]===key)) sheet.appendRow([key,value]);
-  return Object.fromEntries(pagesRows_(sheet,2).map(row=>[row[0],row[1]]));
+  const saved=Object.fromEntries(rows.map(row=>[row[0],row[1]]));
+  for (const [key,value] of defaults) if (!(key in saved)) {sheet.appendRow([key,value]);saved[key]=value;}
+  return saved;
 }
 
 function pagesUser_(raw, startParam) {
@@ -259,14 +260,13 @@ function boxUser_(id) {
 }
 function boxOpening_(row) {return {id:String(row[0]),user_id:String(row[1]),box_id:String(row[3]),prize_asset:String(row[4]),prize_amount:boxAmount_(Number(row[5])),payment_method:String(row[6]),status:String(row[8]),created_at:row[9] instanceof Date ? row[9].toISOString() : String(row[9] || '')};}
 function boxWithdrawal_(row) {return {id:String(row[0]),user_id:String(row[1]),asset:String(row[2]),amount:boxAmount_(Number(row[3])),amount_units:Number(row[3]),payout_address:String(row[4]),status:String(row[5])};}
-function boxCode_(sheet) {
-  const codes=new Set(pagesRows_(sheet,1).map(row=>String(row[0])));
+function boxCode_(sheet,rows) {
+  const codes=new Set((rows || pagesRows_(sheet,1)).map(row=>String(row[0])));
   let code;do {code=String(Math.floor(100000+Math.random()*900000));} while(codes.has(code));
   return code;
 }
-function boxStatus_(id) {
+function boxStatus_(id,settings=boxSettings_()) {
   const user=boxUser_(id).row;
-  const settings=boxSettings_();
   const opened=pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length).filter(row=>String(row[1])===String(id));
   const allWithdrawals=pagesRows_(pagesSheet_('TinerEX Выводы бокса',BOX_WITHDRAWALS),BOX_WITHDRAWALS.length).filter(row=>String(row[1])===String(id));
   const prizeUnits=Object.fromEntries(BOX_ASSETS.map(asset=>[asset,opened.filter(row=>row[4]===asset).reduce((sum,row)=>sum+Number(row[5] || 0),0)-allWithdrawals.filter(row=>row[2]===asset && row[5]!=='rejected').reduce((sum,row)=>sum+Number(row[3] || 0),0)]));
@@ -398,9 +398,10 @@ function pagesAction_(action,p) {
     const id=String(p.user?.id || '');
     if (!/^\d{1,20}$/.test(id) || !BOX_IDS.includes(p.boxId) || !/^[0-9a-f-]{36}$/i.test(String(p.requestId || '')) || !Number.isInteger(p.roll) || p.roll<0 || p.roll>99) throw new Error('invalid box request');
     const openings=pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS);
-    const prior=pagesRows_(openings,BOX_OPENINGS.length).find(row=>String(row[1])===id && row[2]===p.requestId);
+    const rows=pagesRows_(openings,BOX_OPENINGS.length);
+    const prior=rows.find(row=>String(row[1])===id && row[2]===p.requestId);
     if (prior) return {opening:boxOpening_(prior),status:boxStatus_(id),replayed:true};
-    const status=boxStatus_(id),settings=boxSettings_(),now=Date.now();
+    const settings=boxSettings_(),status=boxStatus_(id,settings),now=Date.now();
     let method='tinerex',cost=0;
     if (p.boxId==='daily') {
       if (now>=status.next_free_at) method='free';
@@ -413,11 +414,18 @@ function pagesAction_(action,p) {
     const pool=settings.pools[p.boxId];let pick=p.roll;
     const prize=pool.find(item=>(pick-=item.weight)<0);
     if (!prize) throw new Error('invalid prize pool');
-    const units=boxUnits_(prize.amount),code=boxCode_(openings),created=new Date(now).toISOString();
+    const units=boxUnits_(prize.amount),code=boxCode_(openings,rows),created=new Date(now).toISOString();
     const row=[code,id,p.requestId,p.boxId,prize.asset,units,method,cost,'credited',created];
     openings.appendRow(row);
     pagesEvent_(code,'case_opened',id,`${p.boxId}: ${prize.amount} ${prize.asset}`);
-    return {opening:boxOpening_(row),status:boxStatus_(id)};
+    const opening=boxOpening_(row);
+    const updated={...status,server_now:now,
+      next_free_at:method==='free'?now+86400000:status.next_free_at,
+      bonus_opens:status.bonus_opens-(method==='referral'?1:0),
+      florcoin_balance_tenths:cost>0?pagesBalance_(id):status.florcoin_balance_tenths,
+      prize_balances:{...status.prize_balances,[prize.asset]:Number(boxAmount_(Math.round(Number(status.prize_balances[prize.asset] || 0)*1000000)+units))},
+      history:[opening,...status.history].slice(0,30)};
+    return {opening,status:updated};
   });
   if (action==='case_withdraw') return pagesLock_(()=>{
     const id=String(p.userId || ''),asset=String(p.asset || ''),address=String(p.address || '').trim();

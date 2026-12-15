@@ -323,3 +323,20 @@ test('a client can cancel only their unpaid draft, with receipt/cancellation rac
  assert.equal(call('cancel',{code:second,actorId:user.id}).ok,false);
  assert.equal(call('order',{code:second,actorId:user.id}).data.order.status,'waiting_admin');
 });
+
+test('fast opening response matches a fresh ledger read for each paid and free box',()=>{
+ const {call,sheets}=backend(),user={id:123011};
+ call('bootstrap',{user});call('settings',{});
+ const users=sheets.get('TinerEX Пользователи');users.rows.find(row=>String(row[0])===String(user.id))[5]=1000;
+ const requests=['11111111-aaaa-4111-8111-111111111111','22222222-aaaa-4222-8222-222222222222','33333333-aaaa-4333-8333-333333333333','44444444-aaaa-4444-8444-444444444444'];
+ for(const [index,boxId] of ['daily','spark','pulse','legend'].entries()) {
+  const result=call('case_open',{user,boxId,requestId:requests[index],roll:index*30});
+  assert.equal(result.ok,true,JSON.stringify(result));
+  const fresh=call('case_status',{userId:user.id}).data;
+  const withoutTime=({server_now,...rest})=>rest;
+  assert.deepEqual(withoutTime(result.data.status),withoutTime(fresh));
+  const replay=call('case_open',{user,boxId,requestId:requests[index],roll:99});
+  assert.equal(replay.data.opening.id,result.data.opening.id);
+  assert.deepEqual(withoutTime(replay.data.status),withoutTime(fresh));
+ }
+});

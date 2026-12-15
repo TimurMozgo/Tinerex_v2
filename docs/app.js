@@ -28,6 +28,9 @@ let resumeOrder = null;
 let previewUrl = null;
 let pendingQuote = null;
 let boxOpening = null;
+let boxActiveId = null;
+let boxClickedAt = 0;
+let boxAnimationFinished = false;
 let boxRevealTimer = null;
 let boxLoadTimer = null;
 let boxFallbackTimer = null;
@@ -314,6 +317,11 @@ function showPayment(order) {
   $('pay-card').textContent = order.card_number || state.card;
   showFlow('payment');
 }
+const draftCancellations=window.createDraftCancellationQueue({
+  storage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},
+  send:code=>api(`/orders/${code}/cancel`,{method:'POST'}),
+  onFailure:(code,error)=>{ notice(`Не удалось отменить заявку № ${code}: ${error.message}`,true); refresh().catch(()=>{}); }
+});
 function maybeShowResumeOrder() {
   const dialog=$('resume-order');
   if(dialog.open) return true;
@@ -337,19 +345,16 @@ $('resume-continue').addEventListener('click',()=>{
   if(!order) return;
   closeResumeOrder(()=>showPayment(order));
 });
-$('resume-cancel').addEventListener('click',async()=>{
+$('resume-cancel').addEventListener('click',()=>{
   if(!resumeOrder) return;
   const code=resumeOrder.id;
+  const userId=state.user.tg_id;
   $('resume-continue').disabled=true; $('resume-cancel').disabled=true;
-  $('resume-cancel').textContent='Отменяем…';
-  $('resume-error').hidden=true;
-  try {
-    await api(`/orders/${code}/cancel`,{method:'POST'});
-    state.orders=(state.orders || []).filter(order=>String(order.id)!==String(code));
-    renderHistory(state.orders);
-    closeResumeOrder(()=>{ notice('Заявка отменена'); showNextReward(); });
-  } catch(error) { $('resume-error').textContent=error.message; $('resume-error').hidden=false; }
-  finally { $('resume-continue').disabled=false; $('resume-cancel').disabled=false; $('resume-cancel').textContent='Отменить'; }
+  draftCancellations.add(userId,code);
+  state.orders=(state.orders || []).filter(order=>String(order.id)!==String(code));
+  renderHistory(state.orders);
+  closeResumeOrder(()=>{ $('resume-continue').disabled=false; $('resume-cancel').disabled=false; showNextReward(); });
+  draftCancellations.flush(userId);
 });
 function renderOrderStatus(order, warning = '') {
   const done = order.status === 'completed';
@@ -469,6 +474,8 @@ async function refresh(path = '/bootstrap', options) {
   if (nextState.caseDeferred && previousCase) nextState.case = previousCase;
   if (previousRates?.sellUsdUah > 0) { nextState.rates = previousRates; nextState.ratesDeferred = false; }
   state = nextState;
+  state.orders=(state.orders || []).filter(order=>order.status!=='pending_payment' || !draftCancellations.has(state.user.tg_id,order.id));
+  if(path==='/bootstrap') draftCancellations.flush(state.user.tg_id);
   if(path==='/bootstrap' && resumeCandidates===null) resumeCandidates=(state.orders || []).filter(order=>order.status==='pending_payment');
   renderAvailability(state.availability);
   $('minimum').textContent = fmt(state.minOrder, 0);
@@ -626,10 +633,18 @@ function openCaseSheet() {
   $('case-sheet-close').focus();
   renderCasePrizes();
   if(state?.case) renderCase(state.case);
+  prepareBoxScene();
 }
 function closeCaseSheet() {
   if ($('case-sheet').classList.contains('hidden')) return;
-  hideOverlay($('case-sheet'),()=>{document.body.classList.remove('sheet-open');caseSheetReturnFocus?.focus?.();});
+  hideOverlay($('case-sheet'),()=>{
+    document.body.classList.remove('sheet-open');caseSheetReturnFocus?.focus?.();
+    if(!boxRequestPending && !boxOpening) {
+      $('box-frame').src='about:blank'; $('box-frame').classList.add('hidden');
+      $('box-player').classList.add('hidden'); $('box-player').classList.remove('is-preparing');
+      boxSceneReady=false;
+    }
+  });
 }
 $('case-sheet-close').addEventListener('click',closeCaseSheet);
 $('case-sheet-backdrop').addEventListener('click',closeCaseSheet);
@@ -1101,18 +1116,29 @@ document.querySelectorAll('[data-box-id]').forEach(button => {
   });
   button.addEventListener('animationend', event => { if (event.animationName === 'box-spring') button.classList.remove('spring'); });
 });
+function prepareBoxScene() {
+  if(lowPowerMode || boxRequestPending) return;
+  const index=({daily:0,spark:1,pulse:2,legend:4}[selectedBoxId] ?? 0);
+  const frame=$('box-frame');
+  if(frame.dataset.preparedCase===String(index) && frame.getAttribute('src')!=='about:blank') return;
+  boxSceneReady=false; boxSceneFailed=false; boxSceneStarted=false;
+  frame.dataset.preparedCase=String(index);
+  $('box-player').classList.add('is-preparing');
+  $('box-player').classList.remove('hidden');
+  frame.classList.remove('hidden');
+  frame.src=`./cases/three/index.html?embed=1&coinReward=1&case=${index}&v=20261215-fast-opening`;
+}
 $('open-box').addEventListener('click', async () => {
   const button=$('open-box'); if (button.disabled || boxRequestPending) return; boxRequestPending=true; button.disabled=true; button.textContent='Готовим открытие…';
   caseAudio.unlock();
   const requestId=crypto.randomUUID();
-  if (!lowPowerMode) {
-    boxSceneReady=false; boxSceneFailed=false; boxSceneStarted=false;
-    $('box-player').classList.add('is-preparing');
-    $('box-player').classList.remove('hidden');
-    $('box-frame').classList.remove('hidden');
-    const index=({daily:0,spark:1,pulse:2,legend:4}[selectedBoxId] ?? 0);
-    $('box-frame').src=`./cases/three/index.html?embed=1&coinReward=1&case=${index}&v=20261207-stage`;
-  }
+  boxActiveId=selectedBoxId; boxClickedAt=performance.now(); boxAnimationFinished=false; boxOpening=null;
+  $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); $('box-result').classList.remove('is-open');
+  $('box-player').classList.remove('has-result','is-preparing');
+  $('box-progress').textContent='Открываем бокс…'; $('box-progress').hidden=false;
+  closeCaseSheet(); showOverlay($('box-player'));
+  if (!lowPowerMode && boxSceneReady && !boxSceneFailed) startBoxSceneIfReady();
+  else playBoxFallback();
   try {
     const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})});
     state.case=result.status; renderCase(result.status); button.disabled=true; button.textContent='Готовим открытие…';
@@ -1121,47 +1147,49 @@ $('open-box').addEventListener('click', async () => {
     $('box-reveal-prize').textContent=`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`;
     setBoxRevealPrize(result.opening.prize_asset);
     $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden');
-    $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden');
-    $('box-player').classList.remove('has-result'); $('box-fallback').classList.add('hidden');
-    if (lowPowerMode || boxSceneFailed) playBoxFallback();
-    else if (boxSceneReady) startBoxSceneIfReady();
-    else boxLoadTimer = setTimeout(playBoxFallback, 9000);
+    if(boxAnimationFinished) showBoxPrize();
   } catch(error) {
-    clearTimeout(boxLoadTimer); boxSceneFailed=true; boxOpening=null; boxRequestPending=false;
-    $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank';
-    $('box-player').classList.remove('is-preparing'); $('box-player').classList.add('hidden');
-    button.textContent='Испытать удачу'; notice(error.message,true); await refreshCase().catch(()=>{});
+    closeBox();
+    button.textContent='Испытать удачу'; notice(error.message,true); refreshCase().catch(()=>{});
   }
 });
 $('box-frame').addEventListener('load',()=>{ try { const style=$('box-frame').contentDocument.createElement('style'); style.textContent='#result{display:none!important}'; $('box-frame').contentDocument.head.append(style); } catch {} });
 function startBoxSceneIfReady() {
-  if (!boxOpening || !boxSceneReady || boxSceneStarted || boxSceneFailed) return;
+  if (!boxRequestPending || !boxSceneReady || boxSceneStarted || boxSceneFailed) return;
   boxSceneStarted=true; clearTimeout(boxLoadTimer);
   armBoxPlaybackTimeout();
   closeCaseSheet(); $('box-player').classList.remove('is-preparing'); showOverlay($('box-player'));
-  const index=({daily:0,spark:1,pulse:2,legend:4}[boxOpening.box_id] ?? 0);
-  requestAnimationFrame(()=>{ if(boxOpening && !$('box-frame').classList.contains('hidden')) $('box-frame').contentWindow.postMessage({type:'gacha-open',index,prizeId:'stars-1'},location.origin); });
+  const index=({daily:0,spark:1,pulse:2,legend:4}[boxActiveId] ?? 0);
+  requestAnimationFrame(()=>{ if(boxRequestPending && !$('box-frame').classList.contains('hidden')) $('box-frame').contentWindow.postMessage({type:'gacha-open',index,prizeId:'stars-1'},location.origin); });
 }
 function armBoxPlaybackTimeout() {
   clearTimeout(boxLoadTimer);
   if (!document.hidden && boxSceneStarted && !boxSceneFailed && $('box-reveal').classList.contains('hidden')) {
-    boxLoadTimer = setTimeout(playBoxFallback, 15000);
+    boxLoadTimer = setTimeout(playBoxFallback, 4200);
   }
 }
 document.addEventListener('visibilitychange', () => { if (boxSceneStarted) armBoxPlaybackTimeout(); });
 function showBoxPrize() {
-  if (!boxOpening) return;
+  boxAnimationFinished=true;
   clearTimeout(boxLoadTimer);
-  $('box-reveal').classList.remove('hidden');
+  if (!boxOpening) return;
   clearTimeout(boxRevealTimer);
-  boxRevealTimer=setTimeout(()=>{ if (boxOpening) { $('box-player').classList.add('has-result'); showOverlay($('box-result')); } },1400);
+  boxRevealTimer=setTimeout(()=>{ if (boxOpening) {
+    $('box-progress').hidden=true;
+    $('box-reveal').classList.remove('hidden');
+    $('box-player').classList.add('has-result'); showOverlay($('box-result'));
+  } },Math.max(0,3000-(performance.now()-boxClickedAt)));
+}
+function finishBoxAnimation() {
+  $('box-progress').textContent='Подтверждаем приз…';
+  showBoxPrize();
 }
 function playBoxFallback() {
-  if (!boxOpening || !$('box-reveal').classList.contains('hidden') || !$('box-fallback').classList.contains('hidden')) return;
+  if (!boxRequestPending || !$('box-reveal').classList.contains('hidden') || !$('box-fallback').classList.contains('hidden')) return;
   clearTimeout(boxLoadTimer); boxSceneFailed=true;
   $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank';
   $('box-player').classList.remove('is-preparing');
-  const art = ({daily:'spark-white',spark:'spark',pulse:'pulse',legend:'legend'}[boxOpening.box_id] || 'spark-white');
+  const art = ({daily:'spark-white',spark:'spark',pulse:'pulse',legend:'legend'}[boxActiveId] || 'spark-white');
   const imageUrl = new URL(`./cases/cards/${art}-front.jpg`, document.baseURI);
   $('box-fallback').style.setProperty('--chest-image', `url("${imageUrl.href}")`);
   $('box-fallback').classList.remove('hidden');
@@ -1170,7 +1198,7 @@ function playBoxFallback() {
   clearTimeout(boxFallbackTimer);
   boxFallbackTimer = setTimeout(() => {
     caseAudio.cue('burst');
-    boxFallbackTimer = setTimeout(() => { caseAudio.cue('prize'); showBoxPrize(); }, reducedMotion.matches ? 120 : 850);
+    boxFallbackTimer = setTimeout(() => { caseAudio.cue('prize'); finishBoxAnimation(); }, reducedMotion.matches ? 120 : 850);
   }, reducedMotion.matches ? 180 : 1700);
 }
 window.addEventListener('message',event=>{
@@ -1178,8 +1206,8 @@ window.addEventListener('message',event=>{
   if(event.data?.type==='gacha-ready') { boxSceneReady=true; startBoxSceneIfReady(); }
   if(event.data?.type==='gacha-audio') caseAudio.cue(event.data.cue, event.data.index);
   if(event.data?.type==='gacha-audio' && event.data.cue==='burst') armBoxPlaybackTimeout();
-  if(event.data?.type==='gacha-audio' && event.data.cue==='prize') showBoxPrize();
-  if(event.data?.type==='gacha-error') { boxSceneFailed=true; if(boxOpening) playBoxFallback(); }
+  if(event.data?.type==='gacha-audio' && event.data.cue==='prize') finishBoxAnimation();
+  if(event.data?.type==='gacha-error') { boxSceneFailed=true; if(boxRequestPending) playBoxFallback(); }
 });
 function closeBox(){ caseAudio.stop(); clearTimeout(boxRevealTimer); clearTimeout(boxLoadTimer); clearTimeout(boxFallbackTimer); boxOpening=null; boxRequestPending=false; boxSceneReady=false; boxSceneFailed=false; boxSceneStarted=false; if(state?.case) renderCase(state.case); hideOverlay($('box-player'),()=>{ $('box-player').classList.remove('is-preparing','has-result'); $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); $('box-result').classList.remove('is-open'); $('box-fallback').classList.add('hidden'); $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank'; showNextReward(); }); }
 $('box-sound').addEventListener('click',()=>{ boxMuted=!boxMuted; caseAudio.setMuted(boxMuted); caseAudio.unlock(); $('box-sound').setAttribute('aria-pressed',String(!boxMuted)); $('box-sound').setAttribute('aria-label',boxMuted?'Включить звук':'Выключить звук'); try { localStorage.setItem('tinerex-box-muted',boxMuted?'1':'0'); } catch {} });

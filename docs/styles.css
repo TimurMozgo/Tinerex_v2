@@ -862,3 +862,5 @@ body #payment #clear-receipt[hidden]{display:none}
 body #payment label.checkout-label[for=receipt]{font-size:16px;line-height:1.4;margin:20px 0 9px;color:var(--ink)}
 body #payment .receipt-field+small{display:block;margin:9px 2px 0;font-size:14px;line-height:1.45;color:var(--soft-ink)}
 @media(hover:hover){body #payment .receipt-field:hover{border-color:#38bdf8}}
+#box-progress{position:absolute;left:24px;right:24px;bottom:max(32px,env(safe-area-inset-bottom));margin:0;text-align:center;color:#c8def1;font-size:15px;font-weight:650;line-height:1.45;pointer-events:none;z-index:2}
+#box-progress[hidden]{display:none}

@@ -19,6 +19,7 @@ css = css.replaceAll("url('/cases/", "url('./cases/");
 css = css.replace(/[ \t]+$/gm, '').replace(/\n+$/, '\n');
 await writeFile(path.join(output, 'styles.css'), css);
 await copyFile(path.join(source, 'app.js'), path.join(output, 'app.js'));
+await copyFile(path.join(source, 'draft-cancellations.js'), path.join(output, 'draft-cancellations.js'));
 await copyFile(path.join(source, 'case-audio.js'), path.join(output, 'case-audio.js'));
 await copyFile(path.join(source, 'case-prize-icons.js'), path.join(output, 'case-prize-icons.js'));
 await cp(path.join(source, 'assets', 'winter'), path.join(output, 'assets', 'winter'), { recursive: true, force: true });

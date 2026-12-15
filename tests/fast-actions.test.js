@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import crypto from 'node:crypto';
+
+const app=fs.readFileSync('public/app.js','utf8');
+function queueFactory() {
+  const context={}; vm.createContext(context);
+  vm.runInContext(fs.readFileSync('public/draft-cancellations.js','utf8'),context);
+  return context.createDraftCancellationQueue;
+}
+const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
+const memory=()=>{const data=new Map();return {getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)};};
+
+test('cancellation intent survives reload and a network failure, with one request in flight',async()=>{
+  const storage=memory(),pending=deferred();let calls=0;
+  const create=queueFactory();
+  const queue=create({storage,send:()=>{calls++;return pending.promise;}});
+  queue.add('1','123456');
+  assert.equal(queue.has('1','123456'),true);
+  const flush=queue.flush('1');assert.equal(queue.flush('1'),flush);
+  await Promise.resolve();assert.equal(calls,1);
+  pending.reject(new TypeError('offline'));await flush;
+  let retried=0;
+  const restored=create({storage,send:async()=>{retried++;}});
+  assert.equal(restored.has('1','123456'),true);
+  assert.equal(restored.has('2','123456'),false);
+  await restored.flush('1');assert.equal(retried,1);
+  assert.equal(restored.has('1','123456'),true); // Hide stale responses already in flight.
+  assert.equal(create({storage,send:async()=>{}}).has('1','123456'),false);
+});
+
+test('cancel click closes the prompt before the server has replied',()=>{
+  const handlers={},elements=new Map(),pending=deferred();let closed=false,queued=false;
+  const $=id=>{if(!elements.has(id))elements.set(id,{addEventListener:(name,fn)=>handlers[name]=fn});return elements.get(id);};
+  const context={$,resumeOrder:{id:'123456'},state:{user:{tg_id:'1'},orders:[{id:'123456'}]},
+    draftCancellations:{add(){queued=true;},flush(){return pending.promise;}},
+    renderHistory(){},closeResumeOrder(){closed=true;},showNextReward(){}};
+  vm.createContext(context);
+  vm.runInContext(app.slice(app.indexOf("$('resume-cancel').addEventListener"),app.indexOf('function renderOrderStatus')),context);
+  handlers.click();
+  assert.equal(closed,true);assert.equal(queued,true);assert.equal(context.state.orders.length,0);
+});
+
+function openingHarness() {
+  const handlers={},elements=new Map(),timers=new Map(),request=deferred();let clock=0,timerId=0,animations=0;
+  function $(id){
+    if(!elements.has(id)){
+      const classes=new Set(['hidden']);
+      elements.set(id,{disabled:false,dataset:{},classList:{add:(...items)=>items.forEach(item=>classes.add(item)),remove:(...items)=>items.forEach(item=>classes.delete(item)),contains:item=>classes.has(item)},addEventListener:(event,fn)=>handlers[id+':'+event]=fn});
+    }
+    return elements.get(id);
+  }
+  const context={$,crypto,performance:{now:()=>clock},boxRequestPending:false,boxActiveId:null,boxClickedAt:0,boxAnimationFinished:false,boxOpening:null,
+    selectedBoxId:'daily',boxSceneReady:false,boxSceneFailed:false,boxSceneStarted:false,lowPowerMode:true,boxLoadTimer:null,boxRevealTimer:null,
+    caseAudio:{unlock(){}},state:{},closeCaseSheet(){},showOverlay:el=>el.classList.remove('hidden'),
+    playBoxFallback(){animations++;},startBoxSceneIfReady(){animations++;},api:()=>request.promise,
+    renderCase(){},prizeAmount:String,setBoxRevealPrize(){},closeBox(){context.boxOpening=null;context.boxRequestPending=false;},notice(){},refreshCase:async()=>{},
+    setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,at:clock+ms});return timerId;},clearTimeout:id=>timers.delete(id)};
+  vm.createContext(context);
+  vm.runInContext(app.slice(app.indexOf("$('open-box').addEventListener"),app.indexOf("$('box-frame').addEventListener")),context);
+  vm.runInContext(app.slice(app.indexOf('function showBoxPrize()'),app.indexOf('function playBoxFallback()')),context);
+  function advance(now){clock=now;for(const [id,timer]of [...timers])if(timer.at<=clock){timers.delete(id);timer.fn();}}
+  return {context,$,request,advance,click:()=>handlers['open-box:click'](),animations:()=>animations};
+}
+const result={opening:{box_id:'daily',prize_asset:'NIKO',prize_amount:'5'},status:{}};
+test('box animation starts before the response; fast response reveals the confirmed prize at three seconds',async()=>{
+  const h=openingHarness(),finished=h.click();
+  assert.equal(h.animations(),1);assert.equal(h.$('box-player').classList.contains('hidden'),false);
+  h.advance(100);h.request.resolve(result);await finished;
+  h.advance(2550);h.context.finishBoxAnimation();
+  h.advance(2999);assert.equal(h.$('box-result').classList.contains('hidden'),true);
+  h.advance(3000);assert.equal(h.$('box-result').classList.contains('hidden'),false);
+});
+test('slow box response never fabricates a prize or restarts the animation',async()=>{
+  const h=openingHarness(),finished=h.click();
+  h.advance(3000);h.context.finishBoxAnimation();
+  assert.equal(h.$('box-result').classList.contains('hidden'),true);
+  h.advance(11000);h.request.resolve(result);await finished;h.advance(11000);
+  assert.equal(h.animations(),1);assert.equal(h.$('box-result').classList.contains('hidden'),false);
+});
