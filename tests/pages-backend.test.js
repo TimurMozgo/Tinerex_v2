@@ -156,16 +156,19 @@ test('live box ledger spends Tinerex once, enforces daily cooldown, and reserves
   const {call,sheets}=backend();
   const user={id:777001,username:'box_owner',first_name:'Box'};
   call('bootstrap',{user});call('settings',{});
+  call('case_status',{userId:user.id});
+  sheets.get('TinerEX Открытия бокса').rows.push(['100001',String(user.id),'legacy-opening','spark','NIKO',10000000,'legacy',0,'credited','2026-01-01T00:00:00.000Z']);
   sheets.get('TinerEX Настройки').rows.find(row=>row[0]==='MY_BANK_CARD')[1]='1234567890123456';
   const order=call('create',{user,requestId:'cccccccc-cccc-4ccc-cccc-cccccccccccc',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:1000,cryptoAmount:925}).data.order;
   call('paid',{code:order.public_code,actorId:user.id,fileId:'photo'});
   call('decision',{code:order.public_code,adminId:'6088315974',approved:true});
   assert.equal(call('case_status',{userId:user.id}).data.florcoin_balance_tenths,2000);
   const first=call('case_open',{user,boxId:'daily',requestId:'dddddddd-dddd-4ddd-dddd-dddddddddddd',roll:0});
-  assert.equal(first.data.opening.prize_asset,'NIKO');
+  assert.equal(first.data.opening.prize_asset,'GRAM');
+  assert.equal(first.data.opening.prize_amount,'0.0001');
   assert.match(first.data.opening.created_at,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
   assert.equal(first.data.opening.payment_method,'free');
-  assert.equal(first.data.status.prize_balances.NIKO,5);
+  assert.equal(first.data.status.prize_balances.NIKO,10);
   assert.equal(call('case_open',{user,boxId:'daily',requestId:'eeeeeeee-eeee-4eee-eeee-eeeeeeeeeeee',roll:0}).ok,false);
   const paid=call('case_open',{user,boxId:'spark',requestId:'ffffffff-ffff-4fff-ffff-ffffffffffff',roll:0});
   assert.equal(paid.data.opening.payment_method,'tinerex');
@@ -175,7 +178,7 @@ test('live box ledger spends Tinerex once, enforces daily cooldown, and reserves
   const secondOrder=call('create',{user,requestId:'33333333-3333-4333-8333-333333333333',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:1000,cryptoAmount:925}).data.order;
   call('paid',{code:secondOrder.public_code,actorId:user.id,fileId:'photo-2'});
   call('decision',{code:secondOrder.public_code,adminId:'6088315974',approved:true});
-  assert.equal(call('case_open',{user,boxId:'pulse',requestId:'44444444-4444-4444-8444-444444444444',roll:50}).data.opening.prize_asset,'DOGS');
+  assert.equal(call('case_open',{user,boxId:'pulse',requestId:'44444444-4444-4444-8444-444444444444',roll:50}).data.opening.prize_asset,'GRAM');
   assert.equal(call('case_open',{user,boxId:'legend',requestId:'55555555-5555-4555-8555-555555555555',roll:99}).data.opening.prize_asset,'GRAM');
   assert.equal(call('case_status',{userId:user.id}).data.florcoin_balance_tenths,0);
   assert.equal(call('case_minimums',{adminId:'6088315974',minimums:{NIKO:'5',DOGS:'1',GRAM:'0.001'}}).ok,true);
@@ -339,4 +342,29 @@ test('fast opening response matches a fresh ledger read for each paid and free b
   assert.equal(replay.data.opening.id,result.data.opening.id);
   assert.deepEqual(withoutTime(replay.data.status),withoutTime(fresh));
  }
+});
+
+test('all new boxes award only tiny GRAM amounts while old pools and rewards remain intact',()=>{
+ const {call,sheets}=backend(),adminId='6088315974';
+ call('settings',{});
+ sheets.get('TinerEX Настройки').rows.push(['CASE_POOL_DAILY',JSON.stringify([{asset:'NIKO',amount:'5',weight:45},{asset:'DOGS',amount:'1',weight:40},{asset:'GRAM',amount:'0.001',weight:15}])]);
+ const config=call('case_admin',{adminId}).data;
+ for(const pool of Object.values(config.pools)) {
+  assert.equal(pool.length,3);assert.equal(pool.reduce((sum,item)=>sum+item.weight,0),100);
+  assert.ok(pool.every(item=>item.asset==='GRAM' && Number(item.amount)>=0.0001 && Number(item.amount)<=0.001));
+ }
+ assert.ok(sheets.get('TinerEX Настройки').rows.some(row=>row[0]==='CASE_POOL_DAILY'));
+ for(const boxId of ['daily','spark','pulse','legend']) for(const [index,roll]of [0,79,80,94,95,99].entries()) {
+  const user={id:880000+['daily','spark','pulse','legend'].indexOf(boxId)*10+index};
+  call('bootstrap',{user});sheets.get('TinerEX Пользователи').rows.find(row=>String(row[0])===String(user.id))[5]=1000;
+  const result=call('case_open',{user,boxId,requestId:crypto.randomUUID(),roll});
+  assert.equal(result.ok,true,JSON.stringify(result));
+  assert.equal(result.data.opening.prize_asset,'GRAM');
+  assert.equal(result.data.opening.prize_amount,roll<80?'0.0001':roll<95?'0.0005':'0.001');
+ }
+ const pool=config.pools.daily;
+ assert.equal(call('case_prizes',{adminId,boxId:'daily',prizes:pool.map((item,index)=>index?item:{...item,asset:'NIKO'})}).ok,false);
+ assert.equal(call('case_prizes',{adminId,boxId:'daily',prizes:pool.map((item,index)=>index?item:{...item,asset:'GIFT_ROCKET'})}).ok,false);
+ assert.equal(call('case_prizes',{adminId,boxId:'daily',prizes:pool.map((item,index)=>index?item:{...item,amount:'0.01'})}).ok,false);
+ assert.equal(call('case_prizes',{adminId,boxId:'daily',prizes:pool}).ok,true);
 });

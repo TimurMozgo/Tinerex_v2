@@ -68,12 +68,16 @@ function readCachedRates() {
 const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда' };
 const paidBoxIds = ['spark','pulse','legend'];
 const prizeAssets = ['NIKO','DOGS','GRAM'];
+const activePrizeAssets = ['GRAM'];
 const prizeIcons = window.TINEREX_PRIZE_ICONS || {};
-// Every server-side box pool contains exactly one NIKO, DOGS and GRAM entry.
-// The showcase can render these assets immediately without querying Google Sheets.
-const casePrizePools = Object.fromEntries(Object.keys(boxNames).map(id=>[id,prizeAssets.map(asset=>({asset}))]));
+// Render the active prize immediately; historical balances retain their original assets.
+const casePrizePools = Object.fromEntries(Object.keys(boxNames).map(id=>[id,activePrizeAssets.map(asset=>({asset}))]));
+const upcomingGifts = [
+  ['rocket','Ракета'],['cake','Торт'],['champagne','Шампанское'],['bear','Медведь'],
+  ['diamond','Бриллиант'],['heart','Сердце'],['ring','Кольцо']
+];
 const prizeAmount = value => Number(value || 0).toLocaleString('ru-RU',{maximumFractionDigits:6});
-function setBoxRevealPrize(asset) { const image=$('box-reveal-coin-image'); image.src=prizeIcons[asset] || prizeIcons.NIKO; image.alt=`Монета ${asset}`; }
+function setBoxRevealPrize(asset) { const image=$('box-reveal-coin-image'); image.src=prizeIcons[asset] || prizeIcons.GRAM; image.alt=`Монета ${asset}`; }
 const prizeDate = value => { const date=new Date(value); if (!value || Number.isNaN(date.getTime())) return null; const parts=Object.fromEntries(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(date).map(part=>[part.type,part.value])); return `${parts.day}.${parts.month}.${parts.year} (${parts.hour}:${parts.minute})`; };
 function parseUah(raw) { const cleaned = raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,2})?$/.test(cleaned)) return null; const value = Number(cleaned.replace(',','.')); return Number.isFinite(value) && value > 0 && value <= 10000000 ? value : null; }
 function parseCoins(raw) { const cleaned=raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,8})?$/.test(cleaned)) return null; const value=Number(cleaned.replace(',','.')); return Number.isFinite(value) && value>0 && value<=10000000000 ? value : null; }
@@ -109,7 +113,7 @@ function setupAccountSheets() {
   }
 }
 function openAccountSheet(name) {
-  const titles={bonuses:'Бонусы из боксов',referrals:'Рефералы',history:'История заявок',winnings:'Мои выигрыши'};
+  const titles={bonuses:'Баланс криптовалюты',referrals:'Рефералы',history:'История заявок',winnings:'Мои выигрыши'};
   if (!titles[name]) return;
   accountSheetReturnFocus=document.activeElement;
   $('account-sheet-title').textContent=titles[name];
@@ -542,6 +546,7 @@ function renderPrizeBalances(data) {
   const host = $('prize-balances'); host.replaceChildren();
   for (const asset of prizeAssets) {
     const balance = Number(data.prize_balances?.[asset] || 0);
+    if(asset!=='GRAM' && balance<=0) continue;
     const minimum = Number(data.case_minimums?.[asset] || 0);
     const card = document.createElement('div'); card.className = `prize-balance prize-${asset.toLowerCase()}`;
     const top = document.createElement('div'); top.className = 'prize-balance-top';
@@ -623,6 +628,18 @@ function renderCasePrizes() {
     description.append(name);
     row.append(icon,description); host.append(row);
   }
+  const heading=document.createElement('div'); heading.className='upcoming-gifts-heading';
+  const title=document.createElement('h3'); title.textContent='Подарки — скоро';
+  const note=document.createElement('p'); note.textContent='Пока не участвуют в розыгрыше'; heading.append(title,note);
+  const grid=document.createElement('div'); grid.className='upcoming-gifts';
+  for(const [id,name] of upcomingGifts) {
+    const card=document.createElement('div'); card.className='upcoming-gift';
+    const image=document.createElement('img'); image.src=`./assets/gifts/${id}.webp`; image.alt=''; image.width=90; image.height=90; image.loading='lazy'; image.decoding='async';
+    const label=document.createElement('strong'); label.textContent=name;
+    const badge=document.createElement('span'); badge.textContent='Скоро';
+    card.append(image,label,badge);grid.append(card);
+  }
+  host.append(heading,grid);
 }
 let caseSheetReturnFocus=null;
 function openCaseSheet() {
@@ -725,8 +742,8 @@ function renderAdminCasePrizes(pools) {
       for (let index = 0; index < 3; index++) {
         const row = document.createElement('div'); row.className = 'admin-prize-row';
         const asset = document.createElement('select'); asset.setAttribute('aria-label', `Актив приза ${index + 1} — ${name}`); asset.dataset.field = 'asset';
-        for (const value of prizeAssets) { const option = document.createElement('option'); option.value = value; option.textContent = value; asset.append(option); }
-        const amount = document.createElement('input'); amount.type = 'number'; amount.min = '0.000001'; amount.step = '0.000001'; amount.inputMode = 'decimal'; amount.placeholder = 'Количество'; amount.setAttribute('aria-label', `Количество приза ${index + 1} — ${name}`); amount.dataset.field = 'amount';
+        for (const value of activePrizeAssets) { const option = document.createElement('option'); option.value = value; option.textContent = value; asset.append(option); }
+        const amount = document.createElement('input'); amount.type = 'number'; amount.min = '0.0001'; amount.max = '0.001'; amount.step = '0.000001'; amount.inputMode = 'decimal'; amount.placeholder = 'Количество'; amount.setAttribute('aria-label', `Количество приза ${index + 1} — ${name}`); amount.dataset.field = 'amount';
         const weight = document.createElement('input'); weight.type = 'number'; weight.min = '1'; weight.max = '100'; weight.step = '1'; weight.inputMode = 'numeric'; weight.placeholder = 'Шанс %'; weight.setAttribute('aria-label', `Шанс приза ${index + 1} — ${name}`); weight.dataset.field = 'weight';
         row.append(asset,amount,weight); row.addEventListener('input',()=>{card.dataset.dirty='true';}); card.append(row);
       }

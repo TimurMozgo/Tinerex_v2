@@ -1,0 +1,51 @@
+[
+  {
+    "id": "rocket",
+    "name": "Ракета",
+    "telegram_gift_id": "5170564780938756245",
+    "image": "./assets/gifts/rocket.webp",
+    "available": false
+  },
+  {
+    "id": "cake",
+    "name": "Торт",
+    "telegram_gift_id": "5170144170496491616",
+    "image": "./assets/gifts/cake.webp",
+    "available": false
+  },
+  {
+    "id": "champagne",
+    "name": "Шампанское",
+    "telegram_gift_id": "6028601630662853006",
+    "image": "./assets/gifts/champagne.webp",
+    "available": false
+  },
+  {
+    "id": "bear",
+    "name": "Медведь",
+    "telegram_gift_id": "5170233102089322756",
+    "image": "./assets/gifts/bear.webp",
+    "available": false
+  },
+  {
+    "id": "diamond",
+    "name": "Бриллиант",
+    "telegram_gift_id": "5170521118301225164",
+    "image": "./assets/gifts/diamond.webp",
+    "available": false
+  },
+  {
+    "id": "heart",
+    "name": "Сердце",
+    "telegram_gift_id": "5170145012310081615",
+    "image": "./assets/gifts/heart.webp",
+    "available": false
+  },
+  {
+    "id": "ring",
+    "name": "Кольцо",
+    "telegram_gift_id": "5170690322832818290",
+    "image": "./assets/gifts/ring.webp",
+    "available": false
+  }
+]

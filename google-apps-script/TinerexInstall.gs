@@ -217,12 +217,11 @@ const BOX_IDS = ['daily','spark','pulse','legend'];
 const BOX_ASSETS = ['NIKO','DOGS','GRAM'];
 const BOX_OPENINGS = ['ID','Telegram ID','Request ID','Бокс','Приз','Количество микроединиц','Способ','Стоимость Tinerex (десятые)','Статус','Создан UTC'];
 const BOX_WITHDRAWALS = ['ID','Telegram ID','Актив','Количество микроединиц','TON адрес','Статус','Создан UTC','Обновлен UTC'];
-const BOX_DEFAULT_POOLS = {
-  daily:[{asset:'NIKO',amount:'5',weight:45},{asset:'DOGS',amount:'1',weight:40},{asset:'GRAM',amount:'0.001',weight:15}],
-  spark:[{asset:'NIKO',amount:'5',weight:45},{asset:'DOGS',amount:'1',weight:40},{asset:'GRAM',amount:'0.001',weight:15}],
-  pulse:[{asset:'NIKO',amount:'20',weight:40},{asset:'DOGS',amount:'5',weight:40},{asset:'GRAM',amount:'0.005',weight:20}],
-  legend:[{asset:'NIKO',amount:'100',weight:35},{asset:'DOGS',amount:'20',weight:40},{asset:'GRAM',amount:'0.02',weight:25}]
-};
+const BOX_DEFAULT_POOLS = Object.fromEntries(BOX_IDS.map(id=>[id,[
+  {asset:'GRAM',amount:'0.0001',weight:80},
+  {asset:'GRAM',amount:'0.0005',weight:15},
+  {asset:'GRAM',amount:'0.001',weight:5}
+]]));
 function boxUnits_(value) {
   const match=/^(\d+)(?:\.(\d{1,6}))?$/.exec(String(value));
   if (!match) return 0;
@@ -232,18 +231,18 @@ function boxUnits_(value) {
 function boxAmount_(units) { return `${Math.floor(units/1000000)}.${String(units%1000000).padStart(6,'0')}`.replace(/\.?0+$/,''); }
 function boxPool_(value) {
   const pool=typeof value==='string' ? JSON.parse(value) : value;
-  if (!Array.isArray(pool) || pool.length!==3 || new Set(pool.map(item=>item.asset)).size!==3 || pool.some(item=>!BOX_ASSETS.includes(item.asset) || !boxUnits_(item.amount) || !Number.isInteger(Number(item.weight)) || Number(item.weight)<1 || Number(item.weight)>100) || pool.reduce((sum,item)=>sum+Number(item.weight),0)!==100) throw new Error('invalid prize pool');
+  if (!Array.isArray(pool) || pool.length!==3 || pool.some(item=>item.asset!=='GRAM' || boxUnits_(item.amount)<100 || boxUnits_(item.amount)>1000 || !Number.isInteger(Number(item.weight)) || Number(item.weight)<1 || Number(item.weight)>100) || pool.reduce((sum,item)=>sum+Number(item.weight),0)!==100) throw new Error('Настройте три приза GRAM от 0.0001 до 0.001 с суммой шансов 100%.');
   return pool.map(item=>({asset:item.asset,amount:boxAmount_(boxUnits_(item.amount)),weight:Number(item.weight)}));
 }
 function boxSettings_() {
   const sheet=pagesSheet_('TinerEX Настройки',['Параметр','Значение']);
   const saved=pagesSettings_();
   const defaults={CASE_COST_SPARK:'50',CASE_COST_PULSE:'100',CASE_COST_LEGEND:'250',CASE_MIN_NIKO:'1000',CASE_MIN_DOGS:'100',CASE_MIN_GRAM:'2'};
-  for (const id of BOX_IDS) defaults[`CASE_POOL_${id.toUpperCase()}`]=JSON.stringify(BOX_DEFAULT_POOLS[id]);
+  for (const id of BOX_IDS) defaults[`CASE_GRAM_POOL_${id.toUpperCase()}`]=JSON.stringify(BOX_DEFAULT_POOLS[id]);
   for (const [key,value] of Object.entries(defaults)) if (!(key in saved)) {sheet.appendRow([key,value]);saved[key]=value;}
   const costs={spark:Number(saved.CASE_COST_SPARK)*10,pulse:Number(saved.CASE_COST_PULSE)*10,legend:Number(saved.CASE_COST_LEGEND)*10};
   const minimums=Object.fromEntries(BOX_ASSETS.map(asset=>[asset,String(saved[`CASE_MIN_${asset}`])]));
-  const pools=Object.fromEntries(BOX_IDS.map(id=>[id,boxPool_(saved[`CASE_POOL_${id.toUpperCase()}`])]));
+  const pools=Object.fromEntries(BOX_IDS.map(id=>[id,boxPool_(saved[`CASE_GRAM_POOL_${id.toUpperCase()}`])]));
   return {costs,minimums,pools};
 }
 function boxSettingWrite_(key,value) {
@@ -463,7 +462,7 @@ function pagesAction_(action,p) {
   if (action==='case_prizes') return pagesLock_(()=>{
     if (!PAGES_ADMINS.includes(String(p.adminId)) || !BOX_IDS.includes(p.boxId)) throw new Error('forbidden');
     const pool=boxPool_(p.prizes);
-    boxSettingWrite_(`CASE_POOL_${p.boxId.toUpperCase()}`,JSON.stringify(pool));
+    boxSettingWrite_(`CASE_GRAM_POOL_${p.boxId.toUpperCase()}`,JSON.stringify(pool));
     return {pools:boxSettings_().pools};
   });
   if (action==='case_finish_withdrawal') return pagesLock_(()=>{

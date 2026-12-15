@@ -1,0 +1,3 @@
+Regular Telegram gift sticker thumbnails retrieved via Telegram Bot API getAvailableGifts/getFile.
+https://core.telegram.org/bots/api#getavailablegifts
+Images are displayed only as a preview of future gifts, labelled Coming soon. No gifts are purchased or sent by this integration.
