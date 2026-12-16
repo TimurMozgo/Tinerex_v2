@@ -615,31 +615,25 @@ function refreshCase() {
   return caseRefreshPromise;
 }
 function renderCasePrizes() {
-  const host=$('case-prizes-list'); host.replaceChildren();
+  const host=$('case-prizes-list'); host.replaceChildren(); host.classList.add('case-content-grid');
   const prizes=casePrizePools?.[selectedBoxId];
   if (!Array.isArray(prizes) || !prizes.length) { host.textContent='Не удалось загрузить состав призов. Откройте карточку ещё раз.'; return; }
   for (const prize of prizes) {
     const asset=String(prize.asset || '').toUpperCase();
     if (!prizeAssets.includes(asset)) continue;
-    const row=document.createElement('div'); row.className=`case-prize case-prize-${asset.toLowerCase()}`;
-    const icon=document.createElement('img'); icon.src=prizeIcons[asset]; icon.alt=''; icon.width=42; icon.height=42;
-    const description=document.createElement('div'); description.className='case-prize-copy';
+    const row=document.createElement('div'); row.className='case-content-card case-content-active';
+    const icon=document.createElement('img'); icon.src=prizeIcons[asset]; icon.alt=''; icon.width=90; icon.height=90;
     const name=document.createElement('strong'); name.textContent=asset;
-    description.append(name);
-    row.append(icon,description); host.append(row);
+    const badge=document.createElement('span'); badge.textContent='Доступно';
+    row.append(icon,name,badge); host.append(row);
   }
-  const heading=document.createElement('div'); heading.className='upcoming-gifts-heading';
-  const title=document.createElement('h3'); title.textContent='Подарки — скоро';
-  const note=document.createElement('p'); note.textContent='Пока не участвуют в розыгрыше'; heading.append(title,note);
-  const grid=document.createElement('div'); grid.className='upcoming-gifts';
   for(const [id,name] of upcomingGifts) {
-    const card=document.createElement('div'); card.className='upcoming-gift';
+    const card=document.createElement('div'); card.className='case-content-card';
     const image=document.createElement('img'); image.src=`./assets/gifts/${id}.webp`; image.alt=''; image.width=90; image.height=90; image.loading='lazy'; image.decoding='async';
     const label=document.createElement('strong'); label.textContent=name;
-    const badge=document.createElement('span'); badge.textContent='Скоро';
-    card.append(image,label,badge);grid.append(card);
+    const badge=document.createElement('span'); badge.textContent='Пока не выпадает';
+    card.append(image,label,badge);host.append(card);
   }
-  host.append(heading,grid);
 }
 let caseSheetReturnFocus=null;
 function openCaseSheet() {
