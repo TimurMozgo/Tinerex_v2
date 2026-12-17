@@ -472,3 +472,39 @@ test('daily reminder scheduler checks the cycle and settles each delivery indepe
    assert.equal(sent.length,0);
  }finally{globalThis.fetch=originalFetch}
 });
+
+test('gift accounting API and bot command are admin-only and notify once',async()=>{
+  const originalFetch=globalThis.fetch;
+  let credited=false,notifications=0,accountingCalls=0;
+  globalThis.fetch=async(input,options={})=>{
+    const url=String(input);
+    if(url.includes('script.google.com')) {
+      const {action,payload}=JSON.parse(JSON.parse(options.body).signed);
+      assert.equal(String(payload.adminId),'6088315974');
+      if(action==='gift_admin') return answer({ok:true,data:{reserve_kopecks:0,pending:1,orders:[]}});
+      assert.equal(action,'gift_accounting');accountingCalls++;
+      assert.equal(payload.code,'123456');assert.equal(payload.purchaseUah,'60');assert.equal(payload.feesUah,'1');
+      const already=credited;credited=true;
+      return answer({ok:true,data:{code:'123456',user_id:'123456789',gift_kopecks:340,profit_kopecks:1700,already}});
+    }
+    if(url.includes('/sendMessage')) {
+      const message=JSON.parse(options.body);
+      if(String(message.chat_id)==='123456789') {notifications++;assert.match(message.text,/3\.40/);}
+      return answer({ok:true,result:{message_id:1}});
+    }
+    throw new Error(`Unexpected ${url}`);
+  };
+  try {
+    assert.equal((await worker.fetch(request('/api/admin/gift-accounting'),env)).status,403);
+    assert.equal(accountingCalls,0);
+    assert.equal((await worker.fetch(request('/api/admin/gift-accounting',{init:initData(6088315974)}),env)).status,200);
+    const options={method:'POST',init:initData(6088315974),body:JSON.stringify({purchaseUah:'60',feesUah:'1'})};
+    assert.equal((await worker.fetch(request('/api/admin/gift-accounting/123456',options),env)).status,200);
+    assert.equal((await worker.fetch(request('/api/admin/gift-accounting/123456',options),env)).status,200);
+    assert.equal(notifications,1);
+    const response=await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/webhook',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{from:{id:6088315974},chat:{id:6088315974},text:'/cost 123456 60 1'}})}),env);
+    assert.equal(response.status,200);assert.equal(notifications,1);assert.equal(accountingCalls,3);
+    const outsider=await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/webhook',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{from:{id:111111},chat:{id:111111},text:'/cost 123456 60 1'}})}),env);
+    assert.equal(outsider.status,200);assert.equal(accountingCalls,3);
+  } finally {globalThis.fetch=originalFetch;}
+});

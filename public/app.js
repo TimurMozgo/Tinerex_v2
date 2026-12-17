@@ -120,7 +120,8 @@ function setupAccountSheets() {
     bonuses: [document.querySelector('#account-tab .bonus-wallet')],
     referrals: [$('referral-card')],
     history: [document.querySelector('#account-tab .history-head'), $('history')],
-    winnings: [document.querySelector('#account-tab .box-history-panel')]
+    winnings: [document.querySelector('#account-tab .box-history-panel')],
+    gifts: [document.querySelector('#account-tab .gift-wallet')]
   };
   for (const [name,nodes] of Object.entries(sections)) {
     const pane=document.createElement('div'); pane.className='account-sheet-pane hidden'; pane.dataset.pane=name;
@@ -128,7 +129,7 @@ function setupAccountSheets() {
   }
 }
 function openAccountSheet(name) {
-  const titles={bonuses:'Баланс криптовалюты',referrals:'Рефералы',history:'История заявок',winnings:'Мои выигрыши'};
+  const titles={bonuses:'Баланс криптовалюты',referrals:'Рефералы',history:'История заявок',winnings:'Мои выигрыши',gifts:'На подарки'};
   if (!titles[name]) return;
   accountSheetReturnFocus=document.activeElement;
   $('account-sheet-title').textContent=titles[name];
@@ -309,7 +310,7 @@ function setupPagesAdmin() {
   if (!pagesMode) return;
   for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
     const title=section.querySelector('h2')?.textContent;
-    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT','Кешбэк','Цены боксов в Tinerex','Призы боксов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
+    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT','Кешбэк','Подарочный фонд','Цены боксов в Tinerex','Призы боксов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
   }
   $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и боксами. Решения по заказам принимайте в боте.';
   $('admin-panel').querySelector('span').textContent='Панель администратора ↗';
@@ -515,6 +516,7 @@ async function refresh(path = '/bootstrap', options) {
   renderReferrals(state.referrals,state.invited);
   $('balance').textContent = (state.referralEarned || 0) / 10;
   $('cashback-balance').textContent = `${fmtTinerex((state.user.florcoin_balance_tenths || 0)/10)} Tinerex`;
+  renderGiftWallet(state.user.gift_wallet);
   $('ref-link').textContent = state.botUsername ? `https://t.me/${state.botUsername}?start=ref_${state.user.tg_id}` : 'BOT_USERNAME не настроен';
   $('copy-ref').disabled = !state.botUsername;
   $('share-ref').disabled = !state.botUsername;
@@ -585,6 +587,58 @@ function renderPrizeBalances(data) {
   }
   const history = $('case-withdraw-history'); history.replaceChildren();
   for (const item of data.withdrawals || []) { const row=document.createElement('div'); row.className='case-withdraw-row'; row.textContent=`Вывод #${item.id} · ${prizeAmount(item.amount)} ${item.asset} · ${item.status === 'delivered' ? 'Отправлено' : item.status === 'rejected' ? 'Отклонено, возвращено' : 'На проверке'}`; history.append(row); }
+}
+function renderGiftWallet(wallet) {
+  $('gift-balance').textContent=`${fmt((wallet?.balance_kopecks || 0)/100)} грн`;
+  const host=$('gift-history');host.replaceChildren();
+  if(!wallet?.history?.length) {host.textContent='Здесь появятся начисления за ваши покупки.';return;}
+  for(const item of wallet.history) {
+    const row=document.createElement('div');row.className='gift-history-row';
+    const title=document.createElement('span');title.textContent=`Заявка № ${item.order_code}`;
+    const amount=document.createElement('strong');amount.textContent=`+${fmt(item.amount_kopecks/100)} грн`;
+    const date=document.createElement('small');date.textContent=prizeDate(item.created_at) || '';
+    row.append(title,amount,date);host.append(row);
+  }
+}
+let giftAdminLoading=false;
+async function refreshGiftAdmin(force=false) {
+  if(giftAdminLoading || !state?.isAdmin || (!force && $('admin-gift-orders').querySelector('[data-dirty=true]'))) return;
+  giftAdminLoading=true;
+  try {
+    const data=await api('/admin/gift-accounting');
+    $('gift-admin-summary').textContent=`Всего отложено: ${fmt(data.reserve_kopecks/100)} грн · Без учёта расходов: ${data.pending}`;
+    const host=$('admin-gift-orders');host.replaceChildren();
+    if(!data.orders.length) host.textContent='Все завершённые заявки учтены.';
+    for(const order of data.orders) {
+      const form=document.createElement('form');form.className='admin-order gift-accounting-form';
+      const title=document.createElement('strong');title.textContent=`№ ${order.code} · ${order.asset} · ${fmt(order.uah_amount)} UAH`;
+      const customer=document.createElement('p');customer.textContent=order.username ? `@${order.username}` : `ID ${order.user_id}`;
+      const fields=['Закупка, UAH','Все комиссии, UAH'].map(caption=>{
+        const label=document.createElement('label');label.textContent=caption;
+        const input=document.createElement('input');input.type='text';input.inputMode='decimal';input.required=true;input.autocomplete='off';input.placeholder='0,00';input.pattern='[0-9]+([.,][0-9]{1,2})?';
+        label.append(input);return {label,input};
+      });
+      const preview=document.createElement('p');preview.className='muted';preview.textContent='Введите фактические расходы.';
+      form.addEventListener('input',()=>{
+        form.dataset.dirty='true';
+        if(!fields.every(field=>field.input.value.trim() && field.input.checkValidity())) {preview.textContent='Введите фактические расходы.';return;}
+        const profit=Math.round(order.uah_amount*100)-fields.reduce((sum,field)=>sum+Math.round(Number(field.input.value.replace(',','.'))*100),0);
+        preview.textContent=`Заработок: ${fmt(profit/100)} грн · На подарки: ${fmt(Math.floor(Math.max(0,profit)*20/100)/100)} грн`;
+      });
+      const submit=document.createElement('button');submit.type='submit';submit.className='secondary';submit.textContent='Учесть расходы и начислить';
+      form.append(title,customer,...fields.map(field=>field.label),preview,submit);
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();submit.disabled=true;
+        try {
+          const result=await api(`/admin/gift-accounting/${order.code}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({purchaseUah:fields[0].input.value,feesUah:fields[1].input.value})});
+          notice(`На подарки: ${fmt(result.gift_kopecks/100)} грн${result.already?' · уже учтено':''}`);
+          form.remove();
+          await refreshGiftAdmin();await refresh();
+        } catch(error) {notice(error.message,true);} finally {submit.disabled=false;}
+      });
+      host.append(form);
+    }
+  } finally {giftAdminLoading=false;}
 }
 function renderCase(data) {
   if (Number.isFinite(data.server_now) && data.server_now !== caseServerTimestamp) {
@@ -790,6 +844,7 @@ function renderAdminCasePrizes(pools) {
 async function refreshAdmin() {
   if (!state?.isAdmin) return;
   if (pagesMode) {
+    if($('admin-gift-orders').closest('details')?.open) refreshGiftAdmin().catch(error=>notice(error.message,true));
     const [settings,box]=await Promise.all([api('/admin/settings'),api('/admin/box')]);
     for (const [id,value] of [['admin-card',settings.card],['admin-rate',settings.usdUahRate],['admin-cashback',settings.cashbackPercent],...manualPriceAssets.map(asset=>[`admin-asset-price-${asset}`,settings.assetPrices?.[asset] || '']),...paidBoxIds.map(id=>[`admin-cost-${id}`,(box.costs?.[id] || 0)/10]),...prizeAssets.map(asset=>[`admin-min-${asset}`,box.minimums?.[asset] || ''])]) {
       const input=$(id);
@@ -1264,6 +1319,8 @@ setupAssetPriceControls();
 setupAdminSections();
 setupPagesAdmin();
 setupAccountSheets();
+$('gift-admin-refresh').addEventListener('click',()=>refreshGiftAdmin(true).catch(error=>notice(error.message,true)));
+$('admin-gift-orders').closest('details')?.addEventListener('toggle',event=>{if(event.currentTarget.open) refreshGiftAdmin().catch(error=>notice(error.message,true));});
 $('refresh').addEventListener('click', () => refresh().catch(error => notice(error.message, true)));
 
 const tourDialog = $('tab-tour');

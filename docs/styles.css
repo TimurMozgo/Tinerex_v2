@@ -881,3 +881,9 @@ html[data-theme=light] #case-sheet #box-next{color:var(--soft-ink)}
 .case-content-card.case-content-active span{background:#10b9811c;color:#39dca7}
 html[data-theme=light] .case-content-card.case-content-active span{color:#087956}
 .case-content-card span{text-align:center;line-height:1.35}
+
+.gift-wallet>strong{display:block;font-size:32px;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--ink);margin:12px 0}
+.gift-history-row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:14px 0;border-bottom:1px solid var(--edge)}
+.gift-history-row strong{color:#10b981;font-variant-numeric:tabular-nums}.gift-history-row small{grid-column:1/-1;color:var(--soft-ink)}
+.gift-accounting-form label{display:block;margin:12px 0}.gift-accounting-form input{display:block;width:100%;min-width:0;box-sizing:border-box;margin-top:7px;padding:14px;border:1px solid var(--edge);border-radius:14px;background:var(--surface);color:var(--ink);font-size:16px}
+.gift-accounting-form button{width:100%}.gift-accounting-form p{overflow-wrap:anywhere}

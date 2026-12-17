@@ -213,6 +213,47 @@ function pagesPublicOrder_(order) {
   return publicOrder;
 }
 
+const GIFT_LEDGER = ['Код заявки','Telegram ID','Закупка коп.','Комиссии коп.','Заработок коп.','На подарки коп.','Создано UTC','Администратор'];
+function giftMoney_(value) {
+  const raw=String(value==null?'':value).trim().replace(',','.');
+  if(!/^\d{1,8}(?:\.\d{1,2})?$/.test(raw)) throw new Error('Укажите закупку и комиссию в UAH, до двух знаков после запятой.');
+  const cents=Math.round(Number(raw)*100);
+  if(!Number.isSafeInteger(cents) || cents>1000000000) throw new Error('Слишком большая сумма расходов.');
+  return cents;
+}
+function giftWallet_(id,rows) {
+  rows=rows || pagesRows_(pagesSheet_('TinerEX Подарочный фонд',GIFT_LEDGER),GIFT_LEDGER.length);
+  const own=rows.filter(row=>String(row[1])===String(id));
+  const balance=own.reduce((sum,row)=>sum+Number(row[5]||0),0);
+  return {balance_kopecks:balance,history:own.slice(-20).reverse().map(row=>({order_code:String(row[0]),amount_kopecks:Number(row[5])||0,created_at:row[6] instanceof Date?row[6].toISOString():String(row[6]||'')}))};
+}
+function giftAction_(action,p) {
+  if(!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
+  if(action==='gift_admin') {
+    const rows=pagesRows_(pagesSheet_('TinerEX Подарочный фонд',GIFT_LEDGER),GIFT_LEDGER.length);
+    const credited=new Set(rows.map(row=>String(row[0])));
+    const orders=pagesAllOrderRows_().map(pagesOrder_).filter(order=>order.status==='completed' && !credited.has(order.public_code));
+    return {reserve_kopecks:rows.reduce((sum,row)=>sum+Number(row[5]||0),0),pending:orders.length,orders:orders.reverse().slice(0,100).map(order=>({code:order.public_code,user_id:order.user_id,username:order.username,asset:order.asset,uah_amount:order.uah_amount}))};
+  }
+  if(action==='gift_accounting') return pagesLock_(()=>{
+    const found=pagesFindOrder_(p.code);
+    if(!found || found.order.status!=='completed') throw new Error('Расходы можно учесть только для выполненной заявки.');
+    const purchase=giftMoney_(p.purchaseUah),fees=giftMoney_(p.feesUah);
+    const sheet=pagesSheet_('TinerEX Подарочный фонд',GIFT_LEDGER),rows=pagesRows_(sheet,GIFT_LEDGER.length);
+    const previous=rows.find(row=>String(row[0])===String(p.code));
+    if(previous) {
+      if(Number(previous[2])!==purchase || Number(previous[3])!==fees) throw new Error('Расходы уже учтены. Повторное изменение начисления запрещено.');
+      return {already:true,code:String(p.code),gift_kopecks:Number(previous[5]),profit_kopecks:Number(previous[4]),user_id:found.order.user_id};
+    }
+    const profit=Math.round(found.order.uah_amount*100)-purchase-fees;
+    const gift=Math.floor(Math.max(0,profit)*20/100);
+    sheet.appendRow([String(p.code),found.order.user_id,purchase,fees,profit,gift,new Date().toISOString(),String(p.adminId)]);
+    pagesEvent_(p.code,'gift_reserved',p.adminId,`${gift} kopecks`);
+    return {already:false,code:String(p.code),gift_kopecks:gift,profit_kopecks:profit,user_id:found.order.user_id};
+  });
+  throw new Error('unknown gift action');
+}
+
 const BOX_IDS = ['daily','spark','pulse','legend'];
 const BOX_ASSETS = ['NIKO','DOGS','GRAM'];
 const BOX_OPENINGS = ['ID','Telegram ID','Request ID','Бокс','Приз','Количество микроединиц','Способ','Стоимость Tinerex (десятые)','Статус','Создан UTC'];
@@ -278,6 +319,7 @@ function boxStatus_(id,settings=boxSettings_()) {
 }
 
 function pagesAction_(action,p) {
+  if(action==='gift_admin' || action==='gift_accounting') return giftAction_(action,p);
   if(action==='archive_unpaid') {
     if(!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
     return pagesLock_(()=>pagesArchiveUnpaid_());
@@ -305,6 +347,7 @@ function pagesAction_(action,p) {
   }
   if (action==='bootstrap') {
     const user=pagesLock_(()=>pagesUser_(p.user,p.startParam));
+    user.gift_wallet=giftWallet_(user.tg_id);
     const all=pagesAllOrderRows_().map(pagesOrder_);
     const referrals=pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).filter(row=>String(row[3])===user.tg_id);
     const invited=referrals.length;

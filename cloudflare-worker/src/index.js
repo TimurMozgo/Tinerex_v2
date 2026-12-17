@@ -220,6 +220,12 @@ async function webApi(request,env,path) {
       const settings=await sheet(env,'settings',{});
       return {card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices};
     }
+    if (path==='/api/admin/gift-accounting' && request.method==='GET') return sheet(env,'gift_admin',{adminId:identity.user.id});
+    const giftPath=/^\/api\/admin\/gift-accounting\/(\d{6})$/.exec(path);
+    if(giftPath && request.method==='POST') {
+      const input=await request.json();
+      return recordGiftAccounting(env,identity.user.id,giftPath[1],input.purchaseUah,input.feesUah);
+    }
     if (path==='/api/admin/card' && request.method==='POST') {
       const input=await request.json();
       const card=String(input.card || '').replace(/\s/g,'');
@@ -362,6 +368,11 @@ async function notifyDecision(env,order,approved,reason,adminId) {
   await bot(env,'sendMessage',{chat_id:order.user_id,text}).catch(()=>{});
   for(const admin of adminIds(env)) if(admin!==String(adminId)) await bot(env,'sendMessage',{chat_id:admin,text:`Заявка #${order.public_code}: ${approved?'одобрена':'отклонена'} администратором ${adminId}${reason?`. Причина: ${reason}`:''}.`}).catch(()=>{});
 }
+async function recordGiftAccounting(env,adminId,code,purchaseUah,feesUah) {
+  const result=await sheet(env,'gift_accounting',{adminId,code,purchaseUah,feesUah});
+  if(!result.already && result.gift_kopecks>0) await bot(env,'sendMessage',{chat_id:result.user_id,text:`🎁 По заявке #${code} на ваши подарки отложено ${(result.gift_kopecks/100).toFixed(2)} грн. Накопления доступны в кабинете TinerEX.`,reply_markup:{inline_keyboard:[[{text:'Открыть TinerEX',web_app:{url:env.FRONTEND_URL}}]]}}).catch(()=>{});
+  return result;
+}
 async function notifyBoxWithdrawal(env,item,adminId) {
   const result=item.status==='delivered'?'отправлен':'отклонён; сумма возвращена на бонусный баланс';
   await bot(env,'sendMessage',{chat_id:item.user_id,text:`Вывод бонусов #${item.id}: ${result}. ${item.amount} ${item.asset}.`}).catch(()=>{});
@@ -392,6 +403,7 @@ async function webhook(update,env) {
       await notifyDecision(env,result.order,true,'',admin);
       if (callback.message?.photo) await bot(env,'editMessageCaption',{chat_id:admin,message_id:callback.message.message_id,caption:`${orderCaption(result.order)}\n\n✅ Одобрено`,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
       else await bot(env,'editMessageReplyMarkup',{chat_id:admin,message_id:callback.message.message_id,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
+      await bot(env,'sendMessage',{chat_id:admin,text:`Расходы по заявке #${match[2]}.\nДля начисления на подарки укажите фактическую закупку и все комиссии в гривнах через пробел.\nПример: 60 1\nКомиссия уже включена в закупку? Укажите вторым числом 0.\nБез этих данных подарочный резерв не начисляется. Позже можно использовать /cost ${match[2]} 60 1`,reply_markup:{force_reply:true,selective:true}}).catch(()=>{});
     } catch(error) {
       if (error.message==='order already processed') await bot(env,'editMessageReplyMarkup',{chat_id:admin,message_id:callback.message.message_id,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
       await bot(env,'sendMessage',{chat_id:admin,text:`Заявка #${match[2]}: ${error.message}`});
@@ -401,6 +413,17 @@ async function webhook(update,env) {
   const message=update.message;
   if (!message?.from || String(message.chat?.id)!==String(message.from.id)) return;
   const userId=String(message.from.id),text=String(message.text || '').trim();
+  const costReply=/^Расходы по заявке #(\d{6})/.exec(message.reply_to_message?.text || '');
+  const costCommand=/^\/cost(?:@\w+)?\s+(\d{6})\s+(\S+)\s+(\S+)\s*$/.exec(text);
+  if(adminIds(env).has(userId) && (costReply || costCommand || /^\/cost(?:\s|$)/.test(text))) {
+    const parts=costReply ? text.split(/\s+/) : costCommand?.slice(2);
+    const code=costReply?.[1] || costCommand?.[1];
+    if(!code || parts?.length!==2) return bot(env,'sendMessage',{chat_id:userId,text:'Формат: /cost 123456 60 1 — код, закупка UAH, комиссии UAH. Если комиссия включена в закупку, укажите 0.'});
+    try {
+      const result=await recordGiftAccounting(env,userId,code,parts[0],parts[1]);
+      return bot(env,'sendMessage',{chat_id:userId,text:`${result.already?'Уже учтено':'Расходы учтены'} · #${code}\nЗаработок после комиссий: ${(result.profit_kopecks/100).toFixed(2)} UAH\nНа подарки клиенту: ${(result.gift_kopecks/100).toFixed(2)} UAH (20% положительного заработка).`});
+    } catch(error) {return bot(env,'sendMessage',{chat_id:userId,text:`Расходы #${code}: ${error.message}`});}
+  }
   const reasonCode=/^Причина отказа по заявке #(\d{6})/.exec(message.reply_to_message?.text || '')?.[1];
   const reasonCard=/карточка (\d+)/.exec(message.reply_to_message?.text || '')?.[1];
   if (reasonCode && adminIds(env).has(userId)) {
