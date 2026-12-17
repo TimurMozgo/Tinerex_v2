@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const htmlPrice=usd=>`<div class="tm-value icon-usd">${usd}</div><div class="icon-ton">1<span>.2345</span></div>`;
 
-test('Fragment quotes preserve its rounding and charge exactly 2 UAH per order',async()=>{
+test('Fragment quotes preserve its rounding and charge exactly 3 UAH per order',async()=>{
   const source=await import('../cloudflare-worker/src/fragment-stars.js?rounding');
   const original=globalThis.fetch,calls=[];
   globalThis.fetch=async(url,options={})=>{
@@ -15,12 +15,12 @@ test('Fragment quotes preserve its rounding and charge exactly 2 UAH per order',
   };
   try {
     assert.equal((await source.fragmentStarsRate()).starsPriceSource,'fragment');
-    assert.deepEqual(await source.fragmentQuoteStars(50,{sellUsdUah:60}),{stars:50,uahAmount:47,available:true});
-    assert.equal((await source.fragmentQuoteStars(500,{sellUsdUah:60})).uahAmount,452);
+    assert.deepEqual(await source.fragmentQuoteStars(50,{sellUsdUah:60}),{stars:50,uahAmount:48,available:true});
+    assert.equal((await source.fragmentQuoteStars(500,{sellUsdUah:60})).uahAmount,453);
     // Use the source's actual price (2.05), not locally computed 137 * 0.015.
-    assert.equal((await source.fragmentQuoteStars(137,{sellUsdUah:60})).uahAmount,125);
-    assert.deepEqual(await source.fragmentQuoteUah(100,{sellUsdUah:60}),{stars:108,uahAmount:99.2,available:true});
-    assert.equal((await source.fragmentQuoteUah(46.99,{sellUsdUah:60})).available,false);
+    assert.equal((await source.fragmentQuoteStars(137,{sellUsdUah:60})).uahAmount,126);
+    assert.deepEqual(await source.fragmentQuoteUah(100,{sellUsdUah:60}),{stars:107,uahAmount:99,available:true});
+    assert.equal((await source.fragmentQuoteUah(47.99,{sellUsdUah:60})).available,false);
     const before=calls.length;
     await source.fragmentQuoteStars(137,{sellUsdUah:60});
     assert.equal(calls.length,before);

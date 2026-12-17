@@ -134,7 +134,7 @@ async function marketPrices() {
   return marketCache.inflight;
 }
 async function rates(env) {
-  const [settings,live,stars]=await Promise.all([sheet(env,'settings',{}),marketPrices(),fragmentStarsRate().catch(()=>({starsUsdtPerStar:0,starsFeeUah:2,starsPriceSource:'unavailable',starsPricingVersion:2}))]);
+  const [settings,live,stars]=await Promise.all([sheet(env,'settings',{}),marketPrices(),fragmentStarsRate().catch(()=>({starsUsdtPerStar:0,starsFeeUah:3,starsPriceSource:'unavailable',starsPricingVersion:3}))]);
   if (!(settings.usdUahRate>0)) throw new Error('Курс UAH/USDT ещё не задан.');
   const prices={USDT:{usd_price:1,source:'fixed',stale:false}};
   for (const asset of marketAssets) {
@@ -182,7 +182,7 @@ function emptyCase() {return {server_now:Date.now(),next_free_at:Date.now()+8640
 function publicRates(rate) {const {card,...rest}=rate;return rest;}
 function appShell(identity,env,data,sessionDeferred=false) {
   const caseData={...emptyCase(),bonus_opens:data.user.bonus_opens || 0,florcoin_balance_tenths:data.user.florcoin_balance_tenths || 0};
-  return {referralEarned:data.referralEarned||0,user:data.user,invited:data.invited || 0,referrals:data.referrals || [],orders:data.orders || [],rewardPending:data.rewardPending || [],rates:{sellUsdUah:0,starsUsdtPerStar:0,starsFeeUah:2,starsPricingVersion:2,prices:{}},ratesDeferred:true,availability:{online:false,until:0},case:caseData,caseDeferred:boxEnabled(env),sessionDeferred,boxEnabled:boxEnabled(env),isAdmin:adminIds(env).has(String(identity.user.id)),card:'',botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
+  return {referralEarned:data.referralEarned||0,user:data.user,invited:data.invited || 0,referrals:data.referrals || [],orders:data.orders || [],rewardPending:data.rewardPending || [],rates:{sellUsdUah:0,starsUsdtPerStar:0,starsFeeUah:3,starsPricingVersion:3,prices:{}},ratesDeferred:true,availability:{online:false,until:0},case:caseData,caseDeferred:boxEnabled(env),sessionDeferred,boxEnabled:boxEnabled(env),isAdmin:adminIds(env).has(String(identity.user.id)),card:'',botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
 }
 async function webApi(request,env,path) {
   const identity=await telegramUser(request,env);

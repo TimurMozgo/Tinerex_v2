@@ -1,6 +1,6 @@
 const origin = 'https://fragment.com';
 const lifetime = 120000;
-export const starsFeeUah = 2;
+export const starsFeeUah = 3;
 let session, sessionFlight;
 const quotes = new Map(), flights = new Map();
 const unavailable = () => new Error('Цена Stars на Fragment временно недоступна. Попробуйте позже.');
@@ -52,7 +52,7 @@ export async function fragmentStarsPrice(quantity) {
 }
 export async function fragmentStarsRate() {
   const price=await fragmentStarsPrice(50);
-  return {starsUsdtPerStar:price.usd/50,starsFeeUah,starsPriceSource:'fragment',starsPricingVersion:2};
+  return {starsUsdtPerStar:price.usd/50,starsFeeUah,starsPriceSource:'fragment',starsPricingVersion:3};
 }
 export async function fragmentQuoteStars(raw,rate) {
   if (!/^\d{1,8}$/.test(String(raw))) throw new Error('Введите целое количество Stars.');

@@ -77,7 +77,7 @@ const fmtTinerex = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigit
 function readCachedRates() {
   try {
     const saved=JSON.parse(localStorage.getItem('tinerex-rates-cache') || 'null');
-    return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.starsPricingVersion===2 && saved.rates?.sellUsdUah>0 && ['USDT','DOGS','GRAM','TRUMP','DASH'].every(asset=>saved.rates?.prices?.[asset]?.usd_price>0) ? saved.rates : null;
+    return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.starsPricingVersion===3 && saved.rates?.sellUsdUah>0 && ['USDT','DOGS','GRAM','TRUMP','DASH'].every(asset=>saved.rates?.prices?.[asset]?.usd_price>0) ? saved.rates : null;
   } catch { return null; }
 }
 const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда' };
