@@ -1,4 +1,5 @@
 import {runCaseReminders} from './case-reminders.js';
+import {fragmentStarsRate,fragmentQuoteStars,fragmentQuoteUah} from './fragment-stars.js';
 import {broadcastApi,runBroadcast,broadcastWebhook} from './broadcast.js';
 const encoder = new TextEncoder();
 const validAssets = new Set(['USDT','DOGS','GRAM','TRUMP','DASH']);
@@ -133,20 +134,19 @@ async function marketPrices() {
   return marketCache.inflight;
 }
 async function rates(env) {
-  const [settings,live]=await Promise.all([sheet(env,'settings',{}),marketPrices()]);
+  const [settings,live,stars]=await Promise.all([sheet(env,'settings',{}),marketPrices(),fragmentStarsRate().catch(()=>({starsUsdtPerStar:0,starsFeeUah:2,starsPriceSource:'unavailable',starsPricingVersion:2}))]);
   if (!(settings.usdUahRate>0)) throw new Error('Курс UAH/USDT ещё не задан.');
   const prices={USDT:{usd_price:1,source:'fixed',stale:false}};
   for (const asset of marketAssets) {
     const price=Number(settings.assetPrices?.[asset]);
     prices[asset]=live[asset] || (Number.isFinite(price) && price>0 ? {usd_price:price,source:'admin',stale:false} : null);
   }
-  return {usdUahRate:settings.usdUahRate,sellUsdUah:settings.usdUahRate,cashbackPercent:settings.cashbackPercent || 0,starsUsdtPerStar:0.018,tinerexPerUah:10,prices,card:settings.card};
+  return {usdUahRate:settings.usdUahRate,sellUsdUah:settings.usdUahRate,cashbackPercent:settings.cashbackPercent || 0,...stars,tinerexPerUah:10,prices,card:settings.card};
 }
 function quote(asset,uah,rate) {
   if (!validMoney(uah)) throw new Error('Введите сумму в UAH.');
   if (asset==='STARS') {
-    const stars=Math.floor(uah/(rate.sellUsdUah*rate.starsUsdtPerStar));
-    return {uahAmount:uah,stars,available:stars>=50};
+    return fragmentQuoteUah(uah,rate);
   }
   if (!validAssets.has(asset)) throw new Error('Актив не найден.');
   const price=rate.prices[asset]?.usd_price;
@@ -154,13 +154,7 @@ function quote(asset,uah,rate) {
   return {asset,uahAmount:uah,cryptoAmount:Math.floor((uah/rate.sellUsdUah/price)*1e8+1e-6)/1e8};
 }
 function quoteStars(rawStars,rate) {
-  const raw=String(rawStars || '').trim();
-  if (!/^\d{1,8}$/.test(raw)) throw new Error('Введите целое количество Stars.');
-  const stars=Number(raw);
-  if (stars<50 || stars>10000000 || !(rate.sellUsdUah>0) || !(rate.starsUsdtPerStar>0)) throw new Error('Введите от 50 до 10 000 000 Stars.');
-  const uahAmount=Math.ceil(stars*rate.sellUsdUah*rate.starsUsdtPerStar*100-1e-7)/100;
-  if (!validMoney(uahAmount)) throw new Error('Сумма в UAH выходит за допустимые пределы.');
-  return {uahAmount,stars,available:true};
+  return fragmentQuoteStars(rawStars,rate);
 }
 function quoteCoins(asset,rawAmount,rate) {
   if (!validAssets.has(asset)) throw new Error('Актив не найден.');
@@ -188,7 +182,7 @@ function emptyCase() {return {server_now:Date.now(),next_free_at:Date.now()+8640
 function publicRates(rate) {const {card,...rest}=rate;return rest;}
 function appShell(identity,env,data,sessionDeferred=false) {
   const caseData={...emptyCase(),bonus_opens:data.user.bonus_opens || 0,florcoin_balance_tenths:data.user.florcoin_balance_tenths || 0};
-  return {referralEarned:data.referralEarned||0,user:data.user,invited:data.invited || 0,referrals:data.referrals || [],orders:data.orders || [],rewardPending:data.rewardPending || [],rates:{sellUsdUah:0,starsUsdtPerStar:0.018,prices:{}},ratesDeferred:true,availability:{online:false,until:0},case:caseData,caseDeferred:boxEnabled(env),sessionDeferred,boxEnabled:boxEnabled(env),isAdmin:adminIds(env).has(String(identity.user.id)),card:'',botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
+  return {referralEarned:data.referralEarned||0,user:data.user,invited:data.invited || 0,referrals:data.referrals || [],orders:data.orders || [],rewardPending:data.rewardPending || [],rates:{sellUsdUah:0,starsUsdtPerStar:0,starsFeeUah:2,starsPricingVersion:2,prices:{}},ratesDeferred:true,availability:{online:false,until:0},case:caseData,caseDeferred:boxEnabled(env),sessionDeferred,boxEnabled:boxEnabled(env),isAdmin:adminIds(env).has(String(identity.user.id)),card:'',botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
 }
 async function webApi(request,env,path) {
   const identity=await telegramUser(request,env);
@@ -307,7 +301,7 @@ async function webApi(request,env,path) {
     if (!validRecipient(asset,network,recipient) || !validMoney(uahAmount) || (asset!=='STARS' && uahAmount<100)) throw new Error('Проверьте сумму, сеть и получателя.');
     if (data.quoteMode && !(asset==='STARS' ? ['uah','stars'].includes(data.quoteMode) : ['uah','coin'].includes(data.quoteMode))) throw new Error('Выберите единицу расчёта.');
     const rate=await rates(env);
-    const current=asset==='STARS' && data.quoteMode==='stars' ? quoteStars(data.desiredStars,rate) : data.quoteMode==='coin' && asset!=='STARS' ? quoteCoins(asset,data.desiredCryptoAmount,rate) : quote(asset,uahAmount,rate);
+    const current=await (asset==='STARS' && data.quoteMode==='stars' ? quoteStars(data.desiredStars,rate) : data.quoteMode==='coin' && asset!=='STARS' ? quoteCoins(asset,data.desiredCryptoAmount,rate) : quote(asset,uahAmount,rate));
     const amount=asset==='STARS'?current.stars:current.cryptoAmount;
     if (!(amount>0) || (asset==='STARS' && !current.available)) throw new Error('Сумма слишком мала.');
     if (current.uahAmount!==uahAmount || Number(data.expectedCryptoAmount)!==amount) throw new Error('Курс изменился. Проверьте расчёт заново.');

@@ -19,6 +19,21 @@ let state = null;
 let asset = 'USDT';
 let quoteMode = 'uah';
 let starsQuoteMode = 'uah';
+let starsExactQuote=null, starsQuoteTimer, starsQuoteFlight=null;
+function starsQuoteKey() { return `${starsQuoteMode}:${$('stars-uah-input').value.trim()}:${state?.rates?.sellUsdUah}:${state?.rates?.starsFeeUah}:${state?.rates?.starsUsdtPerStar}`; }
+async function loadExactStarsQuote() {
+  const key=starsQuoteKey();
+  if (starsExactQuote?.key===key && starsExactQuote.until>Date.now()) return starsExactQuote.value;
+  if (starsQuoteFlight?.key===key) return starsQuoteFlight.promise;
+  const mode=starsQuoteMode;
+  const value=mode==='stars' ? Number($('stars-uah-input').value.replace(/\s/g,'')) : parseUah($('stars-uah-input').value);
+  const promise=api(`/stars/quote?${mode==='stars'?'stars':'uah'}=${encodeURIComponent(value)}`).then(quote=>{
+    if (key===starsQuoteKey()) { starsExactQuote={key,value:quote,until:Date.now()+90000}; updateStarsQuote(); }
+    return quote;
+  }).catch(error=>{if(key===starsQuoteKey()){$('stars-note').textContent=error.message;} throw error;}).finally(()=>{if(starsQuoteFlight?.key===key) starsQuoteFlight=null;});
+  starsQuoteFlight={key,promise};
+  return promise;
+}
 let cachedRatesPending = false;
 let flow = 'home';
 let activeOrder = null;
@@ -62,7 +77,7 @@ const fmtTinerex = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigit
 function readCachedRates() {
   try {
     const saved=JSON.parse(localStorage.getItem('tinerex-rates-cache') || 'null');
-    return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.sellUsdUah>0 && saved.rates?.starsUsdtPerStar>0 && ['USDT','DOGS','GRAM','TRUMP','DASH'].every(asset=>saved.rates?.prices?.[asset]?.usd_price>0) ? saved.rates : null;
+    return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.starsPricingVersion===2 && saved.rates?.sellUsdUah>0 && ['USDT','DOGS','GRAM','TRUMP','DASH'].every(asset=>saved.rates?.prices?.[asset]?.usd_price>0) ? saved.rates : null;
   } catch { return null; }
 }
 const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда' };
@@ -137,7 +152,7 @@ async function api(path, options = {}) {
 function calculateQuote(selectedAsset, amount) {
   const rate = state?.rates;
   if (!amount || !(rate?.sellUsdUah > 0)) return null;
-  if (selectedAsset === 'STARS') return Math.floor(amount / (rate.sellUsdUah * rate.starsUsdtPerStar));
+  if (selectedAsset === 'STARS') return Math.floor((amount-(rate.starsFeeUah || 0)) / (rate.sellUsdUah * rate.starsUsdtPerStar));
   const current = rate.prices?.[selectedAsset];
   const price = current?.stale ? null : current?.usd_price;
   return price > 0 ? Math.floor((amount / rate.sellUsdUah / price) * 1e8 + 1e-6) / 1e8 : null;
@@ -190,12 +205,13 @@ function updateQuote() {
 function currentStarsDraft() {
   const rate=state?.rates;
   if (!(rate?.sellUsdUah>0) || !(rate.starsUsdtPerStar>0)) return null;
+  if (starsExactQuote?.key===starsQuoteKey() && starsExactQuote.until>Date.now()) return starsExactQuote.value.available ? starsExactQuote.value : null;
   if (starsQuoteMode==='stars') {
     const raw=$('stars-uah-input').value.trim().replace(/[\s\u00a0\u202f]/g,'');
     if (!/^\d{1,8}$/.test(raw)) return null;
     const stars=Number(raw);
     if (stars<50 || stars>10000000) return null;
-    const uahAmount=Math.ceil(stars*rate.sellUsdUah*rate.starsUsdtPerStar*100-1e-7)/100;
+    const uahAmount=Math.round((Math.ceil(stars*rate.sellUsdUah*rate.starsUsdtPerStar*100-1e-7)/100+(rate.starsFeeUah || 0))*100)/100;
     return uahAmount>0 && uahAmount<=10000000 ? {uahAmount,stars} : null;
   }
   const uahAmount=parseUah($('stars-uah-input').value);
@@ -210,6 +226,7 @@ function setStarsQuoteMode(nextMode) {
   updateStarsQuote();
 }
 function updateStarsQuote() {
+  clearTimeout(starsQuoteTimer);
   const input=$('stars-uah-input'),raw=input.value.trim(),draft=currentStarsDraft();
   const byStars=starsQuoteMode==='stars';
   $('stars-mode-uah').classList.toggle('active',!byStars);
@@ -223,6 +240,11 @@ function updateStarsQuote() {
   input.inputMode=byStars?'numeric':'decimal';
   $('stars-result').textContent=draft ? byStars ? `${fmt(draft.uahAmount)} UAH` : `${draft.stars.toLocaleString('ru-RU')} Stars` : '—';
   $('stars-note').textContent=draft ? cachedRatesPending ? 'Предварительный расчёт. Проверяем курс перед заявкой.' : 'Количество и сумма фиксируются при создании заявки.' : state?.ratesDeferred ? 'Загружаем курс…' : !state?.rates?.sellUsdUah ? 'Курс временно недоступен.' : byStars ? raw ? 'Введите целое число от 50 до 10 000 000 Stars.' : 'Введите желаемое количество Stars.' : raw ? 'Введите сумму, достаточную для покупки 50 Stars.' : 'Введите сумму, чтобы узнать количество звёзд.';
+  if (state?.rates?.starsPriceSource==='unavailable') $('stars-note').textContent='Цена Fragment временно недоступна. Попробуйте позже.';
+  if (draft && !(starsExactQuote?.key===starsQuoteKey() && starsExactQuote.until>Date.now())) {
+    $('stars-note').textContent='Уточняем цену Fragment…';
+    starsQuoteTimer=setTimeout(()=>loadExactStarsQuote().catch(()=>{}),400);
+  }
 }
 function showTab(name, { preview = false } = {}) {
   if (name === 'box' && !state?.boxEnabled) return notice('Бокс скоро вернётся. Пока он недоступен.');
@@ -982,8 +1004,8 @@ $('create-order').addEventListener('click', () => {
   $('review-recipient').textContent = recipient;
   showFlow('review');
 });
-$('create-stars-order').addEventListener('click', () => {
-  const draft=currentStarsDraft();
+$('create-stars-order').addEventListener('click', async () => {
+  let draft=currentStarsDraft();
   let recipient = $('stars-recipient').value.trim();
   if (recipient && !recipient.startsWith('@')) recipient = '@' + recipient;
   if (!/^@[A-Za-z0-9_]{5,32}$/.test(recipient)) {
@@ -994,6 +1016,11 @@ $('create-stars-order').addEventListener('click', () => {
   }
   $('stars-recipient-hint').classList.remove('invalid');
   if (!draft) return notice(starsQuoteMode==='stars'?'Введите количество от 50 Stars.':'Введите сумму, достаточную для 50 Stars.', true);
+  const button=$('create-stars-order'),key=starsQuoteKey();
+  button.disabled=true;
+  try { draft=await loadExactStarsQuote(); } catch(error) { notice(error.message,true); return; } finally { button.disabled=false; }
+  if (key!==starsQuoteKey()) return;
+  if (!draft.available) return notice('Введите сумму, достаточную для покупки 50 Stars.',true);
   const {uahAmount,stars}=draft;
   pendingQuote = { requestId:crypto.randomUUID(), asset:'STARS', network:'TELEGRAM', uahAmount, recipient, expectedCryptoAmount:stars, quoteMode:starsQuoteMode, ...(starsQuoteMode==='stars'?{desiredStars:stars}:{}) };
   $('stars-recipient').value = recipient;

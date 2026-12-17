@@ -185,9 +185,14 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
   globalThis.File=File;
   const calls=[];
   const settingsValue={usdUahRate:60,card:'1234 5678 9012 3456',cashbackPercent:0,assetPrices:{DOGS:0.000025,GRAM:0.9,TRUMP:1,DASH:32}};
-  let order={id:'123456',public_code:'123456',user_id:'123456789',username:'client_name',first_name:'Client',asset:'STARS',network:'TELEGRAM',uah_amount:100,crypto_amount:92,recipient:'@friend_name',card_number:'1234 5678 9012 3456',status:'pending_payment',created_at:new Date().toISOString()};
+  let order={id:'123456',public_code:'123456',user_id:'123456789',username:'client_name',first_name:'Client',asset:'STARS',network:'TELEGRAM',uah_amount:99.2,crypto_amount:108,recipient:'@friend_name',card_number:'1234 5678 9012 3456',status:'pending_payment',created_at:new Date().toISOString()};
   globalThis.fetch=async (input,options={})=>{
     const url=String(input);
+    if(url==='https://fragment.com/stars/buy') return new Response('<input name="stars" value="50"><div class="icon-usd">0.75</div><div class="icon-ton">1.5</div></label> api?hash=testhash',{headers:{'Set-Cookie':'stel_ssid=test; Path=/; Secure'}});
+    if(url.startsWith('https://fragment.com/api?')) {
+      const quantity=Number(new URLSearchParams(options.body).get('quantity'));
+      return answer({cur_price:`<div class="icon-usd">${(quantity*0.015).toFixed(2)}</div><div class="icon-ton">${quantity*0.03}</div>`});
+    }
     if(url.includes('script.google.com')) {
       const signed=JSON.parse(JSON.parse(options.body).signed);
       calls.push({type:'sheet',action:signed.action,payload:signed.payload});
@@ -219,9 +224,9 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
     const denied=await worker.fetch(request('/api/stars/quote?uah=100',{init:'invalid'}),env);
     assert.equal(denied.status,401);
     const quoted=await worker.fetch(request('/api/stars/quote?uah=100'),env);
-    assert.equal((await quoted.json()).stars,92);
+    assert.equal((await quoted.json()).stars,108);
     const reverseQuote=await worker.fetch(request('/api/stars/quote?stars=50'),env);
-    assert.deepEqual(await reverseQuote.json(),{uahAmount:54,stars:50,available:true});
+    assert.deepEqual(await reverseQuote.json(),{uahAmount:47,stars:50,available:true});
     const invalidStars=await worker.fetch(request('/api/stars/quote?stars=49'),env);
     assert.equal(invalidStars.status,400);
     const adminBootstrap=await worker.fetch(request('/api/bootstrap',{init:initData(6088315974)}),env);
@@ -233,9 +238,11 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
     assert.equal(settingsValue.card,'1111222233334444');
     const adminSettings=await worker.fetch(request('/api/admin/settings',{init:initData(6088315974)}),env);
     assert.equal((await adminSettings.json()).card,'1111222233334444');
-    const created=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify({requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:100,expectedCryptoAmount:92})}),env);
+    const oldPrice=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify({requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:100,expectedCryptoAmount:92})}),env);
+    assert.equal(oldPrice.status,400);
+    const created=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify({requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:99.2,expectedCryptoAmount:108})}),env);
     assert.equal((await created.json()).order.public_code,'123456');
-    const reverseOrder=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify({requestId:'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',quoteMode:'stars',desiredStars:50,uahAmount:54,expectedCryptoAmount:50})}),env);
+    const reverseOrder=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify({requestId:'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',quoteMode:'stars',desiredStars:50,uahAmount:47,expectedCryptoAmount:50})}),env);
     assert.equal(reverseOrder.status,200);
     assert.equal(calls.find(call=>call.type==='sheet'&&call.action==='create'&&call.payload.requestId==='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb').payload.cryptoAmount,50);
     const missingReceipt=await worker.fetch(request('/api/orders/123456/receipt',{method:'POST',body:new FormData()}),env);
