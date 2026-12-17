@@ -381,7 +381,7 @@ test('gift reserve uses 20% of actual positive profit once and keeps customer fi
   call('paid',{code:order.public_code,actorId:user.id,fileId:'receipt'});
   assert.equal(call('gift_accounting',cost).ok,false);
   call('decision',{code:order.public_code,adminId,approved:true});
-  assert.equal(call('bootstrap',{user}).data.user.gift_wallet.balance_kopecks,0);
+  assert.equal(call('gift_admin',{adminId,userId:user.id}).data.customer_balance_kopecks,0);
   assert.equal(call('gift_admin',{adminId}).data.pending,1);
   assert.equal(call('gift_accounting',{...cost,adminId:user.id}).ok,false);
   for(const invalid of [undefined,'','-1','1.001','Infinity']) assert.equal(call('gift_accounting',{...cost,feesUah:invalid}).ok,false);
@@ -391,10 +391,9 @@ test('gift reserve uses 20% of actual positive profit once and keeps customer fi
   assert.equal(call('gift_accounting',{...cost,purchaseUah:'0'}).ok,false);
   assert.equal(sheets.get('TinerEX Подарочный фонд').rows.length,2);
   let state=call('bootstrap',{user}).data;
-  assert.equal(state.user.gift_wallet.balance_kopecks,340);
-  assert.equal(state.user.gift_wallet.history[0].amount_kopecks,340);
-  assert.equal(state.user.gift_wallet.history[0].purchaseUah,undefined);
-  assert.equal(call('bootstrap',{user:{id:887002,first_name:'Other'}}).data.user.gift_wallet.balance_kopecks,0);
+  assert.equal(state.user.gift_wallet,undefined);
+  assert.equal(call('gift_admin',{adminId,userId:user.id}).data.customer_balance_kopecks,340);
+  assert.equal(call('bootstrap',{user:{id:887002,first_name:'Other'}}).data.user.gift_wallet,undefined);
   assert.equal(call('gift_admin',{adminId}).data.pending,0);
   assert.equal(call('gift_admin',{adminId:user.id}).ok,false);
   const loss=create('22222222-2222-4222-8222-222222222222');
@@ -402,9 +401,80 @@ test('gift reserve uses 20% of actual positive profit once and keeps customer fi
   call('decision',{code:loss.public_code,adminId,approved:true});
   const losing=call('gift_accounting',{adminId,code:loss.public_code,purchaseUah:'80',feesUah:'1'}).data;
   assert.equal(losing.profit_kopecks,-300);assert.equal(losing.gift_kopecks,0);
-  assert.equal(call('bootstrap',{user}).data.user.gift_wallet.balance_kopecks,340);
+  assert.equal(call('gift_admin',{adminId,userId:user.id}).data.customer_balance_kopecks,340);
   const rounding=create('33333333-3333-4333-8333-333333333333',78.01);
   call('paid',{code:rounding.public_code,actorId:user.id,fileId:'receipt'});
   call('decision',{code:rounding.public_code,adminId,approved:true});
   assert.equal(call('gift_accounting',{adminId,code:rounding.public_code,purchaseUah:'78',feesUah:'0'}).data.gift_kopecks,0);
+});
+
+test('surprise gifts use exactly ten of 100 free rolls and the 15/50/100 UAH tiers',()=>{
+  const {call,sheets}=backend();let counter=0;
+  function open(balance,giftRoll=0,giftPick=0,boxId='daily') {
+    const user={id:980000+(++counter),first_name:'Surprise'};call('bootstrap',{user});
+    const row=sheets.get('TinerEX Пользователи').rows.find(row=>String(row[0])===String(user.id));row[12]=balance;
+    if(boxId!=='daily') row[5]=1000;
+    const requestId=`${String(counter).padStart(8,'0')}-1111-4111-8111-111111111111`;
+    const response=call('case_open',{user,requestId,boxId,roll:0,giftRoll,giftPick});assert.equal(response.ok,true);
+    return {user,row,requestId,result:response.data};
+  }
+  assert.equal(open(14.99).result.opening.prize_asset,'GRAM');
+  const noGift=open(15,10);assert.equal(noGift.result.opening.prize_asset,'GRAM');assert.equal(noGift.row[12],15);
+  assert.equal(open(15,0,0).result.opening.gift_id,'heart');
+  assert.equal(open(49.99,9,1).result.opening.gift_id,'bear');
+  assert.equal(open(50,0,0).result.opening.gift_id,'cake');
+  assert.equal(open(99.99,0,2).result.opening.gift_id,'champagne');
+  assert.equal(open(100,0,0).result.opening.gift_id,'ring');
+  assert.equal(open(150,0,1).result.opening.gift_id,'diamond');
+  assert.equal(open(150,0,0,'spark').result.opening.prize_asset,'GRAM');
+  let gifts=0;for(let roll=0;roll<100;roll++) if(open(100,roll).result.opening.prize_asset==='GIFT') gifts++;
+  assert.equal(gifts,10);
+  const first=open(55,0,0);assert.equal(first.row[12],5);
+  assert.equal(first.result.status.prize_balances.GRAM,0);
+  const replay=call('case_open',{user:first.user,requestId:first.requestId,boxId:'daily',roll:99,giftRoll:99,giftPick:5});
+  assert.equal(replay.data.replayed,true);assert.equal(replay.data.opening.id,first.result.opening.id);assert.equal(first.row[12],5);
+  const fresh=call('case_status',{userId:first.user.id}).data;
+  assert.deepEqual(fresh.prize_balances,first.result.status.prize_balances);
+  const publicData=call('bootstrap',{user:first.user}).data;
+  assert.equal(publicData.user.gift_wallet,undefined);assert.equal(publicData.user.gift_balance,undefined);
+  assert.equal(publicData.orders.some(row=>'reserve_kopecks' in row),false);
+});
+
+test('gift settlement enforces reservation, refunds unused money once and allows safe table edits',()=>{
+  const {call,sheets}=backend(),adminId='6088315974',user={id:990001,first_name:'Gift'};
+  call('bootstrap',{user});const customer=sheets.get('TinerEX Пользователи').rows[1];customer[12]=55;
+  const opened=call('case_open',{user,requestId:'11111111-1111-4111-8111-111111111111',boxId:'daily',roll:0,giftRoll:0,giftPick:0}).data;
+  const code=opened.opening.id;assert.equal(customer[12],5);
+  assert.equal(call('gift_finish',{adminId:user.id,code,result:'delivered',actualCostUah:'37.50'}).ok,false);
+  for(const actualCostUah of ['51','0','-1','',undefined]) assert.equal(call('gift_finish',{adminId,code,result:'delivered',actualCostUah}).ok,false);
+  assert.equal(customer[12],5);
+  const delivered=call('gift_finish',{adminId,code,result:'delivered',actualCostUah:'37.50'});
+  assert.equal(delivered.data.opening.status,'gift_delivered');assert.equal(customer[12],17.5);
+  assert.equal(call('gift_finish',{adminId:'1246079025',code,result:'delivered',actualCostUah:'37.50'}).data.already,true);
+  assert.equal(customer[12],17.5);
+  assert.equal(call('gift_finish',{adminId,code,result:'rejected',reason:'Already sent'}).ok,false);
+  customer[12]=100;
+  sheets.get('TinerEX Открытия бокса').rows[1][9]=new Date(Date.now()-86400001).toISOString();
+  const next=call('case_open',{user,requestId:'22222222-2222-4222-8222-222222222222',boxId:'daily',roll:0,giftRoll:0,giftPick:1}).data;
+  assert.equal(next.opening.gift_id,'diamond');assert.equal(customer[12],0);
+  assert.equal(call('gift_finish',{adminId,code:next.opening.id,result:'rejected',reason:''}).ok,false);
+  assert.equal(call('gift_finish',{adminId,code:next.opening.id,result:'rejected',reason:'Gift unavailable'}).data.opening.status,'gift_rejected');
+  assert.equal(customer[12],100);
+  assert.equal(call('gift_finish',{adminId,code:next.opening.id,result:'rejected',reason:'Gift unavailable'}).data.already,true);
+  assert.equal(customer[12],100);
+});
+
+test('gift notifications are leased, retry failures and stop after delivery',()=>{
+  const {call,sheets}=backend(),adminId='6088315974',user={id:990002,first_name:'Gift'};
+  call('bootstrap',{user});sheets.get('TinerEX Пользователи').rows[1][12]=15;
+  const {opening}=call('case_open',{user,requestId:'11111111-1111-4111-8111-111111111111',boxId:'daily',roll:0,giftRoll:0,giftPick:0}).data;
+  const payload={adminId,code:opening.id};
+  assert.equal(call('gift_notify_claim',{...payload,adminId:user.id}).ok,false);
+  assert.equal(call('gift_notify_claim',payload).data.claims.length,1);
+  assert.equal(call('gift_notify_claim',payload).data.claims.length,0);
+  call('gift_notify_settle',{...payload,sent:false});
+  assert.equal(call('gift_notify_claim',payload).data.claims.length,1);
+  call('gift_notify_settle',{...payload,sent:true});
+  assert.equal(call('gift_notify_claim',payload).data.claims.length,0);
+  assert.equal(call('gift_admin',{adminId}).data.claims[0].reserve_kopecks,1500);
 });

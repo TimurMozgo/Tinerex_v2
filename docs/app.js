@@ -92,7 +92,7 @@ const upcomingGifts = [
   ['diamond','Бриллиант'],['heart','Сердце'],['ring','Кольцо']
 ];
 const prizeAmount = value => Number(value || 0).toLocaleString('ru-RU',{maximumFractionDigits:6});
-function setBoxRevealPrize(asset) { const image=$('box-reveal-coin-image'); image.src=prizeIcons[asset] || prizeIcons.GRAM; image.alt=`Монета ${asset}`; }
+function setBoxRevealPrize(asset,giftId) { const image=$('box-reveal-coin-image'); image.src=giftId?`./assets/gifts/${giftId}.webp`:prizeIcons[asset] || prizeIcons.GRAM; image.alt=giftId?'Подарок Telegram':`Монета ${asset}`; $('box-reveal').classList.toggle('is-gift',Boolean(giftId)); }
 const prizeDate = value => { const date=new Date(value); if (!value || Number.isNaN(date.getTime())) return null; const parts=Object.fromEntries(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(date).map(part=>[part.type,part.value])); return `${parts.day}.${parts.month}.${parts.year} (${parts.hour}:${parts.minute})`; };
 function parseUah(raw) { const cleaned = raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,2})?$/.test(cleaned)) return null; const value = Number(cleaned.replace(',','.')); return Number.isFinite(value) && value > 0 && value <= 10000000 ? value : null; }
 function parseCoins(raw) { const cleaned=raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,8})?$/.test(cleaned)) return null; const value=Number(cleaned.replace(',','.')); return Number.isFinite(value) && value>0 && value<=10000000000 ? value : null; }
@@ -120,8 +120,7 @@ function setupAccountSheets() {
     bonuses: [document.querySelector('#account-tab .bonus-wallet')],
     referrals: [$('referral-card')],
     history: [document.querySelector('#account-tab .history-head'), $('history')],
-    winnings: [document.querySelector('#account-tab .box-history-panel')],
-    gifts: [document.querySelector('#account-tab .gift-wallet')]
+    winnings: [document.querySelector('#account-tab .box-history-panel')]
   };
   for (const [name,nodes] of Object.entries(sections)) {
     const pane=document.createElement('div'); pane.className='account-sheet-pane hidden'; pane.dataset.pane=name;
@@ -129,7 +128,7 @@ function setupAccountSheets() {
   }
 }
 function openAccountSheet(name) {
-  const titles={bonuses:'Баланс криптовалюты',referrals:'Рефералы',history:'История заявок',winnings:'Мои выигрыши',gifts:'На подарки'};
+  const titles={bonuses:'Баланс криптовалюты',referrals:'Рефералы',history:'История заявок',winnings:'Мои выигрыши'};
   if (!titles[name]) return;
   accountSheetReturnFocus=document.activeElement;
   $('account-sheet-title').textContent=titles[name];
@@ -516,7 +515,6 @@ async function refresh(path = '/bootstrap', options) {
   renderReferrals(state.referrals,state.invited);
   $('balance').textContent = (state.referralEarned || 0) / 10;
   $('cashback-balance').textContent = `${fmtTinerex((state.user.florcoin_balance_tenths || 0)/10)} Tinerex`;
-  renderGiftWallet(state.user.gift_wallet);
   $('ref-link').textContent = state.botUsername ? `https://t.me/${state.botUsername}?start=ref_${state.user.tg_id}` : 'BOT_USERNAME не настроен';
   $('copy-ref').disabled = !state.botUsername;
   $('share-ref').disabled = !state.botUsername;
@@ -588,27 +586,36 @@ function renderPrizeBalances(data) {
   const history = $('case-withdraw-history'); history.replaceChildren();
   for (const item of data.withdrawals || []) { const row=document.createElement('div'); row.className='case-withdraw-row'; row.textContent=`Вывод #${item.id} · ${prizeAmount(item.amount)} ${item.asset} · ${item.status === 'delivered' ? 'Отправлено' : item.status === 'rejected' ? 'Отклонено, возвращено' : 'На проверке'}`; history.append(row); }
 }
-function renderGiftWallet(wallet) {
-  $('gift-balance').textContent=`${fmt((wallet?.balance_kopecks || 0)/100)} грн`;
-  const host=$('gift-history');host.replaceChildren();
-  if(!wallet?.history?.length) {host.textContent='Здесь появятся начисления за ваши покупки.';return;}
-  for(const item of wallet.history) {
-    const row=document.createElement('div');row.className='gift-history-row';
-    const title=document.createElement('span');title.textContent=`Заявка № ${item.order_code}`;
-    const amount=document.createElement('strong');amount.textContent=`+${fmt(item.amount_kopecks/100)} грн`;
-    const date=document.createElement('small');date.textContent=prizeDate(item.created_at) || '';
-    row.append(title,amount,date);host.append(row);
-  }
-}
 let giftAdminLoading=false;
 async function refreshGiftAdmin(force=false) {
   if(giftAdminLoading || !state?.isAdmin || (!force && $('admin-gift-orders').querySelector('[data-dirty=true]'))) return;
   giftAdminLoading=true;
   try {
     const data=await api('/admin/gift-accounting');
-    $('gift-admin-summary').textContent=`Всего отложено: ${fmt(data.reserve_kopecks/100)} грн · Без учёта расходов: ${data.pending}`;
+    $('gift-admin-summary').textContent=`Всего начислено: ${fmt(data.reserve_kopecks/100)} грн · Без учёта расходов: ${data.pending}`;
     const host=$('admin-gift-orders');host.replaceChildren();
-    if(!data.orders.length) host.textContent='Все завершённые заявки учтены.';
+    if(!data.orders.length && !data.claims?.length) host.textContent='Все завершённые заявки учтены. Подарков на отправку нет.';
+    for(const claim of data.claims || []) {
+      const form=document.createElement('form');form.className='admin-order gift-accounting-form';
+      const title=document.createElement('strong');title.textContent=`Подарок № ${claim.id} · ${claim.name}`;
+      const info=document.createElement('p');info.textContent=`Клиент ID ${claim.user_id} · Резерв ${fmt(claim.reserve_kopecks/100)} грн. До отправки проверьте, что полная стоимость укладывается в резерв.`;
+      const label=document.createElement('label');label.textContent='Фактическая стоимость с комиссиями, UAH';
+      const actual=document.createElement('input');actual.type='text';actual.inputMode='decimal';actual.required=true;actual.placeholder='0,00';label.append(actual);
+      const reason=document.createElement('input');reason.type='text';reason.placeholder='Причина отмены';reason.setAttribute('aria-label','Причина отмены подарка');
+      const sent=document.createElement('button');sent.type='submit';sent.className='secondary';sent.textContent='Подтвердить отправку';
+      const cancel=document.createElement('button');cancel.type='button';cancel.className='text-button';cancel.textContent='Отменить и вернуть резерв';
+      form.addEventListener('input',()=>{form.dataset.dirty='true';});
+      const finish=async action=>{
+        if(action==='rejected' && reason.value.trim().length<3) return notice('Укажите причину отмены.',true);
+        sent.disabled=true;cancel.disabled=true;
+        try {
+          await api(`/admin/gifts/${claim.id}/${action}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actualCostUah:actual.value,reason:reason.value})});
+          form.remove();notice(action==='delivered'?'Подарок отмечен отправленным.':'Подарок отменён, резерв возвращён.');await refreshGiftAdmin();
+        } catch(error) {notice(error.message,true);} finally {sent.disabled=false;cancel.disabled=false;}
+      };
+      form.addEventListener('submit',event=>{event.preventDefault();finish('delivered');});cancel.addEventListener('click',()=>finish('rejected'));
+      form.append(title,info,label,sent,reason,cancel);host.append(form);
+    }
     for(const order of data.orders) {
       const form=document.createElement('form');form.className='admin-order gift-accounting-form';
       const title=document.createElement('strong');title.textContent=`№ ${order.code} · ${order.asset} · ${fmt(order.uah_amount)} UAH`;
@@ -669,7 +676,7 @@ function renderCase(data) {
   const host = $('box-history'); host.replaceChildren();
   $('box-history-title').textContent = `Мои выигрыши (${data.history.length})`;
   if (!data.history.length) { host.textContent = 'Выигрышей пока нет'; return; }
-  for (const item of data.history) { const row = document.createElement('div'); row.className = 'history-item'; row.textContent = `${prizeDate(item.created_at) || `#${item.id}`} · ${(item.box_id === 'spark' && ['free','referral'].includes(item.payment_method) ? 'Сияние' : boxNames[item.box_id] || 'Сияние')} · ${prizeAmount(item.prize_amount)} ${item.prize_asset} · ${item.status === 'credited' ? 'На балансе' : item.status === 'delivered' ? 'Отправлено' : item.payout_address ? 'Ожидает выдачи' : 'Укажите адрес'}`; if (!item.payout_address && item.status === 'pending') { row.classList.add('actionable'); row.tabIndex=0; row.setAttribute('role','button'); const openWallet=()=>{boxOpening=item; $('box-prize').textContent=`Вы получили ${prizeAmount(item.prize_amount)} ${item.prize_asset}`; $('box-recipient-note').textContent=`Адрес будет закреплён за выигрышем #${item.id}.`; $('box-reveal-prize').textContent=`${prizeAmount(item.prize_amount)} ${item.prize_asset}`; setBoxRevealPrize(item.prize_asset); $('box-credited').classList.add('hidden'); $('box-legacy-claim').classList.remove('hidden'); $('box-reveal').classList.remove('hidden'); $('box-frame').src='about:blank'; showOverlay($('box-result')); showOverlay($('box-player'));}; row.addEventListener('click',openWallet); row.addEventListener('keydown',event=>{if(event.key==='Enter')openWallet();}); } host.append(row); }
+  for (const item of data.history) { const row = document.createElement('div'); row.className = 'history-item'; row.textContent = `${prizeDate(item.created_at) || `#${item.id}`} · ${(item.box_id === 'spark' && ['free','referral'].includes(item.payment_method) ? 'Сияние' : boxNames[item.box_id] || 'Сияние')} · ${item.gift_id?item.gift_name:prizeAmount(item.prize_amount)+' '+item.prize_asset} · ${item.status === 'gift_pending' ? 'Готовим отправку подарка' : item.status === 'gift_delivered' ? 'Подарок отправлен' : item.status === 'gift_rejected' ? 'Подарок отменён' : item.status === 'credited' ? 'На балансе' : item.status === 'delivered' ? 'Отправлено' : item.payout_address ? 'Ожидает выдачи' : 'Укажите адрес'}`; if (!item.payout_address && item.status === 'pending') { row.classList.add('actionable'); row.tabIndex=0; row.setAttribute('role','button'); const openWallet=()=>{boxOpening=item; $('box-prize').textContent=`Вы получили ${prizeAmount(item.prize_amount)} ${item.prize_asset}`; $('box-recipient-note').textContent=`Адрес будет закреплён за выигрышем #${item.id}.`; $('box-reveal-prize').textContent=`${prizeAmount(item.prize_amount)} ${item.prize_asset}`; setBoxRevealPrize(item.prize_asset); $('box-credited').classList.add('hidden'); $('box-legacy-claim').classList.remove('hidden'); $('box-reveal').classList.remove('hidden'); $('box-frame').src='about:blank'; showOverlay($('box-result')); showOverlay($('box-player'));}; row.addEventListener('click',openWallet); row.addEventListener('keydown',event=>{if(event.key==='Enter')openWallet();}); } host.append(row); }
 }
 function updateDailyCountdown() {
   if (selectedBoxId !== 'daily' || !state?.case) return;
@@ -700,16 +707,15 @@ function renderCasePrizes() {
     const row=document.createElement('div'); row.className='case-content-card case-content-active';
     const icon=document.createElement('img'); icon.src=prizeIcons[asset]; icon.alt=''; icon.width=90; icon.height=90;
     const name=document.createElement('strong'); name.textContent=asset;
-    const badge=document.createElement('span'); badge.textContent='Доступно';
-    row.append(icon,name,badge); host.append(row);
+    row.append(icon,name); host.append(row);
   }
-  for(const [id,name] of upcomingGifts) {
+  for(const [id,name] of selectedBoxId==='daily'?upcomingGifts:[]) {
     const card=document.createElement('div'); card.className='case-content-card';
     const image=document.createElement('img'); image.src=`./assets/gifts/${id}.webp`; image.alt=''; image.width=90; image.height=90; image.loading='lazy'; image.decoding='async';
     const label=document.createElement('strong'); label.textContent=name;
-    const badge=document.createElement('span'); badge.textContent='Пока не выпадает';
-    card.append(image,label,badge);host.append(card);
+    card.append(image,label);host.append(card);
   }
+  $('case-gift-note').classList.toggle('hidden',selectedBoxId!=='daily');
 }
 let caseSheetReturnFocus=null;
 function openCaseSheet() {
@@ -1235,9 +1241,12 @@ $('open-box').addEventListener('click', async () => {
     const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})});
     state.case=result.status; renderCase(result.status); button.disabled=true; button.textContent='Готовим открытие…';
     boxOpening=result.opening;
-    $('box-prize').textContent=`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`;
-    $('box-reveal-prize').textContent=`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`;
-    setBoxRevealPrize(result.opening.prize_asset);
+    const isGift=Boolean(result.opening.gift_id);
+    $('box-prize').textContent=isGift?`Ваш подарок — ${result.opening.gift_name}!`:`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`;
+    $('box-reveal-prize').textContent=isGift?result.opening.gift_name:`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`;
+    $('box-prize-description').textContent=isGift?'Персональный подарок за покупки. Администратор отправит его в Telegram.':'Приз добавлен в ваш бонусный баланс.';
+    $('box-account').textContent=isGift?'Мои выигрыши':'Посмотреть баланс';
+    setBoxRevealPrize(result.opening.prize_asset,result.opening.gift_id);
     $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden');
     if(boxAnimationFinished) showBoxPrize();
   } catch(error) {
@@ -1306,7 +1315,7 @@ $('box-sound').addEventListener('click',()=>{ boxMuted=!boxMuted; caseAudio.setM
 $('box-sound').setAttribute('aria-pressed',String(!boxMuted));
 $('box-sound').setAttribute('aria-label',boxMuted?'Включить звук':'Выключить звук');
 $('box-close').addEventListener('click',closeBox);
-$('box-account').addEventListener('click',()=>{ closeBox(); showTab('account'); setTimeout(()=>openAccountSheet('bonuses'),410); });
+$('box-account').addEventListener('click',()=>{ const pane=boxOpening?.gift_id?'winnings':'bonuses'; closeBox(); showTab('account'); setTimeout(()=>openAccountSheet(pane),410); });
 const isTextField = element => element?.matches?.('textarea,input:not([type="file"]):not([type="checkbox"]):not([type="radio"])');
 document.addEventListener('focusin', event => { if (isTextField(event.target)) document.body.classList.add('keyboard-open'); });
 document.addEventListener('focusout', () => requestAnimationFrame(() => { if (!isTextField(document.activeElement)) document.body.classList.remove('keyboard-open'); }));

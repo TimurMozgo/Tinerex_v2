@@ -1,5 +1,6 @@
 import {runCaseReminders} from './case-reminders.js';
 import {fragmentStarsRate,fragmentQuoteStars,fragmentQuoteUah} from './fragment-stars.js';
+import {randomBelow,runGiftNotifications} from './surprise-gifts.js';
 import {broadcastApi,runBroadcast,broadcastWebhook} from './broadcast.js';
 const encoder = new TextEncoder();
 const validAssets = new Set(['USDT','DOGS','GRAM','TRUMP','DASH']);
@@ -181,10 +182,11 @@ function validRecipient(asset,network,recipient) {
 function emptyCase() {return {server_now:Date.now(),next_free_at:Date.now()+86400000,bonus_opens:0,florcoin_balance_tenths:0,case_costs_tenths:{spark:500,pulse:1000,legend:2500},prize_balances:{NIKO:0,DOGS:0,GRAM:0},case_minimums:{NIKO:1000,DOGS:100,GRAM:2},withdrawals:[],history:[]};}
 function publicRates(rate) {const {card,...rest}=rate;return rest;}
 function appShell(identity,env,data,sessionDeferred=false) {
+  delete data.user.gift_wallet;
   const caseData={...emptyCase(),bonus_opens:data.user.bonus_opens || 0,florcoin_balance_tenths:data.user.florcoin_balance_tenths || 0};
   return {referralEarned:data.referralEarned||0,user:data.user,invited:data.invited || 0,referrals:data.referrals || [],orders:data.orders || [],rewardPending:data.rewardPending || [],rates:{sellUsdUah:0,starsUsdtPerStar:0,starsFeeUah:3,starsPricingVersion:3,prices:{}},ratesDeferred:true,availability:{online:false,until:0},case:caseData,caseDeferred:boxEnabled(env),sessionDeferred,boxEnabled:boxEnabled(env),isAdmin:adminIds(env).has(String(identity.user.id)),card:'',botUsername:env.BOT_USERNAME || '',supportUsername:env.SUPPORT_USERNAME || 'TinerexSupportBot',minOrder:100};
 }
-async function webApi(request,env,path) {
+async function webApi(request,env,path,ctx) {
   const identity=await telegramUser(request,env);
   const url=new URL(request.url);
   if (path==='/api/session' && request.method==='GET') {
@@ -226,6 +228,8 @@ async function webApi(request,env,path) {
       const input=await request.json();
       return recordGiftAccounting(env,identity.user.id,giftPath[1],input.purchaseUah,input.feesUah);
     }
+    const giftFinishPath=/^\/api\/admin\/gifts\/(\d{6})\/(delivered|rejected)$/.exec(path);
+    if(giftFinishPath && request.method==='POST') return finishSurpriseGift(env,identity.user.id,giftFinishPath[1],giftFinishPath[2],await request.json());
     if (path==='/api/admin/card' && request.method==='POST') {
       const input=await request.json();
       const card=String(input.card || '').replace(/\s/g,'');
@@ -287,8 +291,13 @@ async function webApi(request,env,path) {
   if (path==='/api/cases/open' && request.method==='POST') {
     if (!boxEnabled(env)) throw new Error('Бокс временно недоступен.');
     const input=await request.json();
-    const roll=crypto.getRandomValues(new Uint32Array(1))[0]%100;
-    return sheet(env,'case_open',{user:identity.user,boxId:input.boxId,requestId:input.requestId,roll});
+    const roll=randomBelow(100),giftRoll=randomBelow(100),giftPick=randomBelow(6);
+    const result=await sheet(env,'case_open',{user:identity.user,boxId:input.boxId,requestId:input.requestId,roll,giftRoll,giftPick});
+    if(result.opening?.status==='gift_pending' && !result.replayed) {
+      const task=runGiftNotifications(env,{sheet,bot},result.opening.id).catch(()=>{});
+      if(ctx?.waitUntil) ctx.waitUntil(task);else await task;
+    }
+    return result;
   }
   if (path==='/api/cases/withdraw' && request.method==='POST') {
     if (!boxEnabled(env)) throw new Error('Бокс временно недоступен.');
@@ -369,9 +378,16 @@ async function notifyDecision(env,order,approved,reason,adminId) {
   for(const admin of adminIds(env)) if(admin!==String(adminId)) await bot(env,'sendMessage',{chat_id:admin,text:`Заявка #${order.public_code}: ${approved?'одобрена':'отклонена'} администратором ${adminId}${reason?`. Причина: ${reason}`:''}.`}).catch(()=>{});
 }
 async function recordGiftAccounting(env,adminId,code,purchaseUah,feesUah) {
-  const result=await sheet(env,'gift_accounting',{adminId,code,purchaseUah,feesUah});
-  if(!result.already && result.gift_kopecks>0) await bot(env,'sendMessage',{chat_id:result.user_id,text:`🎁 По заявке #${code} на ваши подарки отложено ${(result.gift_kopecks/100).toFixed(2)} грн. Накопления доступны в кабинете TinerEX.`,reply_markup:{inline_keyboard:[[{text:'Открыть TinerEX',web_app:{url:env.FRONTEND_URL}}]]}}).catch(()=>{});
-  return result;
+  return sheet(env,'gift_accounting',{adminId,code,purchaseUah,feesUah});
+}
+async function finishSurpriseGift(env,adminId,code,result,input) {
+  const data=await sheet(env,'gift_finish',{adminId,code,result,actualCostUah:input.actualCostUah,reason:input.reason});
+  if(!data.already) {
+    const text=result==='delivered'?`🎁 Подарок «${data.opening.gift_name}» #${code} отправлен. Спасибо за покупки в TinerEX!`:`Подарок #${code} отменён. Причина: ${String(input.reason || '').slice(0,300)}. Бонусные накопления сохранены.`;
+    await bot(env,'sendMessage',{chat_id:data.user_id,text}).catch(()=>{});
+    for(const admin of adminIds(env)) if(admin!==String(adminId)) await bot(env,'sendMessage',{chat_id:admin,text:`Подарок #${code}: ${result==='delivered'?'отправлен':'отменён'} администратором ${adminId}.`}).catch(()=>{});
+  }
+  return data;
 }
 async function notifyBoxWithdrawal(env,item,adminId) {
   const result=item.status==='delivered'?'отправлен':'отклонён; сумма возвращена на бонусный баланс';
@@ -384,6 +400,11 @@ async function webhook(update,env) {
   if (callback) {
     const admin=String(callback.from?.id || '');
     if (!adminIds(env).has(admin) || String(callback.message?.chat?.id)!==admin) return bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:'Нет доступа',show_alert:true});
+    const giftMatch=/^gift:(done|no):(\d{6})$/.exec(callback.data || '');
+    if(giftMatch) {
+      await bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:'Ответьте на сообщение бота'});
+      return bot(env,'sendMessage',{chat_id:admin,text:giftMatch[1]==='done'?`Стоимость подарка #${giftMatch[2]} · карточка ${callback.message.message_id}.\nУкажите фактическую полную стоимость отправленного подарка с комиссиями в UAH. Не выше резерва в карточке.`:`Отмена подарка #${giftMatch[2]} · карточка ${callback.message.message_id}.\nУкажите причину отмены. Резерв будет возвращён клиенту.`,reply_markup:{force_reply:true,selective:true}});
+    }
     const boxMatch=/^box:(del|rej):(\d{6})$/.exec(callback.data || '');
     if (boxMatch) {
       await bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:'Обрабатываю'});
@@ -413,6 +434,15 @@ async function webhook(update,env) {
   const message=update.message;
   if (!message?.from || String(message.chat?.id)!==String(message.from.id)) return;
   const userId=String(message.from.id),text=String(message.text || '').trim();
+  const giftReply=/^(Стоимость|Отмена) подарка #(\d{6}) · карточка (\d+)/.exec(message.reply_to_message?.text || '');
+  if(giftReply && adminIds(env).has(userId)) {
+    try {
+      const delivered=giftReply[1]==='Стоимость';
+      const result=await finishSurpriseGift(env,userId,giftReply[2],delivered?'delivered':'rejected',delivered?{actualCostUah:text}:{reason:text});
+      await bot(env,'editMessageReplyMarkup',{chat_id:userId,message_id:Number(giftReply[3]),reply_markup:{inline_keyboard:[]}}).catch(()=>{});
+      return bot(env,'sendMessage',{chat_id:userId,text:`Подарок #${giftReply[2]} ${result.already?'уже обработан':delivered?'отмечен отправленным':'отменён'}.`});
+    } catch(error) {return bot(env,'sendMessage',{chat_id:userId,text:error.message});}
+  }
   const costReply=/^Расходы по заявке #(\d{6})/.exec(message.reply_to_message?.text || '');
   const costCommand=/^\/cost(?:@\w+)?\s+(\d{6})\s+(\S+)\s+(\S+)\s*$/.exec(text);
   if(adminIds(env).has(userId) && (costReply || costCommand || /^\/cost(?:\s|$)/.test(text))) {
@@ -459,11 +489,11 @@ async function webhook(update,env) {
 
 export default {
   async scheduled(event,env,ctx) {
-    ctx.waitUntil(Promise.allSettled([runBroadcast(env,sheet),runCaseReminders(env,sheet)]).then(results=>{
-      results.forEach((result,index)=>{ if(result.status==='rejected') console.warn(index===0?'broadcast scheduler failed':'case reminder scheduler failed'); });
+    ctx.waitUntil(Promise.allSettled([runBroadcast(env,sheet),runCaseReminders(env,sheet),runGiftNotifications(env,{sheet,bot})]).then(results=>{
+      results.forEach((result,index)=>{ if(result.status==='rejected') console.warn(['broadcast scheduler failed','case reminder scheduler failed','gift notification failed'][index]); });
     }));
   },
-  async fetch(request,env) {
+  async fetch(request,env,ctx) {
     const url=new URL(request.url),headers=cors(request.headers.get('Origin'),env);
     if (request.method==='OPTIONS') return new Response(null,{status:204,headers});
     try {
@@ -513,7 +543,7 @@ export default {
         }
       }
       if (request.headers.get('Origin')!==env.FRONTEND_ORIGIN) return bad('forbidden',403,headers);
-      const result=await webApi(request,env,url.pathname);
+      const result=await webApi(request,env,url.pathname,ctx);
       return json(result,200,headers);
     } catch(error) {
       const message=String(error.message || 'Ошибка сервера');

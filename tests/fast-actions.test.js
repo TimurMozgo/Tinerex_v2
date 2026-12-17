@@ -82,3 +82,16 @@ test('slow box response never fabricates a prize or restarts the animation',asyn
   h.advance(11000);h.request.resolve(result);await finished;h.advance(12400);
   assert.equal(h.animations(),1);assert.equal(h.$('box-result').classList.contains('hidden'),false);
 });
+
+test('gift prize keeps the opening animation and reveals only the earned gift',async()=>{
+  const h=openingHarness(),finished=h.click();
+  h.request.resolve({opening:{box_id:'daily',prize_asset:'GIFT',prize_amount:'1',gift_id:'heart',gift_name:'Сердце',status:'gift_pending'},status:{}});
+  await finished;
+  assert.equal(h.$('box-prize').textContent,'Ваш подарок — Сердце!');
+  assert.match(h.$('box-prize-description').textContent,/за покупки/);
+  assert.equal(h.$('box-account').textContent,'Мои выигрыши');
+  assert.equal(h.$('box-reveal').classList.contains('hidden'),true);
+  h.advance(5900);h.context.finishBoxAnimation();
+  assert.equal(h.$('box-reveal').classList.contains('hidden'),false);
+  assert.equal(h.animations(),1);
+});
