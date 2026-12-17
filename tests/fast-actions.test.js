@@ -95,3 +95,20 @@ test('gift prize keeps the opening animation and reveals only the earned gift',a
   assert.equal(h.$('box-reveal').classList.contains('hidden'),false);
   assert.equal(h.animations(),1);
 });
+
+test('every case immediately renders GRAM and all seven gift images',()=>{
+  const elements=new Map();
+  const make=tag=>({tag,children:[],classList:{add(){},remove(){}},append(...nodes){this.children.push(...nodes)},replaceChildren(){this.children=[];}});
+  const $=id=>{if(!elements.has(id))elements.set(id,make('div'));return elements.get(id);};
+  const context={$,document:{createElement:make},selectedBoxId:'daily',casePrizePools:Object.fromEntries(['daily','spark','pulse','legend'].map(id=>[id,[{asset:'GRAM'}]])),prizeAssets:['GRAM'],prizeIcons:{GRAM:'gram.png'}};
+  vm.createContext(context);
+  vm.runInContext(app.slice(app.indexOf('const upcomingGifts ='),app.indexOf('const prizeAmount =')),context);
+  vm.runInContext(app.slice(app.indexOf('function renderCasePrizes()'),app.indexOf('let caseSheetReturnFocus=')),context);
+  for(const id of ['daily','spark','pulse','legend']) {
+    context.selectedBoxId=id;context.renderCasePrizes();
+    const cards=$('case-prizes-list').children;
+    assert.equal(cards.length,8,id);
+    assert.equal(cards[0].children[1].textContent,'GRAM');
+    for(const card of cards.slice(1))assert.ok(fs.existsSync('public/'+card.children[0].src.replace('./','')),card.children[0].src);
+  }
+});

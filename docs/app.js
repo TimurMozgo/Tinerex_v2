@@ -709,7 +709,7 @@ function renderCasePrizes() {
     const name=document.createElement('strong'); name.textContent=asset;
     row.append(icon,name); host.append(row);
   }
-  for(const [id,name] of selectedBoxId==='daily'?upcomingGifts:[]) {
+  for(const [id,name] of upcomingGifts) {
     const card=document.createElement('div'); card.className='case-content-card';
     const image=document.createElement('img'); image.src=`./assets/gifts/${id}.webp`; image.alt=''; image.width=90; image.height=90; image.loading='lazy'; image.decoding='async';
     const label=document.createElement('strong'); label.textContent=name;

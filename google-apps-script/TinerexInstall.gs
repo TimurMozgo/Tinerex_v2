@@ -517,7 +517,7 @@ function pagesAction_(action,p) {
     const pool=settings.pools[p.boxId];let pick=p.roll;
     const prize=pool.find(item=>(pick-=item.weight)<0);
     if (!prize) throw new Error('invalid prize pool');
-    const gift=method==='free'?giftForOpening_(id,p.giftRoll,p.giftPick,rows):null;
+    const gift=giftForOpening_(id,p.giftRoll,p.giftPick,rows);
     const units=gift?1000000:boxUnits_(prize.amount),code=boxCode_(openings,rows),created=new Date(now).toISOString();
     const row=[code,id,p.requestId,p.boxId,gift?`GIFT:${gift.id}`:prize.asset,units,method,cost,gift?'gift_pending':'credited',created];
     if(gift) row.push(gift.reserve,0,'','',0,'');

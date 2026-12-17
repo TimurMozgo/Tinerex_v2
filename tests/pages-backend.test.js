@@ -408,7 +408,7 @@ test('gift reserve uses 20% of actual positive profit once and keeps customer fi
   assert.equal(call('gift_accounting',{adminId,code:rounding.public_code,purchaseUah:'78',feesUah:'0'}).data.gift_kopecks,0);
 });
 
-test('surprise gifts use exactly ten of 100 free rolls and the 15/50/100 UAH tiers',()=>{
+test('surprise gifts use exactly ten of 100 rolls and the 15/50/100 UAH tiers',()=>{
   const {call,sheets}=backend();let counter=0;
   function open(balance,giftRoll=0,giftPick=0,boxId='daily') {
     const user={id:980000+(++counter),first_name:'Surprise'};call('bootstrap',{user});
@@ -426,7 +426,10 @@ test('surprise gifts use exactly ten of 100 free rolls and the 15/50/100 UAH tie
   assert.equal(open(99.99,0,2).result.opening.gift_id,'champagne');
   assert.equal(open(100,0,0).result.opening.gift_id,'ring');
   assert.equal(open(150,0,1).result.opening.gift_id,'diamond');
-  assert.equal(open(150,0,0,'spark').result.opening.prize_asset,'GRAM');
+  for(const [id,remaining] of [['spark',9500],['pulse',9000],['legend',7500]]) {
+    const paid=open(150,0,0,id);assert.equal(paid.result.opening.prize_asset,'GIFT');assert.equal(paid.result.opening.payment_method,'tinerex');assert.equal(paid.result.status.florcoin_balance_tenths,remaining);assert.equal(paid.row[12],50);
+    const replay=call('case_open',{user:paid.user,requestId:paid.requestId,boxId:id,roll:0,giftRoll:0,giftPick:0});assert.equal(replay.data.replayed,true);assert.equal(replay.data.status.florcoin_balance_tenths,remaining);assert.equal(paid.row[12],50);
+  }
   let gifts=0;for(let roll=0;roll<100;roll++) if(open(100,roll).result.opening.prize_asset==='GIFT') gifts++;
   assert.equal(gifts,10);
   const first=open(55,0,0);assert.equal(first.row[12],5);
@@ -477,4 +480,17 @@ test('gift notifications are leased, retry failures and stop after delivery',()=
   call('gift_notify_settle',{...payload,sent:true});
   assert.equal(call('gift_notify_claim',payload).data.claims.length,0);
   assert.equal(call('gift_admin',{adminId}).data.claims[0].reserve_kopecks,1500);
+});
+
+test('gifts also work for bonus openings and never bypass paid-case costs',()=>{
+  const {call,sheets}=backend(),user={id:990003,first_name:'All cases'};
+  call('bootstrap',{user});const row=sheets.get('TinerEX Пользователи').rows[1];row[12]=100;
+  const blocked=call('case_open',{user,requestId:'11111111-1111-4111-8111-111111111111',boxId:'spark',roll:0,giftRoll:0,giftPick:0});
+  assert.equal(blocked.ok,false);assert.equal(row[12],100);
+  const free=call('case_open',{user,requestId:'22222222-2222-4222-8222-222222222222',boxId:'daily',roll:0,giftRoll:99,giftPick:0});
+  assert.equal(free.data.opening.prize_asset,'GRAM');assert.equal(row[12],100);
+  row[7]=1;
+  const bonus=call('case_open',{user,requestId:'33333333-3333-4333-8333-333333333333',boxId:'daily',roll:0,giftRoll:0,giftPick:1});
+  assert.equal(bonus.ok,true);assert.equal(bonus.data.opening.gift_id,'diamond');assert.equal(bonus.data.opening.payment_method,'referral');
+  assert.equal(bonus.data.status.bonus_opens,0);assert.equal(bonus.data.status.next_free_at,free.data.status.next_free_at);assert.equal(row[12],0);
 });
