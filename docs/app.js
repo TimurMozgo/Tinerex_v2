@@ -715,7 +715,7 @@ function renderCasePrizes() {
     const label=document.createElement('strong'); label.textContent=name;
     card.append(image,label);host.append(card);
   }
-  $('case-gift-note').classList.toggle('hidden',selectedBoxId!=='daily');
+  $('case-gift-note').classList.remove('hidden');
 }
 let caseSheetReturnFocus=null;
 function openCaseSheet() {
