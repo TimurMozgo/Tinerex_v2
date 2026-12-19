@@ -613,7 +613,7 @@ test('selling each gift credits exactly its Stars price in Tinerex, once',()=>{
   }
 });
 
-test('only the gift owner may sell or withdraw; withdrawal prevents selling and queues two admins once',()=>{
+test('only the gift owner may sell or withdraw; withdrawal prevents selling and acknowledges the client once',()=>{
   const {call,user,opening,customer}=inventoryFixture();
   for(const action of ['inventory_sell','inventory_withdraw']) assert.equal(call(action,{actorId:'991112',code:opening.id}).ok,false);
   assert.equal(call('inventory_sell',{actorId:user.id,code:'000000'}).ok,false);
@@ -623,8 +623,8 @@ test('only the gift owner may sell or withdraw; withdrawal prevents selling and 
   assert.equal(call('inventory_sell',{actorId:user.id,code:opening.id}).ok,false);
   assert.equal(call('inventory_withdraw',{actorId:user.id,code:opening.id}).data.already,true);
   const messages=call('notify_claim',{}).data.items;
-  assert.deepEqual(messages.map(item=>item.body.chat_id).sort(),['1246079025','6088315974']);
-  assert.ok(messages.every(item=>item.body.text.includes(String(user.id))&&!item.body.text.includes('someone_else')));
+  assert.deepEqual(messages.map(item=>item.body.chat_id),[String(user.id)]);
+  assert.ok(messages.every(item=>item.body.text.includes('Отправляем подарок')&&!item.body.text.includes('someone_else')));
   assert.equal(call('notify_claim',{}).data.items.length,0);
 });
 
@@ -706,4 +706,55 @@ test('definite gift rejection permits a new explicit confirmation, while stale/c
   call('stars_gift_claim',{adminId,code,token});call('stars_gift_settle',{adminId,code,token,outcome:'failed'});
   assert.equal(f.prepare().ok,true);assert.equal(call('stars_gift_cancel',{adminId,code,token}).ok,true);
   assert.equal(call('stars_gift_claim',{adminId,code,token}).ok,false);
+});
+
+function automaticFixture(){
+  const f=inventoryFixture(20,0),code=f.opening.id;f.call('inventory_withdraw',{actorId:f.user.id,code});
+  const info=f.call('stars_auto_info',{code,actorId:f.user.id}).data;
+  return {...f,code,info,claim:(token=crypto.randomUUID())=>f.call('stars_auto_claim',{code,actorId:f.user.id,token,telegramGiftId:info.telegram_gift_id,stars:info.stars})};
+}
+test('automatic delivery requires confirmed withdrawal, exact owner/catalog and only one durable claim',()=>{
+  const fresh=inventoryFixture(20,0);assert.equal(fresh.call('stars_auto_info',{code:fresh.opening.id,actorId:fresh.user.id}).data.ready,undefined);
+  const f=automaticFixture(),token=crypto.randomUUID();
+  assert.equal(f.call('stars_auto_info',{code:f.code,actorId:'123'}).ok,false);
+  assert.equal(f.call('stars_auto_claim',{code:f.code,actorId:f.user.id,token,telegramGiftId:'forged',stars:15}).ok,false);
+  assert.equal(f.claim(token).data.canSend,true);assert.equal(f.claim().data.canSend,false);
+  assert.equal(f.call('gift_finish',{code:f.code,adminId:'6088315974',result:'rejected',reason:'cancel'}).ok,false);
+  assert.equal(f.call('stars_auto_settle',{code:f.code,token,outcome:'sent'}).ok,true);
+  assert.equal(f.call('case_status',{userId:f.user.id}).data.inventory.length,0);
+  assert.equal(f.call('inventory_withdraw',{code:f.code,actorId:f.user.id}).data.already,true);
+});
+test('insufficient Stars alerts both administrators once and keeps confirmed gift queued',()=>{
+  const f=automaticFixture();const payload={code:f.code,actorId:f.user.id,error:'Недостаточно Stars: требуется 15, на балансе 0. /topup'};
+  assert.equal(f.call('stars_auto_defer',payload).ok,true);
+  let messages=f.call('notify_claim',{}).data.items;
+  const admin=messages.filter(m=>['6088315974','1246079025'].includes(m.body.chat_id));assert.equal(admin.length,2);assert.ok(admin.every(m=>m.body.text.includes('требуется 15')));
+  for(const m of messages)f.call('notify_settle',{id:m.id,lease:m.lease,status:'sent'});
+  f.call('stars_auto_defer',payload);assert.equal(f.call('notify_claim',{}).data.items.length,0);
+  assert.equal(f.call('stars_auto_queue',{}).data.items.length,0);
+  f.sheets.get('TinerEX Отправки подарков').rows[1][11]=0;
+  assert.equal(f.call('stars_auto_queue',{}).data.items.length,1);assert.equal(f.claim().data.canSend,true);
+});
+test('interrupted automatic send becomes uncertain and cannot resend; delivered ledger repairs without a send',()=>{
+  const f=automaticFixture(),token=crypto.randomUUID();f.claim(token);
+  const record=f.sheets.get('TinerEX Отправки подарков').rows[1];record[8]=Date.now()-130000;
+  assert.equal(f.call('stars_auto_queue',{}).data.items.length,0);assert.equal(record[3],'uncertain');assert.equal(f.claim().data.canSend,false);
+  const repair=automaticFixture(),t=crypto.randomUUID();repair.claim(t);const sheet=repair.sheets.get('TinerEX Открытия бокса'),range=sheet.getRange;let fail=true;
+  sheet.getRange=function(...args){const r=range.apply(this,args);if(args[1]===9&&fail)r.setValues=()=>{fail=false;throw Error('interrupted');};return r;};
+  assert.equal(repair.call('stars_auto_settle',{code:repair.code,token:t,outcome:'sent'}).ok,false);
+  const info=repair.call('stars_auto_info',{code:repair.code,actorId:repair.user.id}).data;assert.equal(info.state,'sent');assert.equal(repair.claim().data.canSend,false);
+  assert.equal(repair.call('stars_auto_settle',{code:repair.code,token:t,outcome:'sent'}).ok,true);
+  assert.equal(repair.call('case_status',{userId:repair.user.id}).data.inventory.length,0);
+});
+
+test('production smoke gift is exactly one heart for the owner and touches no customer fund',()=>{
+  const {call,sheets}=backend();call('bootstrap',{user:{id:6088315974,first_name:'Owner'}});
+  assert.equal(call('stars_auto_owner_test',{actorId:'1246079025'}).ok,false);
+  const first=call('stars_auto_owner_test',{actorId:'6088315974'}).data;
+  assert.equal(call('stars_auto_owner_test',{actorId:'6088315974'}).data.code,first.code);
+  const info=call('stars_auto_info',{actorId:'6088315974',code:first.code}).data;assert.equal(info.stars,15);
+  const token=crypto.randomUUID();assert.equal(call('stars_auto_claim',{actorId:'6088315974',code:first.code,token,stars:15,telegramGiftId:info.telegram_gift_id}).data.canSend,true);
+  assert.equal(call('stars_auto_settle',{code:first.code,token,outcome:'sent'}).ok,true);
+  assert.equal(call('stars_auto_owner_test',{actorId:'6088315974'}).data.status,'gift_delivered');
+  assert.equal(sheets.get('TinerEX Открытия бокса').rows.length,2);
 });
