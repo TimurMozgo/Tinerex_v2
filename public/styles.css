@@ -886,3 +886,8 @@ html[data-theme=light] .case-content-card.case-content-active span{color:#087956
 .gift-accounting-form button{width:100%}.gift-accounting-form p{overflow-wrap:anywhere}
 .box-reveal.is-gift .box-reveal-coin img{border-radius:0;object-fit:contain}
 #case-gift-note{font-size:13px;line-height:1.5;margin:16px 0 0}
+
+/* Operator controls share the current light/dark palette. */
+.operation-owner{font-weight:750;color:var(--ink);padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--surface)}
+.gift-accounting-form button+label{margin-top:18px}.gift-accounting-form button:disabled{opacity:.5;cursor:default}
+.case-content-card strong{overflow-wrap:anywhere;line-height:1.2;text-align:center}
