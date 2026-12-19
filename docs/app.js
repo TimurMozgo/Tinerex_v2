@@ -1,6 +1,7 @@
 const tg = window.Telegram?.WebApp;
 const apiBase = (window.TINEREX_API_BASE || '').replace(/\/$/, '');
 const pagesMode = Boolean(apiBase);
+const APP_RELEASE = '20261219-stability1';
 const localInitData = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('dev_init_data') : null;
 const $ = id => document.getElementById(id);
 const profileAvatar = $('avatar');
@@ -53,7 +54,7 @@ let boxSceneReady = false;
 let boxSceneFailed = false;
 let boxSceneStarted = false;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const lowPowerMode = reducedMotion.matches || Boolean(navigator.connection?.saveData) || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 3);
+let lowPowerMode = reducedMotion.matches || Boolean(navigator.connection?.saveData) || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 3);
 document.body.classList.toggle('low-power', lowPowerMode);
 const caseAudio = new window.TinerCaseAudio();
 let boxMuted = false;
@@ -89,7 +90,8 @@ const prizeIcons = window.TINEREX_PRIZE_ICONS || {};
 const casePrizePools = Object.fromEntries(Object.keys(boxNames).map(id=>[id,activePrizeAssets.map(asset=>({asset}))]));
 const upcomingGifts = [
   ['rocket','Ракета'],['cake','Торт'],['champagne','Шампанское'],['bear','Медведь'],
-  ['diamond','Бриллиант'],['heart','Сердце'],['ring','Кольцо']
+  ['diamond','Бриллиант'],['heart','Сердце'],['ring','Кольцо'],
+  ['rose','Роза'],['giftbox','Подарочная коробка'],['bouquet','Букет'],['cup','Кубок']
 ];
 const prizeAmount = value => Number(value || 0).toLocaleString('ru-RU',{maximumFractionDigits:6});
 function setBoxRevealPrize(asset,giftId) { const image=$('box-reveal-coin-image'); image.src=giftId?`./assets/gifts/${giftId}.webp`:prizeIcons[asset] || prizeIcons.GRAM; image.alt=giftId?'Подарок Telegram':`Монета ${asset}`; $('box-reveal').classList.toggle('is-gift',Boolean(giftId)); }
@@ -146,6 +148,7 @@ async function api(path, options = {}) {
   const response = await fetch(apiBase + '/api' + path, { ...requestOptions, headers: { 'X-Telegram-Init-Data': tg?.initData || localInitData || '', ...(requestOptions.headers || {}) } });
   const data = await response.json().catch(() => { throw Object.assign(new Error('Сервер вернул неполный ответ.'), { status: response.status }); });
   if (!response.ok) throw Object.assign(new Error(data.error || 'Ошибка запроса'), { status: response.status });
+  if(data.release && data.release!==APP_RELEASE) throw new Error('Опубликовано обновление TinerEX. Закройте приложение и откройте заново.');
   if (data.warning && !suppressWarning) notice(data.warning, true);
   return data;
 }
@@ -541,15 +544,20 @@ let ratesLastAttemptAt = 0;
 function refreshRates() {
   if (ratesRefreshPromise) return ratesRefreshPromise;
   ratesLastAttemptAt = Date.now();
-  ratesRefreshPromise = api('/rates').then(data => {
+  const load=async section=>{const data=await api(`/${section}/rates`);
     if (!state) return;
-    state.rates = data;
+    const previous=state.rates || {};
+    state.rates={...previous,...data,prices:section==='crypto'?data.prices:previous.prices || data.prices};
     state.ratesDeferred = false;
     cachedRatesPending=false;
     ratesLastLoadedAt = Date.now();
-    try { localStorage.setItem('tinerex-rates-cache',JSON.stringify({savedAt:ratesLastLoadedAt,rates:data})); } catch {}
+    try { localStorage.setItem('tinerex-rates-cache',JSON.stringify({savedAt:ratesLastLoadedAt,rates:state.rates})); } catch {}
     updateQuote();
     updateStarsQuote();
+  };
+  // Each section becomes usable as soon as its own rate arrives.
+  ratesRefreshPromise = Promise.allSettled(pagesMode?['crypto','stars'].map(load):[api('/rates').then(data=>{if(state){state.rates=data;state.ratesDeferred=false;updateQuote();updateStarsQuote();}})]).then(results=>{
+    if(results.every(item=>item.status==='rejected')) throw results[0].reason;
   }).catch(error => {
     if (state) { state.ratesDeferred = false; updateQuote(); updateStarsQuote(); }
     if (!document.body.classList.contains('app-loading')) notice('Не удалось загрузить курсы. Попробуйте обновить страницу.',true);
@@ -599,11 +607,16 @@ async function refreshGiftAdmin(force=false) {
       const form=document.createElement('form');form.className='admin-order gift-accounting-form';
       const title=document.createElement('strong');title.textContent=`Подарок № ${claim.id} · ${claim.name}`;
       const info=document.createElement('p');info.textContent=`Клиент ID ${claim.user_id} · Резерв ${fmt(claim.reserve_kopecks/100)} грн. До отправки проверьте, что полная стоимость укладывается в резерв.`;
+      const mine=String(claim.owner)===String(state.user.tg_id);
+      const owner=document.createElement('p');owner.className='operation-owner';owner.textContent=mine?'Закреплено за вами':claim.owner?'В работе у администратора '+claim.owner:'Ожидает исполнителя';
+      const take=document.createElement('button');take.type='button';take.className='secondary';take.textContent=mine?'Освободить заявку':'Взять в работу';take.disabled=Boolean(claim.owner && !mine);
+      take.addEventListener('click',async()=>{take.disabled=true;try{await api(`/admin/operations/gift/${claim.id}/${mine?'release':'claim'}`,{method:'POST'});await refreshGiftAdmin(true);}catch(error){notice(error.message,true);take.disabled=false;}});
       const label=document.createElement('label');label.textContent='Фактическая стоимость с комиссиями, UAH';
       const actual=document.createElement('input');actual.type='text';actual.inputMode='decimal';actual.required=true;actual.placeholder='0,00';label.append(actual);
       const reason=document.createElement('input');reason.type='text';reason.placeholder='Причина отмены';reason.setAttribute('aria-label','Причина отмены подарка');
       const sent=document.createElement('button');sent.type='submit';sent.className='secondary';sent.textContent='Подтвердить отправку';
       const cancel=document.createElement('button');cancel.type='button';cancel.className='text-button';cancel.textContent='Отменить и вернуть резерв';
+      for(const control of [actual,reason,sent,cancel]) control.disabled=!mine;
       form.addEventListener('input',()=>{form.dataset.dirty='true';});
       const finish=async action=>{
         if(action==='rejected' && reason.value.trim().length<3) return notice('Укажите причину отмены.',true);
@@ -614,7 +627,7 @@ async function refreshGiftAdmin(force=false) {
         } catch(error) {notice(error.message,true);} finally {sent.disabled=false;cancel.disabled=false;}
       };
       form.addEventListener('submit',event=>{event.preventDefault();finish('delivered');});cancel.addEventListener('click',()=>finish('rejected'));
-      form.append(title,info,label,sent,reason,cancel);host.append(form);
+      form.append(title,info,owner,take,label,sent,reason,cancel);host.append(form);
     }
     for(const order of data.orders) {
       const form=document.createElement('form');form.className='admin-order gift-accounting-form';
@@ -720,6 +733,7 @@ function renderCasePrizes() {
 let caseSheetReturnFocus=null;
 function openCaseSheet() {
   caseSheetReturnFocus=document.activeElement;
+  $('case-sheet').querySelector('.case-sheet-scroll').scrollTop=0;
   document.body.classList.add('sheet-open');
   showOverlay($('case-sheet'));
   $('case-sheet-close').focus();
@@ -1305,6 +1319,10 @@ function playBoxFallback() {
 window.addEventListener('message',event=>{
   if(event.origin!==location.origin || event.source!==$('box-frame').contentWindow || $('box-frame').classList.contains('hidden') || boxSceneFailed) return;
   if(event.data?.type==='gacha-ready') { boxSceneReady=true; startBoxSceneIfReady(); }
+  if(event.data?.type==='gacha-low-performance' && !boxRequestPending) {
+    lowPowerMode=true;document.body.classList.add('low-power');boxSceneReady=false;
+    $('box-frame').src='about:blank';$('box-player').classList.add('hidden');
+  }
   if(event.data?.type==='gacha-audio') caseAudio.cue(event.data.cue, event.data.index);
   if(event.data?.type==='gacha-audio' && event.data.cue==='burst') armBoxPlaybackTimeout();
   if(event.data?.type==='gacha-audio' && event.data.cue==='prize') finishBoxAnimation();
