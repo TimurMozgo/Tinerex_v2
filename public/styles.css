@@ -891,3 +891,129 @@ html[data-theme=light] .case-content-card.case-content-active span{color:#087956
 .operation-owner{font-weight:750;color:var(--ink);padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--surface)}
 .gift-accounting-form button+label{margin-top:18px}.gift-accounting-form button:disabled{opacity:.5;cursor:default}
 .case-content-card strong{overflow-wrap:anywhere;line-height:1.2;text-align:center}
+
+/* Account surfaces use one palette in both themes. */
+:root{--account-soft:#263545;--account-accent:#9ed7ff;--account-button:#233f59;--account-shadow:0 5px 18px #07132225;--nav-bg:#26313f;--nav-text:#c4cfde;--nav-active:#c6dcff;--nav-active-bg:#3467af30;--nav-gold:#f3ce83;--nav-gold-bg:#b7813029}
+html[data-theme=light]{--account-soft:#f1f5fa;--account-accent:#245a8f;--account-button:#e7f0fb;--account-shadow:0 4px 16px #263b5010;--nav-bg:#ffffff;--nav-text:#5c6a7f;--nav-active:#2453a1;--nav-active-bg:#e5edfc;--nav-gold:#94600d;--nav-gold-bg:#fff0ce}
+body .sheet-panel{background:var(--surface);color:var(--ink);box-shadow:0 -12px 40px #07132226}
+body .sheet-grip{background:var(--edge);opacity:.65}
+body .sheet-heading h2{line-height:1.3;overflow-wrap:anywhere}
+body .sheet-content .glass{box-shadow:none}
+body .sheet-content :is(.stats div,.ref-link){background:var(--account-soft);border:1px solid var(--edge);box-shadow:none}
+:root:not([data-theme=light]){color-scheme:dark}
+body .sheet-content .bonus-wallet{padding:0;border:0;background:transparent}
+body .prize-balance{background:var(--account-soft);border-color:var(--edge);box-shadow:var(--account-shadow);padding:16px;margin-top:12px}
+body .prize-balance-top b{color:var(--ink);font-size:23px}
+body .prize-balance-top strong{font-size:14px}
+body .prize-balance-foot{gap:8px;align-items:center}
+body .prize-balance-foot span{font-size:12px;line-height:1.4;color:var(--soft-ink)}
+body .prize-balance-foot button{min-height:36px;padding:7px 12px;background:var(--account-button);border-color:var(--edge);color:var(--account-accent);box-shadow:none}
+body .prize-balance-foot button:disabled{opacity:1;background:transparent;color:var(--soft-ink);border-color:var(--edge);cursor:default}
+body .prize-meter{background:#8394ab29;height:7px;margin:14px 0}
+body .prize-meter i{box-shadow:none}
+html[data-theme=light] body .prize-niko{--prize-color:#8350ac}
+html[data-theme=light] body .prize-dogs{--prize-color:#257ca6}
+html[data-theme=light] body .prize-gram{--prize-color:#a66c17}
+body .sheet-content .history-item{background:var(--account-soft);border-color:var(--edge);box-shadow:var(--account-shadow);padding:16px}
+body .history-top{align-items:flex-start;flex-wrap:wrap;row-gap:7px}
+body .history-top strong{color:var(--ink);font-size:13px;line-height:1.4}
+body .history-bottom{color:var(--soft-ink);line-height:1.5;flex-wrap:wrap;row-gap:4px}
+body .history-head button{background:var(--account-button);color:var(--account-accent);border:1px solid var(--edge);min-height:38px;padding:8px 14px;font-size:13px;box-shadow:none;backdrop-filter:none}
+html[data-theme=light] .status.completed{color:#08794e}
+html[data-theme=light] .status.rejected{color:#b73948}
+html[data-theme=light] .status.pending_payment,html[data-theme=light] .status.waiting_admin{color:#94600d}
+body .referral-list-head{color:var(--ink);font-size:16px}
+body .referral-list-head span{min-width:28px;background:var(--account-button);color:var(--account-accent);font-size:12px;padding:5px 8px}
+body .referral-person{padding:11px;background:var(--account-soft);border-color:var(--edge);box-shadow:var(--account-shadow)}
+body .referral-person-info strong{color:var(--ink);font-size:13px}
+body .referral-person-info small{color:var(--soft-ink);font-size:11px;line-height:1.4}
+body .referral-badge{color:var(--soft-ink);background:#879bb51b;line-height:1.3}
+html[data-theme=light] .referral-badge.earned{background:#ddf3e9;color:#116e4d}
+body .referral-empty{background:var(--account-soft);color:var(--soft-ink);border-color:var(--edge)}
+html[data-theme=light] body #referral-card{background:var(--surface);box-shadow:none}
+html[data-theme=light] body :is(#copy-ref,#share-ref){background:#e7f0fb;color:#245a8f;border-color:#bbcee5;box-shadow:none}
+html[data-theme=light] body #share-ref{background:#285ca8;color:white;border-color:#285ca8}
+body .notice{background:var(--surface);color:var(--ink);border:1px solid var(--edge);box-shadow:0 7px 28px #07132220;font-size:14px;padding:14px 16px;line-height:1.45}
+body .notice.error{background:#382b35;color:#ffd4d9;border-color:#996370}
+html[data-theme=light] body .notice.error{background:#fff0f1;color:#a62c40;border-color:#e5b8c0}
+
+/* Separate icon and caption boxes, including the selected gift icon. */
+body .tabbar{height:76px;bottom:max(8px,env(safe-area-inset-bottom));padding:6px 10px;width:min(calc(100% - 24px),436px);border:1px solid var(--edge);border-radius:23px;background:var(--nav-bg);box-shadow:0 7px 24px #0713221f;align-items:stretch}
+body .tabbar button,body .tabbar .box-nav{height:auto;min-height:0;padding:0;gap:6px;justify-content:center;color:var(--nav-text);text-shadow:none;background:transparent;border-radius:14px;line-height:1}
+body .tabbar button .nav-orb,body .tabbar .box-nav .box-nav-circle{position:static;width:46px;height:30px;min-height:30px;border:1px solid transparent;border-radius:11px;background:none;box-shadow:none;color:inherit;transform:none;backdrop-filter:none}
+body .tabbar .nav-orb svg,body .tabbar .box-nav .box-nav-circle svg{width:23px!important;height:23px!important;color:inherit;filter:none}
+body .tabbar button .tab-caption{padding:3px 10px;color:var(--nav-text);font-size:12px;line-height:1.15;text-shadow:none;background:transparent}
+body .tabbar button.active .nav-orb{background:var(--nav-active-bg);border-color:#5289dd60;color:var(--nav-active);box-shadow:none;transform:none}
+body .tabbar button.active .tab-caption{color:var(--nav-active);background:var(--nav-active-bg)}
+body .tabbar .box-nav.active .box-nav-circle{background:var(--nav-gold-bg);border-color:var(--nav-gold);color:var(--nav-gold);box-shadow:none;transform:none}
+body .tabbar .box-nav.active .tab-caption{background:var(--nav-gold-bg);color:var(--nav-gold)}
+body .shell{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+
+/* Gift inventory and confirmation sheet share the account palette. */
+#account-tab .account-action[data-account-sheet=inventory]{order:-2}
+body .inventory-heading{display:flex;gap:12px;align-items:flex-start;margin-bottom:18px}
+body .inventory-heading p{flex:1;margin:0;color:var(--soft-ink);font-size:14px;line-height:1.55}
+body .inventory-count{min-width:30px;padding:6px 9px;border-radius:11px;background:var(--account-button);color:var(--account-accent);text-align:center;font-size:13px;font-weight:800}
+body .inventory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+body .inventory-card{position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:11px;border:1px solid var(--edge);border-radius:20px;background:var(--account-soft);box-shadow:var(--account-shadow);text-align:center}
+body .inventory-art{display:grid;place-items:center;flex:none;aspect-ratio:1;max-height:160px;border-radius:14px;background:radial-gradient(ellipse,#648dd122,transparent 72%)}
+body .inventory-art img{display:block;width:min(100%,128px);height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 7px 10px #07132216)}
+body .inventory-card h3{min-height:2.6em;color:var(--ink);font-size:15px;line-height:1.3;margin:8px 0 0;overflow-wrap:anywhere}
+body .inventory-card-actions{display:grid;gap:7px;margin-top:auto;padding-top:14px}
+body .inventory-card-actions button{width:100%;min-height:52px;padding:8px 4px;border-radius:11px;font-size:12px;font-weight:750;line-height:1.35;box-shadow:none}
+body .inventory-card .inventory-sell{border:1px solid #4cdd9b;background:transparent;color:#83efba;box-shadow:0 0 10px #38df901c,inset 0 0 8px #38df900a;transition:background .16s ease,border-color .16s ease,box-shadow .16s ease}
+html[data-theme=light] body .inventory-card .inventory-sell{border-color:#249f67;color:#146b44;box-shadow:0 0 8px #1aa46612,inset 0 0 8px #1aa46608}
+body .inventory-card .inventory-sell:focus-visible{outline:2px solid #4cdd9b;outline-offset:3px}
+@media(hover:hover){body .inventory-card .inventory-sell:hover{background:#36cf8910;box-shadow:0 0 13px #38df902a,inset 0 0 8px #38df900f}}
+body .inventory-withdraw{border:1px solid var(--edge);background:transparent;color:var(--ink)}
+body .inventory-card.is-pending{min-height:290px}
+body .inventory-card.is-pending>:not(.inventory-pending){opacity:.38}
+body .inventory-pending{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px;border-radius:inherit;background:#0a172acc;color:#fff;font-size:13px;line-height:1.4}
+body .inventory-pending strong{color:#fff;font-size:13px;font-weight:750}
+body .inventory-spinner{display:block;width:32px;height:32px;border:3px solid #ffffff38;border-top-color:#fff;border-radius:50%;animation:inventory-wait 1.1s linear infinite}
+@keyframes inventory-wait{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){body .inventory-spinner{animation:none}}
+body .inventory-grid.is-empty{display:flex;align-items:center;flex-direction:column;padding:26px 12px;border:1px dashed var(--edge);border-radius:20px;text-align:center;color:var(--soft-ink);font-size:14px}
+body .inventory-empty-icon{font-size:45px;line-height:1.2;color:var(--account-accent)}
+body .inventory-grid.is-empty strong{color:var(--ink);font-size:17px;margin-top:12px}
+body .inventory-grid.is-empty p{max-width:280px;line-height:1.55;margin:8px 0 0}
+#inventory-action-sheet{z-index:39}
+body .inventory-action-panel{text-align:center;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+body .inventory-action-panel .sheet-heading{text-align:left}
+body .inventory-action-image{display:block;width:144px;height:144px;object-fit:contain;margin:14px auto}
+body #inventory-action-copy{color:var(--soft-ink);font-size:15px;line-height:1.55;margin:12px auto;max-width:340px}
+body #inventory-action-value{display:block;color:var(--account-accent);font-size:22px;line-height:1.35;overflow-wrap:anywhere}
+body #inventory-action-confirm{background:#187d4e;color:#fff;box-shadow:none}
+body #inventory-action-cancel{color:var(--soft-ink);background:none;border:0;box-shadow:none;min-height:42px;font-size:14px}
+body #inventory-action-error{color:#ffa1b2;font-size:14px;line-height:1.5}
+html[data-theme=light] body #inventory-action-error{color:#ad3046}
+body #inventory-action-close{color:var(--ink);background:var(--surface);border-color:var(--edge)}
+#inventory-action-sheet.is-withdraw .inventory-action-panel{left:16px;right:16px;top:50%;bottom:auto;padding:24px 20px 20px;border:1px solid var(--edge);border-radius:22px;max-height:calc(100dvh - 48px);transform:translateY(calc(-50% + 20px));opacity:0;transition:transform .25s ease,opacity .25s ease}
+#inventory-action-sheet.is-withdraw.is-open .inventory-action-panel{transform:translateY(-50%);opacity:1}
+#inventory-action-sheet.is-withdraw :is(.sheet-grip,.sheet-heading,.inventory-action-image,#inventory-action-value){display:none}
+#inventory-action-sheet.is-withdraw #inventory-action-copy{margin:0;color:var(--ink);font-size:17px;font-weight:650;line-height:1.5;text-align:center}
+#inventory-action-sheet.is-withdraw .inventory-confirm-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:22px}
+#inventory-action-sheet.is-withdraw #inventory-action-cancel{order:0;margin:0;padding:12px;min-height:48px;border:1px solid var(--edge);border-radius:13px;background:var(--account-soft);color:var(--ink);font-size:15px;font-weight:750}
+#inventory-action-sheet.is-withdraw #inventory-action-confirm{order:1;margin:0;padding:12px;min-height:48px;border-radius:13px;font-size:15px;font-weight:750}
+.recipient-preview{display:flex;align-items:center;gap:11px;min-width:0;flex:1}
+.recipient-preview-avatar{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;overflow:hidden;border-radius:50%;background:var(--account-button);color:var(--account-accent);font-weight:800}
+.recipient-preview-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+body #stars-view .stars-input{gap:11px;min-height:60px}
+body #stars-view .recipient-preview strong{color:var(--ink);font-size:16px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body #stars-view .stars-input.has-avatar .recipient-search-icon,body #stars-view .stars-input.has-recipient :is(.recipient-search-icon,input){display:none}
+body #stars-view .stars-input.has-avatar:not(.has-recipient) .recipient-preview{flex:0}
+body #stars-view .stars-input:not(.has-recipient) #stars-recipient-name{display:none}
+body #stars-view #stars-recipient-clear{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--soft-ink);font:400 28px/1 system-ui;box-shadow:none}
+body #stars-view #stars-recipient-clear[hidden],.recipient-preview-avatar img[hidden]{display:none!important}
+.recipient-photo-status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body .box-player{background:var(--canvas)}
+body .box-close,body .box-sound{color:var(--ink);background:var(--surface);border-color:var(--edge)}
+body .box-reveal{background:radial-gradient(ellipse at 50% 32%,#7965b535,transparent 62%),var(--canvas);color:var(--ink)}
+body .box-reveal :is(small,strong){color:var(--ink)}
+body .box-result{background:var(--surface);color:var(--ink);border-color:var(--edge);box-shadow:0 8px 28px #07132226}
+body .box-result>strong{color:var(--ink)}
+body .box-result #box-prize-description{color:var(--soft-ink)}
+body .box-reveal.is-gift .box-reveal-coin{width:184px;height:184px;border-radius:0;background:transparent}
+body .box-reveal.is-gift .box-reveal-coin img{width:184px;height:184px;object-fit:contain;filter:drop-shadow(0 10px 24px #07132225)}
+body #box-progress{color:var(--soft-ink)}
+@media(max-width:350px){body .inventory-grid{gap:8px}body .inventory-card{padding:9px}body .inventory-card-actions button{font-size:11px}body .referral-badge{max-width:70px}}
