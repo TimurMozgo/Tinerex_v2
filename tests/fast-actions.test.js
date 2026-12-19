@@ -52,7 +52,7 @@ function openingHarness() {
     }
     return elements.get(id);
   }
-  const context={$,crypto,performance:{now:()=>clock},boxRequestPending:false,boxActiveId:null,boxClickedAt:0,boxAnimationFinished:false,boxOpening:null,
+  const context={$,crypto,performance:{now:()=>clock},caseMutationVersion:0,boxRequestPending:false,boxActiveId:null,boxClickedAt:0,boxAnimationFinished:false,boxOpening:null,
     selectedBoxId:'daily',boxSceneReady:false,boxSceneFailed:false,boxSceneStarted:false,lowPowerMode:true,boxLoadTimer:null,boxRevealTimer:null,
     caseAudio:{unlock(){}},state:{},closeCaseSheet(){},showOverlay:el=>el.classList.remove('hidden'),
     playBoxFallback(){animations++;},startBoxSceneIfReady(){animations++;},api:()=>request.promise,
@@ -75,6 +75,13 @@ test('box animation starts before the response and keeps the original prize reve
   h.advance(7299);assert.equal(h.$('box-result').classList.contains('hidden'),true);
   h.advance(7300);assert.equal(h.$('box-result').classList.contains('hidden'),false);
 });
+test('full opening waits for the scene instead of immediately replacing it with fallback',async()=>{
+  const h=openingHarness();h.context.lowPowerMode=false;const finished=h.click();
+  assert.equal(h.animations(),0);
+  h.advance(2999);assert.equal(h.animations(),0);
+  h.advance(3000);assert.equal(h.animations(),1);
+  h.request.resolve(result);await finished;
+});
 test('slow box response never fabricates a prize or restarts the animation',async()=>{
   const h=openingHarness(),finished=h.click();
   h.advance(5900);h.context.finishBoxAnimation();
@@ -88,8 +95,8 @@ test('gift prize keeps the opening animation and reveals only the earned gift',a
   h.request.resolve({opening:{box_id:'daily',prize_asset:'GIFT',prize_amount:'1',gift_id:'heart',gift_name:'Сердце',status:'gift_pending'},status:{}});
   await finished;
   assert.equal(h.$('box-prize').textContent,'Ваш подарок — Сердце!');
-  assert.match(h.$('box-prize-description').textContent,/за покупки/);
-  assert.equal(h.$('box-account').textContent,'Мои выигрыши');
+  assert.match(h.$('box-prize-description').textContent,/инвентаре/);
+  assert.equal(h.$('box-account').textContent,'В инвентарь');
   assert.equal(h.$('box-reveal').classList.contains('hidden'),true);
   h.advance(5900);h.context.finishBoxAnimation();
   assert.equal(h.$('box-reveal').classList.contains('hidden'),false);
@@ -103,7 +110,7 @@ test('every case immediately renders GRAM and all eleven gift images',()=>{
   const context={$,document:{createElement:make},selectedBoxId:'daily',casePrizePools:Object.fromEntries(['daily','spark','pulse','legend'].map(id=>[id,[{asset:'GRAM'}]])),prizeAssets:['GRAM'],prizeIcons:{GRAM:'gram.png'}};
   vm.createContext(context);
   vm.runInContext(app.slice(app.indexOf('const upcomingGifts ='),app.indexOf('const prizeAmount =')),context);
-  vm.runInContext(app.slice(app.indexOf('function renderCasePrizes()'),app.indexOf('let caseSheetReturnFocus=')),context);
+  vm.runInContext(app.slice(app.indexOf('function renderCasePrizes()'),app.indexOf('function renderInventory(')),context);
   for(const id of ['daily','spark','pulse','legend']) {
     context.selectedBoxId=id;context.renderCasePrizes();
     const cards=$('case-prizes-list').children;
@@ -128,4 +135,27 @@ test('crypto and Stars rates arrive independently without overwriting other asse
   await pending;
   assert.equal(context.state.rates.prices.GRAM.usd_price,1.06);
   assert.equal(context.state.rates.starsUsdtPerStar,.015);
+});
+
+test('recipient preview never keeps a previous user photo after editing the username',()=>{
+  const elements=new Map(),timers=new Map(),images=[];let timerId=0;
+  const $=id=>{if(!elements.has(id))elements.set(id,{value:'',hidden:false,classList:{add(){},remove(){}},addEventListener(){},removeAttribute(){this.src='';}});return elements.get(id);};
+  const context={$,document:{activeElement:$('stars-recipient')},Image:class{constructor(){images.push(this);}},setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id)};
+  vm.createContext(context);vm.runInContext(app.slice(app.indexOf('let recipientPreviewTimer,'),app.indexOf("$('confirm-order').addEventListener")),context);
+  $('stars-recipient').value='first_user';context.updateRecipientPreview();[...timers.values()][0]();timers.clear();
+  const first=images[0];assert.match(first.src,/\/first_user\.jpg$/);
+  $('stars-recipient').value='second_user';context.updateRecipientPreview();
+  assert.equal($('stars-recipient-photo').hidden,true);first.onload();assert.equal($('stars-recipient-photo').hidden,true);
+  [...timers.values()][0]();images[1].onload();assert.equal($('stars-recipient-photo').hidden,false);
+  assert.match($('stars-recipient-photo').src,/\/second_user\.jpg$/);assert.equal($('stars-recipient-name').textContent,'@second_user');
+  $('stars-recipient').value='x';context.updateRecipientPreview();assert.equal($('stars-recipient-photo').hidden,true);assert.equal($('stars-recipient-photo').src,'');
+});
+
+test('a stale case refresh cannot resurrect a gift after a newer inventory choice',async()=>{
+  const pending=deferred();let rendered=0;
+  const context={state:{case:{inventory:[]}},api:()=>pending.promise,renderCase:()=>rendered++};
+  vm.createContext(context);vm.runInContext(app.slice(app.indexOf('let caseRefreshPromise ='),app.indexOf('function renderCasePrizes()')),context);
+  const flight=context.refreshCase();vm.runInContext('caseMutationVersion++',context);
+  pending.resolve({inventory:[{id:'already-sold'}]});await flight;
+  assert.equal(rendered,0);assert.equal(context.state.case.inventory.length,0);
 });
