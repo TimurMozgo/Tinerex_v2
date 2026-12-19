@@ -4,49 +4,63 @@
     "name": "Ракета",
     "telegram_gift_id": "5170564780938756245",
     "image": "./assets/gifts/rocket.webp",
-    "available": true
+    "available": true,
+    "stars": 50,
+    "sell_tinerex": 50
   },
   {
     "id": "cake",
     "name": "Торт",
     "telegram_gift_id": "5170144170496491616",
     "image": "./assets/gifts/cake.webp",
-    "available": true
+    "available": true,
+    "stars": 50,
+    "sell_tinerex": 50
   },
   {
     "id": "champagne",
     "name": "Шампанское",
     "telegram_gift_id": "6028601630662853006",
     "image": "./assets/gifts/champagne.webp",
-    "available": true
+    "available": true,
+    "stars": 50,
+    "sell_tinerex": 50
   },
   {
     "id": "bear",
     "name": "Медведь",
     "telegram_gift_id": "5170233102089322756",
     "image": "./assets/gifts/bear.webp",
-    "available": true
+    "available": true,
+    "stars": 15,
+    "sell_tinerex": 15
   },
   {
     "id": "diamond",
     "name": "Бриллиант",
     "telegram_gift_id": "5170521118301225164",
     "image": "./assets/gifts/diamond.webp",
-    "available": true
+    "available": true,
+    "stars": 100,
+    "sell_tinerex": 100
   },
   {
     "id": "heart",
     "name": "Сердце",
     "telegram_gift_id": "5170145012310081615",
     "image": "./assets/gifts/heart.webp",
-    "available": true
+    "available": true,
+    "stars": 15,
+    "sell_tinerex": 15
   },
   {
     "id": "ring",
     "name": "Кольцо",
     "telegram_gift_id": "5170690322832818290",
     "image": "./assets/gifts/ring.webp",
-    "available": true
+    "available": true,
+    "stars": 100,
+    "sell_tinerex": 100
   },
   {
     "id": "rose",
@@ -54,7 +68,8 @@
     "telegram_gift_id": "5168103777563050263",
     "stars": 25,
     "image": "./assets/gifts/rose.webp",
-    "available": true
+    "available": true,
+    "sell_tinerex": 25
   },
   {
     "id": "giftbox",
@@ -62,7 +77,8 @@
     "telegram_gift_id": "5170250947678437525",
     "stars": 25,
     "image": "./assets/gifts/giftbox.webp",
-    "available": true
+    "available": true,
+    "sell_tinerex": 25
   },
   {
     "id": "bouquet",
@@ -70,7 +86,8 @@
     "telegram_gift_id": "5170314324215857265",
     "stars": 50,
     "image": "./assets/gifts/bouquet.webp",
-    "available": true
+    "available": true,
+    "sell_tinerex": 50
   },
   {
     "id": "cup",
@@ -78,6 +95,7 @@
     "telegram_gift_id": "5168043875654172773",
     "stars": 100,
     "image": "./assets/gifts/cup.webp",
-    "available": true
+    "available": true,
+    "sell_tinerex": 100
   }
 ]
