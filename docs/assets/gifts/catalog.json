@@ -47,5 +47,37 @@
     "telegram_gift_id": "5170690322832818290",
     "image": "./assets/gifts/ring.webp",
     "available": true
+  },
+  {
+    "id": "rose",
+    "name": "Роза",
+    "telegram_gift_id": "5168103777563050263",
+    "stars": 25,
+    "image": "./assets/gifts/rose.webp",
+    "available": true
+  },
+  {
+    "id": "giftbox",
+    "name": "Подарочная коробка",
+    "telegram_gift_id": "5170250947678437525",
+    "stars": 25,
+    "image": "./assets/gifts/giftbox.webp",
+    "available": true
+  },
+  {
+    "id": "bouquet",
+    "name": "Букет",
+    "telegram_gift_id": "5170314324215857265",
+    "stars": 50,
+    "image": "./assets/gifts/bouquet.webp",
+    "available": true
+  },
+  {
+    "id": "cup",
+    "name": "Кубок",
+    "telegram_gift_id": "5168043875654172773",
+    "stars": 100,
+    "image": "./assets/gifts/cup.webp",
+    "available": true
   }
 ]
