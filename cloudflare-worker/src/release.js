@@ -1,1 +1,1 @@
-export const RELEASE='20261219-inventory1';
+export const RELEASE='20261220-stars1';
