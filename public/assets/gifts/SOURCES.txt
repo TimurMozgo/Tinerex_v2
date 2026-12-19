@@ -1,3 +1,5 @@
 Regular Telegram gift sticker thumbnails retrieved via Telegram Bot API getAvailableGifts/getFile.
 https://core.telegram.org/bots/api#getavailablegifts
 Images are displayed only as a preview of future gifts, labelled Coming soon. No gifts are purchased or sent by this integration.
+
+2026-12-19: rose / giftbox (25 Stars), bouquet (50), cup (100): official Telegram Bot API getAvailableGifts and getFile thumbnails. Stored locally; no runtime image API.
