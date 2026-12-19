@@ -421,7 +421,7 @@ async function webhook(update,env) {
         const result=await sheet(env,operation[1]==='take'?'operator_claim':'operator_release',{adminId:admin,kind,code});
         const keyboard=result.owner?operationButtons(kind,code):{inline_keyboard:[[{text:'Взять в работу',callback_data:'take:'+operation[2]+':'+code}]]};
         await bot(env,'editMessageReplyMarkup',{chat_id:admin,message_id:callback.message.message_id,reply_markup:keyboard});
-        await bot(env,'sendMessage',{chat_id:admin,text:result.owner?'Заявка #'+code+' закреплена за вами. Сначала выполните перевод, затем подтвердите выдачу.':'Заявка #'+code+' освобождена. Не отправляйте перевод после освобождения заявки.'});
+        await bot(env,'sendMessage',{chat_id:admin,text:result.owner?(kind==='gift'?'Подарок #'+code+' закреплён за вами. Нажмите «Отправить через бота», проверьте получателя и подтвердите. Вручную этот подарок не отправляйте.':'Заявка #'+code+' закреплена за вами. Сначала выполните перевод, затем подтвердите выдачу.'):'Заявка #'+code+' освобождена. Не отправляйте перевод после освобождения заявки.'});
       } catch(error) {await bot(env,'sendMessage',{chat_id:admin,text:error.message});}
       return;
     }
