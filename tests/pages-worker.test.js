@@ -183,7 +183,7 @@ test('market outage uses the admin reserve price',async()=>{
 test('Pages flow accepts a receipt and notifies client after admin rejection',async()=>{
   const originalFetch=globalThis.fetch,originalFile=globalThis.File;
   globalThis.File=File;
-  const calls=[];
+  const calls=[];let queued=[];
   const settingsValue={usdUahRate:60,card:'1234 5678 9012 3456',cashbackPercent:0,assetPrices:{DOGS:0.000025,GRAM:0.9,TRUMP:1,DASH:32}};
   let order={id:'123456',public_code:'123456',user_id:'123456789',username:'client_name',first_name:'Client',asset:'STARS',network:'TELEGRAM',uah_amount:99,crypto_amount:107,recipient:'@friend_name',card_number:'1234 5678 9012 3456',status:'pending_payment',created_at:new Date().toISOString()};
   globalThis.fetch=async (input,options={})=>{
@@ -196,6 +196,15 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
     if(url.includes('script.google.com')) {
       const signed=JSON.parse(JSON.parse(options.body).signed);
       calls.push({type:'sheet',action:signed.action,payload:signed.payload});
+      if(signed.action==='operator_check')return answer({ok:true,data:{owner:String(signed.payload.adminId)}});
+      if(signed.action==='notify_settle')return answer({ok:true,data:{ok:true}});
+      if(signed.action==='notify_claim'){const items=queued;queued=[];return answer({ok:true,data:{items}});}
+      if(signed.action==='paid' || signed.action==='decision') {
+        const waiting=signed.action==='paid';
+        const text=waiting?'Ваша заявка на рассмотрении в течение 5 минут':signed.payload.approved?'Заявка #'+order.public_code+' одобрена':'Оплата не поступила';
+        queued.push(...['123456789','6088315974','1246079025'].map(id=>({id:id+order.public_code,lease:'lease',method:waiting && id!=='123456789'?'sendPhoto':'sendMessage',body:{chat_id:id,text,photo:'photo-id',caption:text}})));
+        if(!waiting)assert.equal(signed.payload.enforceOwner,true);
+      }
       const data=signed.action==='settings'?settingsValue:signed.action==='admin_setting'?{value:settingsValue[signed.payload.key==='MY_BANK_CARD'?'card':'usdUahRate']=signed.payload.key==='MY_BANK_CARD'?signed.payload.value:Number(signed.payload.value)}:signed.action==='bootstrap'?{user:{tg_id:String(signed.payload.user.id),first_name:'Client',username:'client_name',florcoin_balance_tenths:0},invited:0,orders:[]}:signed.action==='create'?{order}:signed.action==='order'?{order}:signed.action==='paid'?{order:order={...order,status:'waiting_admin',receipt_file_id:'photo-id'}}:signed.action==='decision'?{order:order={...order,status:signed.payload.approved?'completed':'rejected',rejection_reason:signed.payload.reason || ''}}:null;
       return answer({ok:true,data});
     }
@@ -258,7 +267,7 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
     const retried=await worker.fetch(request('/api/orders/123456/receipt',{method:'POST',body:new FormData()}),env);
     assert.equal((await retried.json()).order.status,'waiting_admin');
     assert.equal(calls.filter(call=>call.type==='sheet'&&call.action==='paid').length,1);
-    assert.deepEqual(calls.filter(call=>call.type==='bot'&&call.method==='sendPhoto').map(call=>String(call.body.chat_id)).sort(),['1246079025','6088315974']);
+    assert.deepEqual(calls.filter(call=>call.type==='bot'&&call.method==='sendPhoto').map(call=>String(call.body.chat_id)).sort(),['1246079025','6088315974','6088315974']);
     assert.ok(calls.some(call=>call.type==='bot'&&call.method==='sendMessage'&&String(call.body.text).includes('в течение 5 минут')));
     const rejection=await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/webhook',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({callback_query:{id:'callback',from:{id:6088315974},data:'no:123456',message:{chat:{id:6088315974},message_id:10,photo:[{}]}}})}),env);
     assert.equal(rejection.status,200);
@@ -509,17 +518,16 @@ test('gift accounting API and bot command keep accruals private and admin-only',
   } finally {globalThis.fetch=originalFetch;}
 });
 
-test('surprise gift notifications reach both admins without blocking case response',async()=>{
+test('durable notifications settle each recipient independently and retain the lease',async()=>{
   const {runGiftNotifications}=await import('../cloudflare-worker/src/surprise-gifts.js');
+  const items=['6088315974','1246079025'].map(chat_id=>({id:'gift:123456:'+chat_id,lease:'lease-'+chat_id,method:'sendMessage',body:{chat_id,text:'Gift'}}));
   const sent=[],settled=[];
   await runGiftNotifications(env,{sheet:async(_env,action,payload)=>{
-    if(action==='gift_notify_claim')return {claims:[{id:'123456',user_id:'777',name:'Сердце',reserve_kopecks:1500}]};
-    assert.equal(action,'gift_notify_settle');settled.push(payload);return {ok:true};
-  },bot:async(_env,method,body)=>{assert.equal(method,'sendMessage');sent.push(body);return {};}});
-  assert.deepEqual(sent.map(row=>row.chat_id).sort(),['1246079025','6088315974']);
-  assert.match(sent[0].text,/15\.00/);assert.equal(sent[0].reply_markup.inline_keyboard[0][0].callback_data,'gift:done:123456');
-  assert.equal(settled[0].sent,true);
-  let failedSettle;
-  await runGiftNotifications(env,{sheet:async(_env,action,payload)=>action==='gift_notify_claim'?{claims:[{id:'123456',user_id:'777',name:'Сердце',reserve_kopecks:1500}]}:(failedSettle=payload),bot:async()=>{throw new Error('offline');}});
-  assert.equal(failedSettle.sent,false);
+    if(action==='notify_claim')return {items};
+    assert.equal(action,'notify_settle');settled.push(payload);return {ok:true};
+  },bot:async(_env,method,body)=>{sent.push(body);if(body.chat_id==='1246079025')throw new Error('offline');}});
+  assert.equal(sent.length,2);
+  assert.equal(settled.find(item=>item.id.endsWith('6088315974')).status,'sent');
+  assert.equal(settled.find(item=>item.id.endsWith('1246079025')).status,'pending');
+  for(const item of settled)assert.equal(item.lease,'lease-'+item.id.split(':').at(-1));
 });

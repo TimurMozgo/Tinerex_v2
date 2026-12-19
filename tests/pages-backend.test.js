@@ -52,6 +52,83 @@ function backend() {
   return {call,sheets};
 }
 
+function purchaseFixture() {
+  const fixture=backend(),{call,sheets}=fixture,user={id:991001,username:'fault_test',first_name:'Test'};
+  call('settings',{});sheets.get('TinerEX Настройки').rows.find(row=>row[0]==='MY_BANK_CARD')[1]='1234567890123456';
+  call('bootstrap',{user});call('bootstrap',{user});
+  const order=call('create',{user,requestId:crypto.randomUUID(),asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',uahAmount:100,cryptoAmount:100}).data.order;
+  call('paid',{code:order.id,actorId:user.id,fileId:'receipt'});
+  return {...fixture,user,code:order.id,customer:sheets.get('TinerEX Пользователи').rows[1]};
+}
+
+test('two admins cannot own one order, and explicit release transfers ownership',()=>{
+  const {call,code}=purchaseFixture(),a='6088315974',b='1246079025';
+  assert.equal(call('decision',{code,adminId:a,approved:true,enforceOwner:true}).ok,false);
+  assert.equal(call('operator_claim',{kind:'order',code,adminId:a}).data.owner,a);
+  assert.equal(call('operator_claim',{kind:'order',code,adminId:b}).ok,false);
+  assert.equal(call('operator_release',{kind:'order',code,adminId:b}).ok,false);
+  assert.equal(call('decision',{code,adminId:b,approved:true,enforceOwner:true}).ok,false);
+  assert.equal(call('operator_release',{kind:'order',code,adminId:a}).ok,true);
+  assert.equal(call('operator_claim',{kind:'order',code,adminId:b}).data.owner,b);
+  assert.equal(call('decision',{code,adminId:b,approved:true,enforceOwner:true}).ok,true);
+  assert.equal(call('operator_claim',{kind:'order',code,adminId:a}).ok,false);
+});
+
+test('approval recovers cashback after a terminal write and failed balance write, once',()=>{
+  const {call,sheets,user,code,customer}=purchaseFixture();
+  const sheet=sheets.get('TinerEX Пользователи'),range=sheet.getRange;let fail=true;
+  sheet.getRange=function(...args){const r=range.apply(this,args);if(args[1]===6 && fail){const write=r.setValues;r.setValues=function(v){fail=false;throw new Error('interrupted balance write');};}return r;};
+  assert.equal(call('decision',{code,adminId:'6088315974',approved:true}).ok,false);
+  assert.equal(sheets.get('TinerEX Заявки').rows[1][11],'completed');
+  assert.equal(customer[5],0);
+  assert.equal(call('bootstrap',{user}).data.user.florcoin_balance_tenths,200);
+  assert.equal(call('decision',{code,adminId:'6088315974',approved:true}).data.already,true);
+  assert.equal(call('bootstrap',{user}).data.user.florcoin_balance_tenths,200);
+  assert.equal(customer[5],20);
+  customer[5]=100;
+  assert.equal(call('bootstrap',{user}).data.user.florcoin_balance_tenths,1000);
+});
+
+test('gift fund and delivered-gift refund recover from interrupted balance writes',()=>{
+  const {call,sheets,user,code,customer}=purchaseFixture(),adminId='6088315974';
+  call('decision',{code,adminId,approved:true});
+  const sheet=sheets.get('TinerEX Пользователи'),range=sheet.getRange;let fail=false;
+  sheet.getRange=function(...args){const r=range.apply(this,args);if(args[1]===13 && fail){r.setValues=()=>{fail=false;throw new Error('interrupted gift balance');};}return r;};
+  fail=true;
+  assert.equal(call('gift_accounting',{code,adminId,purchaseUah:80,feesUah:0}).ok,false);
+  assert.equal(call('gift_accounting',{code,adminId,purchaseUah:80,feesUah:0}).data.already,true);
+  assert.equal(customer[12],4);assert.equal(sheets.get('TinerEX Подарочный фонд').rows.length,2);
+  customer[12]=100;
+  const opened=call('case_open',{user,boxId:'daily',requestId:crypto.randomUUID(),roll:0,giftRoll:0,giftPick:2}).data;
+  assert.equal(opened.opening.gift_id,'cup');
+  const gift=opened.opening.id;
+  assert.equal(call('operator_claim',{kind:'gift',code:gift,adminId}).ok,true);
+  assert.equal(call('gift_finish',{code:gift,adminId:'1246079025',enforceOwner:true,result:'delivered',actualCostUah:80}).ok,false);
+  fail=true;
+  assert.equal(call('gift_finish',{code:gift,adminId,enforceOwner:true,result:'delivered',actualCostUah:80}).ok,false);
+  assert.equal(call('gift_finish',{code:gift,adminId,enforceOwner:true,result:'delivered',actualCostUah:80}).data.already,true);
+  assert.equal(customer[12],20);
+});
+
+test('notification recovery deduplicates partial enqueues, retries one recipient and rejects stale leases',()=>{
+  const {call,sheets,code}=purchaseFixture();
+  const first=call('notify_claim',{}).data.items;
+  assert.equal(first.length,3);assert.equal(new Set(first.map(item=>item.id)).size,3);
+  assert.equal(call('notify_claim',{}).data.items.length,0);
+  assert.equal(call('notify_settle',{id:first[0].id,lease:'wrong',status:'sent'}).data.stale,true);
+  for(const item of first)call('notify_settle',{id:item.id,lease:item.lease,status:'sent'});
+  call('decision',{code,adminId:'6088315974',approved:true});
+  const queue=sheets.get('TinerEX Уведомления'),append=queue.appendRow;let fail=true;
+  queue.appendRow=function(row){append.call(this,row);if(fail){fail=false;throw new Error('interrupted enqueue');}};
+  assert.equal(call('notify_claim',{}).ok,false);
+  const terminal=call('notify_claim',{}).data.items;
+  assert.equal(terminal.length,3);assert.equal(queue.rows.length,7);
+  for(const item of terminal)call('notify_settle',{id:item.id,lease:item.lease,status:item===terminal[0]?'pending':'sent',retryAt:Date.now()+2000});
+  queue.rows.find(row=>row[0]===terminal[0].id)[5]=0;
+  const retry=call('notify_claim',{}).data.items;
+  assert.equal(retry.length,1);assert.equal(retry[0].id,terminal[0].id);assert.notEqual(retry[0].lease,terminal[0].lease);
+});
+
 test('only admins can change manual crypto prices in the settings sheet',()=>{
   const {call,sheets}=backend();
   const initial=call('settings',{}).data.assetPrices;
@@ -133,7 +210,7 @@ test('approved purchase credits cashback once and referral reward is immediate',
   assert.equal(call('bootstrap',{user:buyer}).data.user.florcoin_balance_tenths,0);
   call('paid',{code:first.public_code,actorId:buyer.id,fileId:'photo-1'});
   assert.equal(call('decision',{code:first.public_code,adminId:'6088315974',approved:true}).ok,true);
-  assert.equal(call('decision',{code:first.public_code,adminId:'1246079025',approved:true}).ok,false);
+  assert.equal(call('decision',{code:first.public_code,adminId:'1246079025',approved:true}).data.already,true);
   let state=call('bootstrap',{user:buyer}).data;
   assert.equal(state.user.florcoin_balance_tenths,200);
   assert.equal(state.rewardPending.length,1);
@@ -421,7 +498,11 @@ test('surprise gifts use exactly ten of 100 rolls and the 15/50/100 UAH tiers',(
   assert.equal(open(14.99).result.opening.prize_asset,'GRAM');
   const noGift=open(15,10);assert.equal(noGift.result.opening.prize_asset,'GRAM');assert.equal(noGift.row[12],15);
   assert.equal(open(15,0,0).result.opening.gift_id,'heart');
-  assert.equal(open(49.99,9,1).result.opening.gift_id,'bear');
+  assert.equal(open(25.49,9,1).result.opening.gift_id,'bear');
+  assert.equal(open(25.50,0,0).result.opening.gift_id,'rose');
+  assert.equal(open(49.99,9,1).result.opening.gift_id,'giftbox');
+  assert.equal(open(50,0,3).result.opening.gift_id,'bouquet');
+  assert.equal(open(100,0,2).result.opening.gift_id,'cup');
   assert.equal(open(50,0,0).result.opening.gift_id,'cake');
   assert.equal(open(99.99,0,2).result.opening.gift_id,'champagne');
   assert.equal(open(100,0,0).result.opening.gift_id,'ring');
