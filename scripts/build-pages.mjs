@@ -1,6 +1,17 @@
-import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+
+// Avoid fs.cp walking parent directories outside a restricted Windows workspace.
+async function cp(source,target) {
+  await mkdir(target,{recursive:true});
+  for(const entry of await readdir(source,{withFileTypes:true})) {
+    const from=path.join(source,entry.name),to=path.join(target,entry.name);
+    if(entry.isDirectory()) await cp(from,to);
+    else if(entry.isFile()) await copyFile(from,to);
+    else throw new Error('Unsupported build asset: '+from);
+  }
+}
 
 const apiBase = process.env.TINEREX_API_BASE?.trim().replace(/\/$/, '');
 if (!/^https:\/\/[A-Za-z0-9.-]+(?:\/[^\s]*)?$/.test(apiBase || '')) throw new Error('Set TINEREX_API_BASE to the HTTPS Cloudflare Worker URL.');

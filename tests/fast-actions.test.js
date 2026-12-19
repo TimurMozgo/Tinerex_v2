@@ -96,7 +96,7 @@ test('gift prize keeps the opening animation and reveals only the earned gift',a
   assert.equal(h.animations(),1);
 });
 
-test('every case immediately renders GRAM and all seven gift images',()=>{
+test('every case immediately renders GRAM and all eleven gift images',()=>{
   const elements=new Map();
   const make=tag=>({tag,children:[],classList:{add(){},remove(){}},append(...nodes){this.children.push(...nodes)},replaceChildren(){this.children=[];}});
   const $=id=>{if(!elements.has(id))elements.set(id,make('div'));return elements.get(id);};
@@ -107,8 +107,25 @@ test('every case immediately renders GRAM and all seven gift images',()=>{
   for(const id of ['daily','spark','pulse','legend']) {
     context.selectedBoxId=id;context.renderCasePrizes();
     const cards=$('case-prizes-list').children;
-    assert.equal(cards.length,8,id);
+    assert.equal(cards.length,12,id);
     assert.equal(cards[0].children[1].textContent,'GRAM');
     for(const card of cards.slice(1))assert.ok(fs.existsSync('public/'+card.children[0].src.replace('./','')),card.children[0].src);
   }
+});
+
+test('crypto and Stars rates arrive independently without overwriting other asset prices',async()=>{
+  let cryptoDone,starsDone;
+  const context={state:{rates:{prices:{}}},pagesMode:true,Date,Promise,
+    cachedRatesPending:true,localStorage:{setItem(){}},updateQuote(){},updateStarsQuote(){},
+    api:path=>new Promise(resolve=>{if(path==='/crypto/rates')cryptoDone=resolve;else if(path==='/stars/rates')starsDone=resolve;else throw new Error(path);})};
+  vm.createContext(context);
+  vm.runInContext(app.slice(app.indexOf('let ratesRefreshPromise ='),app.indexOf('function renderAvailability(')),context);
+  const pending=context.refreshRates();
+  cryptoDone({sellUsdUah:60,prices:{GRAM:{usd_price:1.06},USDT:{usd_price:1}}});
+  await new Promise(setImmediate);
+  assert.equal(context.state.rates.prices.GRAM.usd_price,1.06);
+  starsDone({sellUsdUah:60,starsUsdtPerStar:.015,starsPriceSource:'Fragment',prices:{USDT:{usd_price:1}}});
+  await pending;
+  assert.equal(context.state.rates.prices.GRAM.usd_price,1.06);
+  assert.equal(context.state.rates.starsUsdtPerStar,.015);
 });

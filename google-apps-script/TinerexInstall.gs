@@ -70,10 +70,11 @@ function doPost(e) {
 }
 
 // Install this entire file as Code.gs in the existing TinerEX spreadsheet.
-const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Создан UTC','Баланс Tinerex','Реферальное открытие начислено','Бонусные открытия','Аватар URL','Реферальная награда Tinerex (десятые)','Учтено реферальных (служебное)','Учтено расходов (служебное)','Кешбэк клиента за покупки, грн','Учтено подарочных начислений, коп. (служебное)','Учтено подарочных расходов, коп. (служебное)'];
-const PAGES_ORDERS = ['Код','Request ID','Telegram ID','Username','Имя','Товар','Сеть','Сумма UAH','Количество','Получатель','Карта','Статус','Telegram file_id чека','Причина отказа','Создан UTC','Обновлен UTC','Кешбэк Tinerex (десятые)','Кешбэк начислен','Награда показана'];
+const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Создан UTC','Баланс Tinerex','Реферальное открытие начислено','Бонусные открытия','Аватар URL','Реферальная награда Tinerex (десятые)','Учтено реферальных (служебное)','Учтено расходов (служебное)','Кешбэк клиента за покупки, грн','Учтено подарочных начислений, коп. (служебное)','Учтено подарочных расходов, коп. (служебное)','Учтено кешбэка Tinerex (десятые)'];
+const PAGES_ORDERS = ['Код','Request ID','Telegram ID','Username','Имя','Товар','Сеть','Сумма UAH','Количество','Получатель','Карта','Статус','Telegram file_id чека','Причина отказа','Создан UTC','Обновлен UTC','Кешбэк Tinerex (десятые)','Кешбэк начислен','Награда показана','Уведомление решения ожидает'];
 const PAGES_EVENTS = ['Время UTC','Код','Действие','Telegram ID','Описание'];
 const PAGES_ADMINS = ['6088315974','1246079025'];
+const APP_RELEASE = '20261219-stability1';
 
 function pagesVerify_(request) {
   const secret = PropertiesService.getScriptProperties().getProperty('TINEREX_SECRET');
@@ -149,12 +150,14 @@ function pagesBalance_(id) {
   const row=rows[index],referrals=pagesReferralTotal_(id,rows);
   const spent=pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length).filter(r=>String(r[1])===String(id)&&r[6]==='tinerex').reduce((sum,r)=>sum+Number(r[7]||0),0);
   const initialized=row[10]!=='' && row[10]!=null;
-  let available=Math.round(Number(row[5]||0)*10)+referrals-(initialized?Number(row[10]):0)-(initialized?spent-Number(row[11]):0);
+  const earned=pagesAllOrderRows_().filter(r=>String(r[2])===String(id) && r[11]==='completed').reduce((sum,r)=>sum+Number(r[16]||0),0);
+  const cashInitialized=row[15]!=='' && row[15]!=null;
+  let available=Math.round(Number(row[5]||0)*10)+referrals-(initialized?Number(row[10]):0)-(initialized?spent-Number(row[11]):0)+(cashInitialized?earned-Number(row[15]):0);
   if(!Number.isSafeInteger(available)) throw new Error('Проверьте баланс Tinerex в столбце F.');
   available=Math.max(0,available);
-  if(!initialized || Number(row[5])!==available/10 || Number(row[10])!==referrals || Number(row[11])!==spent) {
-    sheet.getRange(index+2,6).setValue(available/10);
-    sheet.getRange(index+2,11,1,2).setValues([[referrals,spent]]);
+  if(!initialized || !cashInitialized || Number(row[5])!==available/10 || Number(row[10])!==referrals || Number(row[11])!==spent || Number(row[15])!==earned) {
+    row[5]=available/10;row[10]=referrals;row[11]=spent;row[15]=earned;
+    sheet.getRange(index+2,6,1,11).setValues([row.slice(5,16)]);
   }
   return available;
 }
@@ -227,7 +230,7 @@ function giftWallet_(id,rows) {
   const balance=giftBalance_(id,rows);
   return {balance_kopecks:balance,history:own.slice(-20).reverse().map(row=>({order_code:String(row[0]),amount_kopecks:Number(row[5])||0,created_at:row[6] instanceof Date?row[6].toISOString():String(row[6]||'')}))};
 }
-const SURPRISE_GIFTS={heart:'Сердце',bear:'Медведь',cake:'Торт',rocket:'Ракета',champagne:'Шампанское',ring:'Кольцо',diamond:'Бриллиант'};
+const SURPRISE_GIFTS={heart:'Сердце',bear:'Медведь',cake:'Торт',rocket:'Ракета',champagne:'Шампанское',ring:'Кольцо',diamond:'Бриллиант',rose:'Роза',giftbox:'Подарочная коробка',bouquet:'Букет',cup:'Кубок'};
 function giftBalance_(id,fundRows,openingRows) {
   const users=pagesSheet_('TinerEX Пользователи',PAGES_USERS),rows=pagesRows_(users,PAGES_USERS.length);
   const index=rows.findIndex(row=>String(row[0])===String(id));
@@ -245,10 +248,12 @@ function giftBalance_(id,fundRows,openingRows) {
   return balance;
 }
 function giftForOpening_(id,roll,pick,rows) {
-  if(!Number.isInteger(roll) || roll<0 || roll>=10 || !Number.isInteger(pick) || pick<0 || pick>=6) return null;
+  if(!Number.isInteger(roll) || roll<0 || roll>=10 || !Number.isInteger(pick) || pick<0 || pick>=60) return null;
   if(rows.some(row=>String(row[1])===String(id) && row[8]==='gift_pending')) return null;
   const balance=giftBalance_(id,null,rows);
-  const tier=balance>=10000?{reserve:10000,gifts:['ring','diamond']}:balance>=5000?{reserve:5000,gifts:['cake','rocket','champagne']}:balance>=1500?{reserve:1500,gifts:['heart','bear']}:null;
+  const settings=pagesSettings_();
+  const medium=Math.ceil((25*Number(settings.GIFT_STAR_USD || 0.015)*Number(settings.USD_UAH_RATE)+Number(settings.GIFT_FEE_UAH || 3))*100);
+  const tier=balance>=10000?{reserve:10000,gifts:['ring','diamond','cup']}:balance>=5000?{reserve:5000,gifts:['cake','rocket','champagne','bouquet']}:balance>=medium?{reserve:medium,gifts:['rose','giftbox']}:balance>=1500?{reserve:1500,gifts:['heart','bear']}:null;
   return tier?{id:tier.gifts[pick%tier.gifts.length],reserve:tier.reserve}:null;
 }
 function giftAction_(action,p) {
@@ -258,7 +263,8 @@ function giftAction_(action,p) {
     const credited=new Set(rows.map(row=>String(row[0])));
     const orders=pagesAllOrderRows_().map(pagesOrder_).filter(order=>order.status==='completed' && !credited.has(order.public_code));
     const openings=pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length);
-    const claims=openings.filter(row=>row[8]==='gift_pending').map(row=>({id:String(row[0]),user_id:String(row[1]),gift_id:String(row[4]).slice(5),name:SURPRISE_GIFTS[String(row[4]).slice(5)],reserve_kopecks:Number(row[10]),created_at:String(row[9])}));
+    const owners=operatorOwners_();
+    const claims=openings.filter(row=>row[8]==='gift_pending').map(row=>({id:String(row[0]),user_id:String(row[1]),gift_id:String(row[4]).slice(5),name:SURPRISE_GIFTS[String(row[4]).slice(5)],reserve_kopecks:Number(row[10]),created_at:String(row[9]),owner:owners['gift:'+row[0]] || ''}));
     return {reserve_kopecks:rows.reduce((sum,row)=>sum+Number(row[5]||0),0),pending:orders.length,claims,customer_balance_kopecks:p.userId?giftBalance_(p.userId,rows,openings):undefined,orders:orders.reverse().slice(0,100).map(order=>({code:order.public_code,user_id:order.user_id,username:order.username,asset:order.asset,uah_amount:order.uah_amount}))};
   }
   if(action==='gift_notify_claim') return pagesLock_(()=>{
@@ -280,14 +286,16 @@ function giftAction_(action,p) {
     const sheet=pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),rows=pagesRows_(sheet,BOX_OPENINGS.length),index=rows.findIndex(row=>String(row[0])===String(p.code) && String(row[4]).indexOf('GIFT:')===0);
     if(index<0 || !['delivered','rejected'].includes(p.result)) throw new Error('Подарок не найден.');
     const row=rows[index],target=p.result==='delivered'?'gift_delivered':'gift_rejected';
-    if(row[8]===target) return {already:true,opening:boxOpening_(row),user_id:String(row[1])};
+    if(p.enforceOwner) operatorRequire_('gift',p.code,p.adminId);
+    if(row[8]===target) {giftBalance_(row[1],null,rows);return {already:true,opening:boxOpening_(row),user_id:String(row[1])};}
     if(row[8]!=='gift_pending') throw new Error('Подарок уже обработан.');
     const actual=p.result==='delivered'?giftMoney_(p.actualCostUah):0;
     const reason=p.result==='rejected'?String(p.reason||'').trim().slice(0,300):'';
     if(p.result==='delivered' && (actual<=0 || actual>Number(row[10]))) throw new Error('Полная стоимость подарка должна быть больше 0 и не выше резерва.');
     if(p.result==='rejected' && reason.length<3) throw new Error('Укажите причину отмены.');
     row[8]=target;row[11]=actual;row[12]=new Date().toISOString();row[13]=String(p.adminId);row[15]=safeCell_(reason);
-    sheet.getRange(index+2,9,1,8).setValues([row.slice(8,16)]);
+    row[16]=1;
+    sheet.getRange(index+2,9,1,9).setValues([row.slice(8,17)]);
     giftBalance_(row[1],null,rows);
     pagesEvent_(p.code,target,p.adminId,reason);
     return {already:false,opening:boxOpening_(row),user_id:String(row[1])};
@@ -315,7 +323,7 @@ function giftAction_(action,p) {
 
 const BOX_IDS = ['daily','spark','pulse','legend'];
 const BOX_ASSETS = ['NIKO','DOGS','GRAM'];
-const BOX_OPENINGS = ['ID','Telegram ID','Request ID','Бокс','Приз','Количество микроединиц','Способ','Стоимость Tinerex (десятые)','Статус','Создан UTC','Резерв подарка, коп.','Стоимость подарка, коп.','Обработан UTC','Администратор','Уведомление (служебное)','Причина отмены'];
+const BOX_OPENINGS = ['ID','Telegram ID','Request ID','Бокс','Приз','Количество микроединиц','Способ','Стоимость Tinerex (десятые)','Статус','Создан UTC','Резерв подарка, коп.','Стоимость подарка, коп.','Обработан UTC','Администратор','Уведомление (служебное)','Причина отмены','Уведомление ожидает'];
 const BOX_WITHDRAWALS = ['ID','Telegram ID','Актив','Количество микроединиц','TON адрес','Статус','Создан UTC','Обновлен UTC'];
 const BOX_DEFAULT_POOLS = Object.fromEntries(BOX_IDS.map(id=>[id,[
   {asset:'GRAM',amount:'0.0001',weight:80},
@@ -381,6 +389,9 @@ function boxStatus_(id,settings=boxSettings_()) {
 }
 
 function pagesAction_(action,p) {
+  if(action==='release_info') return {release:APP_RELEASE};
+  if(action.indexOf('operator_')===0) return operatorAction_(action,p);
+  if(action.indexOf('notify_')===0) return notifyAction_(action,p);
   if(action.indexOf('gift_')===0) return giftAction_(action,p);
   if(action==='archive_unpaid') {
     if(!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
@@ -459,34 +470,29 @@ function pagesAction_(action,p) {
     const now=new Date().toISOString();
     if(found.draft) {
       const row=found.sheet.getRange(found.rowNumber,1,1,PAGES_ORDERS.length).getValues()[0];
-      row[11]='waiting_admin';row[12]=String(p.fileId);row[15]=now;
+      row[11]='waiting_admin';row[12]=String(p.fileId);row[15]=now;row[19]=1;
       pagesOrderSheet_().appendRow(row);
       SpreadsheetApp.flush();
       found.sheet.deleteRow(found.rowNumber);
-    } else found.sheet.getRange(found.rowNumber,12,1,5).setValues([['waiting_admin',String(p.fileId),'',found.order.created_at,now]]);
+    } else found.sheet.getRange(found.rowNumber,12,1,9).setValues([['waiting_admin',String(p.fileId),'',found.order.created_at,now,found.order.cashback_florcoin_tenths,0,0,1]]);
     pagesEvent_(p.code,'receipt_uploaded',p.actorId,'Чек отправлен в Telegram');
     return {order:{...found.order,status:'waiting_admin',receipt_file_id:String(p.fileId),updated_at:now}};
   });
   if (action==='decision') return pagesLock_(()=>{
     if (!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
     const found=pagesFindOrder_(p.code);
-    if (!found || found.order.status!=='waiting_admin') throw new Error('order already processed');
+    if(!found) throw new Error('order already processed');
     const approved=p.approved===true;
+    if(p.enforceOwner) operatorRequire_('order',p.code,p.adminId);
+    if(found.order.status===(approved?'completed':'rejected')) {if(approved) pagesBalance_(found.order.user_id);return {order:found.order,already:true};}
+    if(found.order.status!=='waiting_admin') throw new Error('order already processed');
     const reason=approved?'':String(p.reason || '').trim().slice(0,500);
     if (!approved && reason.length<3) throw new Error('reason required');
     const now=new Date().toISOString();
-    if (approved && !found.order.cashback_rewarded) {
-      pagesBalance_(found.order.user_id);
-      const users=pagesSheet_('TinerEX Пользователи',PAGES_USERS);
-      const rows=pagesRows_(users,PAGES_USERS.length);
-      const buyerIndex=rows.findIndex(row=>String(row[0])===String(found.order.user_id));
-      if (buyerIndex<0) throw new Error('buyer missing');
-      const cashback=found.order.cashback_florcoin_tenths;
-      users.getRange(buyerIndex+2,6,1,1).setValues([[Number(rows[buyerIndex][5] || 0)+cashback/10]]);
-      found.sheet.getRange(found.rowNumber,18,1,1).setValues([[1]]);
-
-    }
-    found.sheet.getRange(found.rowNumber,12,1,5).setValues([[approved?'completed':'rejected',found.order.receipt_file_id,safeCell_(reason),found.order.created_at,now]]);
+    if(approved) pagesBalance_(found.order.user_id);
+    const segment=[approved?'completed':'rejected',found.order.receipt_file_id,safeCell_(reason),found.order.created_at,now,found.order.cashback_florcoin_tenths,approved?1:0,found.order.cashback_revealed,1];
+    found.sheet.getRange(found.rowNumber,12,1,9).setValues([segment]);
+    if(approved) pagesBalance_(found.order.user_id);
     pagesEvent_(p.code,approved?'completed':'rejected',p.adminId,reason);
     return {order:{...found.order,status:approved?'completed':'rejected',rejection_reason:reason,updated_at:now,cashback_rewarded:approved?1:0}};
   });
@@ -520,7 +526,7 @@ function pagesAction_(action,p) {
     const gift=giftForOpening_(id,p.giftRoll,p.giftPick,rows);
     const units=gift?1000000:boxUnits_(prize.amount),code=boxCode_(openings,rows),created=new Date(now).toISOString();
     const row=[code,id,p.requestId,p.boxId,gift?`GIFT:${gift.id}`:prize.asset,units,method,cost,gift?'gift_pending':'credited',created];
-    if(gift) row.push(gift.reserve,0,'','',0,'');
+    if(gift) row.push(gift.reserve,0,'','',0,'',1);
     openings.appendRow(row);
     if(gift) giftBalance_(id,null,[...rows,row]);
     pagesEvent_(code,'case_opened',id,`${p.boxId}: ${prize.amount} ${prize.asset}`);
@@ -594,6 +600,101 @@ function handlePagesRequest_(request) {
     return reply_({ok:false,error:String(error.message || 'failed').slice(0,100)});
   }
 }
+const OPERATOR_HEADERS=['Тип','Код','Администратор','В работе','Обновлено UTC'];
+function operatorOwners_() {
+  const rows=pagesRows_(pagesSheet_('TinerEX Исполнители',OPERATOR_HEADERS),5);
+  return Object.fromEntries(rows.filter(row=>Number(row[3])===1).map(row=>[row[0]+':'+row[1],String(row[2])]));
+}
+function operatorRequire_(kind,code,adminId) {
+  const owner=operatorOwners_()[kind+':'+code];
+  if(!owner) throw new Error('Сначала нажмите «Взять в работу».');
+  if(owner!==String(adminId)) throw new Error('Заявка уже в работе у другого администратора.');
+  return owner;
+}
+function operatorAction_(action,p) {
+  if(!PAGES_ADMINS.includes(String(p.adminId)) || !['order','gift'].includes(p.kind) || !/^\d{6}$/.test(String(p.code))) throw new Error('forbidden');
+  if(action==='operator_check') return {owner:operatorRequire_(p.kind,p.code,p.adminId)};
+  if(!['operator_claim','operator_release'].includes(action)) throw new Error('unknown operator action');
+  return pagesLock_(()=>{
+    const active=p.kind==='order'?pagesFindOrder_(p.code)?.order.status==='waiting_admin':pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length).some(row=>String(row[0])===String(p.code) && row[8]==='gift_pending');
+    if(!active) throw new Error('Заявка уже обработана или не найдена.');
+    const sheet=pagesSheet_('TinerEX Исполнители',OPERATOR_HEADERS),rows=pagesRows_(sheet,5);
+    const index=rows.findIndex(row=>row[0]===p.kind && String(row[1])===String(p.code));
+    const row=rows[index],owner=row && Number(row[3])===1?String(row[2]):'';
+    if(owner && owner!==String(p.adminId)) throw new Error('Заявка уже в работе у другого администратора.');
+    if(action==='operator_release' && !owner) throw new Error('Заявка не закреплена за вами.');
+    const next=[p.kind,String(p.code),String(p.adminId),action==='operator_claim'?1:0,new Date().toISOString()];
+    if(index<0) sheet.appendRow(next);else sheet.getRange(index+2,1,1,5).setValues([next]);
+    return {owner:action==='operator_claim'?String(p.adminId):''};
+  });
+}
+
+// A business write sets its notification flag in the same row write. Recovery can
+// then enqueue each recipient independently after any interrupted request.
+const NOTIFY_HEADERS=['ID','Telegram ID','Метод','Запрос','Статус','Повтор после','Lease','Lease до','Попытки'];
+function notifyRecover_(sheet,rows) {
+  const known=new Set(rows.map(row=>String(row[0])));
+  const enqueue=(key,chat,method,body)=>{
+    const id=key+':'+chat;if(known.has(id)) return;
+    const row=[id,String(chat),method,JSON.stringify({...body,chat_id:String(chat)}),'pending',0,'',0,0];
+    sheet.appendRow(row);rows.push(row);known.add(id);
+  };
+  const orders=pagesOrderSheet_(),orderRows=pagesRows_(orders,PAGES_ORDERS.length);
+  for(let i=0;i<orderRows.length;i++) {
+    const row=orderRows[i];if(Number(row[19])!==1) continue;
+    const order=pagesOrder_(row),key='order:'+order.id+':'+order.status;
+    if(order.status==='waiting_admin' && order.receipt_file_id) {
+      const caption=`Заявка #${order.id}\nКлиент: ${order.username?'@'+order.username:order.first_name} · ID ${order.user_id}\nТовар: ${order.crypto_amount} ${order.asset} · ${order.network}\nСумма: ${order.uah_amount} UAH\nПолучатель: ${order.recipient}\nЧек прикреплён. Проверьте оплату перед выдачей.`;
+      for(const admin of PAGES_ADMINS) enqueue(key,admin,'sendPhoto',{photo:order.receipt_file_id,caption,reply_markup:{inline_keyboard:[[{text:'Взять в работу',callback_data:'take:o:'+order.id}]]}});
+      enqueue(key,order.user_id,'sendMessage',{text:`Ваша заявка #${order.id} на рассмотрении. Ожидайте ответа в течение 5 минут.`});
+    } else if(['completed','rejected'].includes(order.status)) {
+      const text=order.status==='completed'?`Заявка #${order.id} одобрена. Статус обновлён в TinerEX.`:`Заявка #${order.id} отклонена. Причина: ${order.rejection_reason}`;
+      for(const chat of new Set([order.user_id,...PAGES_ADMINS])) enqueue(key,chat,'sendMessage',{text});
+    }
+    orders.getRange(i+2,20).setValue(0);
+  }
+  const openings=pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),openingRows=pagesRows_(openings,BOX_OPENINGS.length);
+  for(let i=0;i<openingRows.length;i++) {
+    const row=openingRows[i];if(Number(row[16])!==1 || String(row[4]).indexOf('GIFT:')!==0) continue;
+    const name=SURPRISE_GIFTS[String(row[4]).slice(5)],code=String(row[0]),key='gift:'+code+':'+row[8];
+    if(row[8]==='gift_pending') {
+      for(const admin of PAGES_ADMINS) enqueue(key,admin,'sendMessage',{text:`🎁 Подарок #${code}\nКлиент Telegram ID: ${row[1]}\nОтправить: ${name}\nРезерв: ${(Number(row[10])/100).toFixed(2)} UAH. Проверьте полную стоимость до отправки.`,reply_markup:{inline_keyboard:[[{text:'Взять в работу',callback_data:'take:g:'+code}]]}});
+    } else if(['gift_delivered','gift_rejected'].includes(row[8])) {
+      const text=row[8]==='gift_delivered'?`🎁 Подарок «${name}» #${code} отправлен. Спасибо за покупки в TinerEX!`:`Подарок #${code} отменён. Причина: ${String(row[15] || '').replace(/^'/,'')}. Бонусные накопления сохранены.`;
+      for(const chat of new Set([String(row[1]),...PAGES_ADMINS])) enqueue(key,chat,'sendMessage',{text});
+    }
+    openings.getRange(i+2,17).setValue(0);
+  }
+}
+function notifyAction_(action,p) {
+  return pagesLock_(()=>{
+    const sheet=pagesSheet_('TinerEX Уведомления',NOTIFY_HEADERS),rows=pagesRows_(sheet,NOTIFY_HEADERS.length),now=Date.now();
+    if(action==='notify_claim') {
+      notifyRecover_(sheet,rows);
+      const items=[];
+      for(let i=0;i<rows.length && items.length<10;i++) {
+        const row=rows[i];
+        if(!['pending','sending'].includes(row[4]) || Number(row[5])>now || (row[4]==='sending' && Number(row[7])>now)) continue;
+        const lease=Utilities.getUuid();row[4]='sending';row[6]=lease;row[7]=now+120000;row[8]=Number(row[8]||0)+1;
+        sheet.getRange(i+2,5,1,5).setValues([row.slice(4,9)]);
+        items.push({id:String(row[0]),method:row[2],body:JSON.parse(row[3]),lease});
+      }
+      return {items};
+    }
+    if(action==='notify_settle') {
+      const index=rows.findIndex(row=>String(row[0])===String(p.id));
+      if(index<0) throw new Error('notification missing');
+      const row=rows[index];
+      if(row[4]!=='sending' || row[6]!==p.lease) return {stale:true};
+      if(!['sent','failed','pending'].includes(p.status)) throw new Error('invalid notification status');
+      row[4]=p.status;row[5]=p.status==='pending'?Math.max(now+1000,Number(p.retryAt)||now+60000):0;row[6]='';row[7]=0;
+      sheet.getRange(index+2,5,1,4).setValues([row.slice(4,8)]);
+      return {ok:true};
+    }
+    throw new Error('unknown notification action');
+  });
+}
+
 function broadcastAction_(action,p) {
   const jobs=()=>pagesSheet_('TinerEX Рассылки',['ID','Админ','Текст','Фото Telegram','Создана','Статус','Получателей']);
   const recipients=()=>pagesSheet_('TinerEX Получатели рассылки',['Рассылка','Telegram ID','Статус','Попытка','Повтор после','Ошибка']);
