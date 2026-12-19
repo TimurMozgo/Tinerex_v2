@@ -187,7 +187,7 @@ function validRecipient(asset,network,recipient) {
   }
   return network===fixedNetwork[asset] && recipient.length>=3 && recipient.length<=200;
 }
-function emptyCase() {return {server_now:Date.now(),next_free_at:Date.now()+86400000,bonus_opens:0,florcoin_balance_tenths:0,case_costs_tenths:{spark:500,pulse:1000,legend:2500},prize_balances:{NIKO:0,DOGS:0,GRAM:0},case_minimums:{NIKO:1000,DOGS:100,GRAM:2},withdrawals:[],history:[]};}
+function emptyCase() {return {server_now:Date.now(),next_free_at:Date.now()+86400000,bonus_opens:0,florcoin_balance_tenths:0,case_costs_tenths:{spark:500,pulse:1000,legend:2500},prize_balances:{NIKO:0,DOGS:0,GRAM:0},case_minimums:{NIKO:1000,DOGS:100,GRAM:2},withdrawals:[],inventory:[],history:[]};}
 function publicRates(rate) {const {card,...rest}=rate;return rest;}
 function appShell(identity,env,data,sessionDeferred=false) {
   delete data.user.gift_wallet;
@@ -305,7 +305,12 @@ async function webApi(request,env,path,ctx) {
     const input=await request.json();
     const roll=randomBelow(100),giftRoll=randomBelow(100),giftPick=randomBelow(60);
     const result=await sheet(env,'case_open',{user:identity.user,boxId:input.boxId,requestId:input.requestId,roll,giftRoll,giftPick});
-    if(result.opening?.status==='gift_pending' && !result.replayed) {
+    return result;
+  }
+  const inventoryPath=/^\/api\/inventory\/(\d{6})\/(sell|withdraw)$/.exec(path);
+  if(inventoryPath && request.method==='POST') {
+    const result=await sheet(env,'inventory_'+inventoryPath[2],{actorId:identity.user.id,code:inventoryPath[1]});
+    if(inventoryPath[2]==='withdraw') {
       const task=runGiftNotifications(env,{sheet,bot},result.opening.id).catch(()=>{});
       if(ctx?.waitUntil) ctx.waitUntil(task);else await task;
     }
@@ -566,7 +571,7 @@ export default {
       }
       if (request.headers.get('Origin')!==env.FRONTEND_ORIGIN) return bad('forbidden',403,headers);
       const result=await webApi(request,env,url.pathname,ctx);
-      return json(result,200,headers);
+      return json({...result,release:RELEASE},200,headers);
     } catch(error) {
       const message=String(error.message || 'Ошибка сервера');
       const status=/подпись|Авторизация|Откройте приложение|Профиль Telegram/.test(message)?401:/Нет доступа/.test(message)?403:/Google Таблица|Telegram |Сервер ещё|Курс этого актива/.test(message)?503:400;

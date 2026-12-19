@@ -102,6 +102,7 @@ test('gift fund and delivered-gift refund recover from interrupted balance write
   const opened=call('case_open',{user,boxId:'daily',requestId:crypto.randomUUID(),roll:0,giftRoll:0,giftPick:2}).data;
   assert.equal(opened.opening.gift_id,'cup');
   const gift=opened.opening.id;
+  assert.equal(call('inventory_withdraw',{actorId:user.id,code:gift}).ok,true);
   assert.equal(call('operator_claim',{kind:'gift',code:gift,adminId}).ok,true);
   assert.equal(call('gift_finish',{code:gift,adminId:'1246079025',enforceOwner:true,result:'delivered',actualCostUah:80}).ok,false);
   fail=true;
@@ -529,6 +530,7 @@ test('gift settlement enforces reservation, refunds unused money once and allows
   call('bootstrap',{user});const customer=sheets.get('TinerEX Пользователи').rows[1];customer[12]=55;
   const opened=call('case_open',{user,requestId:'11111111-1111-4111-8111-111111111111',boxId:'daily',roll:0,giftRoll:0,giftPick:0}).data;
   const code=opened.opening.id;assert.equal(customer[12],5);
+  assert.equal(call('inventory_withdraw',{actorId:user.id,code}).ok,true);
   assert.equal(call('gift_finish',{adminId:user.id,code,result:'delivered',actualCostUah:'37.50'}).ok,false);
   for(const actualCostUah of ['51','0','-1','',undefined]) assert.equal(call('gift_finish',{adminId,code,result:'delivered',actualCostUah}).ok,false);
   assert.equal(customer[12],5);
@@ -541,6 +543,7 @@ test('gift settlement enforces reservation, refunds unused money once and allows
   sheets.get('TinerEX Открытия бокса').rows[1][9]=new Date(Date.now()-86400001).toISOString();
   const next=call('case_open',{user,requestId:'22222222-2222-4222-8222-222222222222',boxId:'daily',roll:0,giftRoll:0,giftPick:1}).data;
   assert.equal(next.opening.gift_id,'diamond');assert.equal(customer[12],0);
+  assert.equal(call('inventory_withdraw',{actorId:user.id,code:next.opening.id}).ok,true);
   assert.equal(call('gift_finish',{adminId,code:next.opening.id,result:'rejected',reason:''}).ok,false);
   assert.equal(call('gift_finish',{adminId,code:next.opening.id,result:'rejected',reason:'Gift unavailable'}).data.opening.status,'gift_rejected');
   assert.equal(customer[12],100);
@@ -553,6 +556,7 @@ test('gift notifications are leased, retry failures and stop after delivery',()=
   call('bootstrap',{user});sheets.get('TinerEX Пользователи').rows[1][12]=15;
   const {opening}=call('case_open',{user,requestId:'11111111-1111-4111-8111-111111111111',boxId:'daily',roll:0,giftRoll:0,giftPick:0}).data;
   const payload={adminId,code:opening.id};
+  assert.equal(call('inventory_withdraw',{actorId:user.id,code:opening.id}).ok,true);
   assert.equal(call('gift_notify_claim',{...payload,adminId:user.id}).ok,false);
   assert.equal(call('gift_notify_claim',payload).data.claims.length,1);
   assert.equal(call('gift_notify_claim',payload).data.claims.length,0);
@@ -574,4 +578,73 @@ test('gifts also work for bonus openings and never bypass paid-case costs',()=>{
   const bonus=call('case_open',{user,requestId:'33333333-3333-4333-8333-333333333333',boxId:'daily',roll:0,giftRoll:0,giftPick:1});
   assert.equal(bonus.ok,true);assert.equal(bonus.data.opening.gift_id,'diamond');assert.equal(bonus.data.opening.payment_method,'referral');
   assert.equal(bonus.data.status.bonus_opens,0);assert.equal(bonus.data.status.next_free_at,free.data.status.next_free_at);assert.equal(row[12],0);
+});
+
+function inventoryFixture(balance=100,pick=2) {
+  const fixture=backend(),{call,sheets}=fixture,user={id:991111,username:'inventory_test',first_name:'Inventory'};
+  call('bootstrap',{user});const customer=sheets.get('TinerEX Пользователи').rows[1];customer[12]=balance;
+  const opened=call('case_open',{user,boxId:'daily',requestId:crypto.randomUUID(),roll:0,giftRoll:0,giftPick:pick});
+  assert.equal(opened.ok,true);
+  return {...fixture,user,customer,opening:opened.data.opening};
+}
+
+test('a won gift stays in inventory without an admin request or notification',()=>{
+  const {call,user,opening,customer}=inventoryFixture();
+  assert.equal(opening.status,'gift_inventory');assert.equal(opening.gift_id,'cup');
+  assert.equal(customer[12],0);
+  assert.equal(call('case_status',{userId:user.id}).data.inventory[0].id,opening.id);
+  assert.equal(call('gift_admin',{adminId:'6088315974'}).data.claims.length,0);
+  assert.equal(call('notify_claim',{}).data.items.length,0);
+  assert.equal(call('gift_finish',{adminId:'6088315974',code:opening.id,result:'delivered',actualCostUah:80}).ok,false);
+});
+
+test('selling each gift credits exactly its Stars price in Tinerex, once',()=>{
+  for(const [balance,pick,gift,price] of [[15,0,'heart',15],[15,1,'bear',15],[30,0,'rose',25],[30,1,'giftbox',25],[50,0,'cake',50],[50,1,'rocket',50],[50,2,'champagne',50],[50,3,'bouquet',50],[100,0,'ring',100],[100,1,'diamond',100],[100,2,'cup',100]]) {
+    const {call,user,opening,customer}=inventoryFixture(balance,pick);
+    assert.equal(opening.gift_id,gift);assert.equal(opening.sell_tinerex_tenths,price*10);
+    const sold=call('inventory_sell',{actorId:user.id,code:opening.id,amount:999999});
+    assert.equal(sold.ok,true);assert.equal(sold.data.opening.status,'gift_sold');
+    assert.equal(sold.data.status.florcoin_balance_tenths,price*10);assert.equal(customer[5],price);
+    assert.equal(sold.data.status.inventory.length,0);
+    const repeated=call('inventory_sell',{actorId:user.id,code:opening.id});
+    assert.equal(repeated.data.already,true);assert.equal(repeated.data.status.florcoin_balance_tenths,price*10);
+    assert.equal(call('inventory_withdraw',{actorId:user.id,code:opening.id}).ok,false);
+    assert.equal(call('notify_claim',{}).data.items.length,0);
+  }
+});
+
+test('only the gift owner may sell or withdraw; withdrawal prevents selling and queues two admins once',()=>{
+  const {call,user,opening,customer}=inventoryFixture();
+  for(const action of ['inventory_sell','inventory_withdraw']) assert.equal(call(action,{actorId:'991112',code:opening.id}).ok,false);
+  assert.equal(call('inventory_sell',{actorId:user.id,code:'000000'}).ok,false);
+  const result=call('inventory_withdraw',{actorId:user.id,code:opening.id,recipient:'@someone_else'});
+  assert.equal(result.data.opening.status,'gift_pending');assert.equal(customer[5],0);
+  assert.equal(result.data.status.inventory[0].status,'gift_pending');
+  assert.equal(call('inventory_sell',{actorId:user.id,code:opening.id}).ok,false);
+  assert.equal(call('inventory_withdraw',{actorId:user.id,code:opening.id}).data.already,true);
+  const messages=call('notify_claim',{}).data.items;
+  assert.deepEqual(messages.map(item=>item.body.chat_id).sort(),['1246079025','6088315974']);
+  assert.ok(messages.every(item=>item.body.text.includes(String(user.id))&&!item.body.text.includes('someone_else')));
+  assert.equal(call('notify_claim',{}).data.items.length,0);
+});
+
+test('sale recovers once after the gift row is committed but the balance write fails',()=>{
+  const {call,sheets,user,opening,customer}=inventoryFixture();
+  const sheet=sheets.get('TinerEX Пользователи'),range=sheet.getRange;let fail=true;
+  sheet.getRange=function(...args){const r=range.apply(this,args);if(args[1]===6 && fail)r.setValues=()=>{fail=false;throw new Error('interrupted sale credit');};return r;};
+  assert.equal(call('inventory_sell',{actorId:user.id,code:opening.id}).ok,false);
+  assert.equal(sheets.get('TinerEX Открытия бокса').rows[1][8],'gift_sold');assert.equal(customer[5],0);
+  assert.equal(call('bootstrap',{user}).data.user.florcoin_balance_tenths,1000);
+  assert.equal(call('inventory_sell',{actorId:user.id,code:opening.id}).data.status.florcoin_balance_tenths,1000);
+  customer[5]=250;
+  assert.equal(call('bootstrap',{user}).data.user.florcoin_balance_tenths,2500);
+});
+
+test('inventory survives history truncation and reserves the gift fund until the final choice',()=>{
+  const {call,sheets,user,opening,customer}=inventoryFixture(30,0);customer[7]=40;
+  for(let i=0;i<35;i++) assert.equal(call('case_open',{user,boxId:'daily',requestId:crypto.randomUUID(),roll:99,giftRoll:99,giftPick:0}).ok,true);
+  const status=call('case_status',{userId:user.id}).data;
+  assert.equal(status.history.length,30);assert.equal(status.history.some(item=>item.id===opening.id),false);
+  assert.equal(status.inventory.length,1);assert.equal(status.inventory[0].id,opening.id);assert.equal(customer[12],4.5);
+  assert.equal(call('inventory_sell',{actorId:user.id,code:opening.id}).ok,true);assert.equal(customer[12],4.5);
 });

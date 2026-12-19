@@ -1,7 +1,7 @@
 const tg = window.Telegram?.WebApp;
 const apiBase = (window.TINEREX_API_BASE || '').replace(/\/$/, '');
 const pagesMode = Boolean(apiBase);
-const APP_RELEASE = '20261219-stability1';
+const APP_RELEASE = '20261219-inventory1';
 const localInitData = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('dev_init_data') : null;
 const $ = id => document.getElementById(id);
 const profileAvatar = $('avatar');
@@ -54,7 +54,7 @@ let boxSceneReady = false;
 let boxSceneFailed = false;
 let boxSceneStarted = false;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-let lowPowerMode = reducedMotion.matches || Boolean(navigator.connection?.saveData) || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 3);
+let lowPowerMode = reducedMotion.matches;
 document.body.classList.toggle('low-power', lowPowerMode);
 const caseAudio = new window.TinerCaseAudio();
 let boxMuted = false;
@@ -119,6 +119,7 @@ let accountSheetReturnFocus = null;
 function setupAccountSheets() {
   const content = $('account-sheet-content');
   const sections = {
+    inventory: [$('gift-inventory')],
     bonuses: [document.querySelector('#account-tab .bonus-wallet')],
     referrals: [$('referral-card')],
     history: [document.querySelector('#account-tab .history-head'), $('history')],
@@ -130,14 +131,16 @@ function setupAccountSheets() {
   }
 }
 function openAccountSheet(name) {
-  const titles={bonuses:'Баланс криптовалюты',referrals:'Рефералы',history:'История заявок',winnings:'Мои выигрыши'};
+  const titles={inventory:'Инвентарь',bonuses:'Баланс криптовалюты',referrals:'Рефералы',history:'История заявок',winnings:'История моих выигрышей'};
   if (!titles[name]) return;
   accountSheetReturnFocus=document.activeElement;
   $('account-sheet-title').textContent=titles[name];
   document.querySelectorAll('.account-sheet-pane').forEach(pane=>pane.classList.toggle('hidden',pane.dataset.pane!==name));
   document.body.classList.add('sheet-open');
   showOverlay($('account-sheet'));
+  $('account-sheet').querySelector('.sheet-panel').scrollTop=0;
   $('account-sheet-close').focus();
+  if(name==='inventory') renderInventory(state?.case);
 }
 function closeAccountSheet() {
   if ($('account-sheet').classList.contains('hidden')) return;
@@ -681,22 +684,23 @@ function renderCase(data) {
   }
   $('open-box').disabled = boxRequestPending || state?.caseDeferred || !casePrizePools?.[selectedBoxId] || (selectedBoxId === 'daily' ? !useFree && !useBonus : cost == null || (data.florcoin_balance_tenths || 0) < cost);
   $('open-box').textContent = 'Испытать удачу';
-  $('box-next').textContent = selectedBoxId === 'daily' ? (useFree ? 'Бесплатное открытие доступно' : useBonus ? 'Доступно бонусное открытие' : 'Следующее открытие после таймера') : cost == null ? 'Уточняем цену…' : `Стоимость: ${fmtTinerex(cost/10)} Tinerex`;
+  $('box-next').textContent = selectedBoxId === 'daily' ? '' : cost == null ? 'Уточняем цену…' : `Стоимость: ${fmtTinerex(cost/10)} Tinerex`;
   $('case-prizes-countdown').classList.toggle('hidden', selectedBoxId !== 'daily');
   $('case-sheet-title').textContent = boxNames[selectedBoxId];
   updateDailyCountdown();
   renderPrizeBalances(data);
+  renderInventory(data);
   const host = $('box-history'); host.replaceChildren();
-  $('box-history-title').textContent = `Мои выигрыши (${data.history.length})`;
+  $('box-history-title').textContent = `История моих выигрышей (${data.history.length})`;
   if (!data.history.length) { host.textContent = 'Выигрышей пока нет'; return; }
-  for (const item of data.history) { const row = document.createElement('div'); row.className = 'history-item'; row.textContent = `${prizeDate(item.created_at) || `#${item.id}`} · ${(item.box_id === 'spark' && ['free','referral'].includes(item.payment_method) ? 'Сияние' : boxNames[item.box_id] || 'Сияние')} · ${item.gift_id?item.gift_name:prizeAmount(item.prize_amount)+' '+item.prize_asset} · ${item.status === 'gift_pending' ? 'Готовим отправку подарка' : item.status === 'gift_delivered' ? 'Подарок отправлен' : item.status === 'gift_rejected' ? 'Подарок отменён' : item.status === 'credited' ? 'На балансе' : item.status === 'delivered' ? 'Отправлено' : item.payout_address ? 'Ожидает выдачи' : 'Укажите адрес'}`; if (!item.payout_address && item.status === 'pending') { row.classList.add('actionable'); row.tabIndex=0; row.setAttribute('role','button'); const openWallet=()=>{boxOpening=item; $('box-prize').textContent=`Вы получили ${prizeAmount(item.prize_amount)} ${item.prize_asset}`; $('box-recipient-note').textContent=`Адрес будет закреплён за выигрышем #${item.id}.`; $('box-reveal-prize').textContent=`${prizeAmount(item.prize_amount)} ${item.prize_asset}`; setBoxRevealPrize(item.prize_asset); $('box-credited').classList.add('hidden'); $('box-legacy-claim').classList.remove('hidden'); $('box-reveal').classList.remove('hidden'); $('box-frame').src='about:blank'; showOverlay($('box-result')); showOverlay($('box-player'));}; row.addEventListener('click',openWallet); row.addEventListener('keydown',event=>{if(event.key==='Enter')openWallet();}); } host.append(row); }
+  for (const item of data.history) { const row = document.createElement('div'); row.className = 'history-item'; row.textContent = `${prizeDate(item.created_at) || `#${item.id}`} · ${(item.box_id === 'spark' && ['free','referral'].includes(item.payment_method) ? 'Сияние' : boxNames[item.box_id] || 'Сияние')} · ${item.gift_id?item.gift_name:prizeAmount(item.prize_amount)+' '+item.prize_asset} · ${item.status === 'gift_inventory' ? 'В инвентаре' : item.status === 'gift_sold' ? 'Продан за Tinerex' : item.status === 'gift_pending' ? 'Вывод на рассмотрении' : item.status === 'gift_delivered' ? 'Подарок отправлен' : item.status === 'gift_rejected' ? 'Подарок отменён' : item.status === 'credited' ? 'На балансе' : item.status === 'delivered' ? 'Отправлено' : item.payout_address ? 'Ожидает выдачи' : 'Укажите адрес'}`; if (!item.payout_address && item.status === 'pending') { row.classList.add('actionable'); row.tabIndex=0; row.setAttribute('role','button'); const openWallet=()=>{boxOpening=item; $('box-prize').textContent=`Вы получили ${prizeAmount(item.prize_amount)} ${item.prize_asset}`; $('box-recipient-note').textContent=`Адрес будет закреплён за выигрышем #${item.id}.`; $('box-reveal-prize').textContent=`${prizeAmount(item.prize_amount)} ${item.prize_asset}`; setBoxRevealPrize(item.prize_asset); $('box-credited').classList.add('hidden'); $('box-legacy-claim').classList.remove('hidden'); $('box-reveal').classList.remove('hidden'); $('box-frame').src='about:blank'; showOverlay($('box-result')); showOverlay($('box-player'));}; row.addEventListener('click',openWallet); row.addEventListener('keydown',event=>{if(event.key==='Enter')openWallet();}); } host.append(row); }
 }
 function updateDailyCountdown() {
   if (selectedBoxId !== 'daily' || !state?.case) return;
   const data = state.case;
   const label=$('case-countdown-label'), value=$('case-countdown-value');
   const seconds = Math.max(0, Math.ceil((data.next_free_at - Date.now() - caseClockOffsetMs) / 1000));
-  if (!seconds) { label.textContent='Бесплатный бокс'; value.textContent='Можно открыть сейчас'; $('open-box').disabled=boxRequestPending || !casePrizePools?.daily; $('box-next').textContent='Бесплатное открытие доступно'; return; }
+  if (!seconds) { label.textContent='Бесплатный бокс'; value.textContent='Можно открыть сейчас'; $('open-box').disabled=boxRequestPending || state.caseDeferred || !casePrizePools?.daily; $('box-next').textContent=''; return; }
   if (data.bonus_opens > 0) { label.textContent='Бонусное открытие доступно'; } else { label.textContent='До бесплатного открытия'; }
   const hours = String(Math.floor(seconds / 3600)).padStart(2, '0');
   const minutes = String(Math.floor(seconds % 3600 / 60)).padStart(2, '0');
@@ -704,10 +708,11 @@ function updateDailyCountdown() {
   value.textContent = `${hours}:${minutes}:${remainder}`;
 }
 setInterval(() => { if (!document.hidden && !$('case-sheet').classList.contains('hidden')) updateDailyCountdown(); }, 1000);
-let caseRefreshPromise = null;
+let caseRefreshPromise = null,caseMutationVersion=0;
 function refreshCase() {
   if (caseRefreshPromise) return caseRefreshPromise;
-  caseRefreshPromise = api('/cases/daily').then(data => { if (state) { state.case = data; state.caseDeferred = false; renderCase(data); } }).finally(() => { caseRefreshPromise = null; });
+  const version=caseMutationVersion;
+  caseRefreshPromise = api('/cases/daily').then(data => { if (state && version===caseMutationVersion) { state.case = data; state.caseDeferred = false; renderCase(data); } }).finally(() => { caseRefreshPromise = null; });
   return caseRefreshPromise;
 }
 function renderCasePrizes() {
@@ -728,7 +733,85 @@ function renderCasePrizes() {
     const label=document.createElement('strong'); label.textContent=name;
     card.append(image,label);host.append(card);
   }
-  $('case-gift-note').classList.remove('hidden');
+}
+function renderInventory(data) {
+  const host=$('inventory-list');host.replaceChildren();
+  const items=data?.inventory || [];
+  $('inventory-count').textContent=String(items.length);
+  if(state?.caseDeferred) {host.classList.add('is-empty');host.textContent='Загружаем инвентарь…';return;}
+  host.classList.toggle('is-empty',!items.length);
+  if(!items.length) {
+    const icon=document.createElement('span');icon.className='inventory-empty-icon';icon.textContent='◇';
+    const title=document.createElement('strong');title.textContent='Здесь будут ваши подарки';
+    const copy=document.createElement('p');copy.textContent='Открывайте кейсы — выигранные подарки сохранятся в инвентаре.';
+    host.append(icon,title,copy);return;
+  }
+  for(const item of items) {
+    if(!upcomingGifts.some(([id])=>id===item.gift_id)) continue;
+    const card=document.createElement('article');card.className='inventory-card';
+    const art=document.createElement('div');art.className='inventory-art';
+    const image=document.createElement('img');image.src=`./assets/gifts/${item.gift_id}.webp`;image.alt=item.gift_name;image.width=128;image.height=128;image.loading='lazy';image.decoding='async';art.append(image);
+    const name=document.createElement('h3');name.textContent=item.gift_name;
+    card.append(art,name);
+    if(item.status==='gift_pending') {
+      card.classList.add('is-pending');
+      const status=document.createElement('div');status.className='inventory-pending';status.setAttribute('role','status');
+      const spinner=document.createElement('span');spinner.className='inventory-spinner';spinner.setAttribute('aria-hidden','true');
+      const label=document.createElement('strong');label.textContent='Вывод на рассмотрении';
+      status.append(spinner,label);card.append(status);
+    } else {
+      const actions=document.createElement('div');actions.className='inventory-card-actions';
+      for(const [action,label] of [['sell',`Продать за ${fmtTinerex(item.sell_tinerex_tenths/10)} Tinerex`],['withdraw','Вывести в Telegram']]) {
+        const button=document.createElement('button');button.type='button';button.className=action==='sell'?'inventory-sell':'inventory-withdraw';button.textContent=label;
+        button.addEventListener('click',()=>openInventoryAction(item,action));actions.append(button);
+      }
+      card.append(actions);
+    }
+    host.append(card);
+  }
+}
+let inventoryChoice=null,inventoryBusy=false,inventoryReturnFocus=null;
+function openInventoryAction(item,action) {
+  if(inventoryBusy || item.status!=='gift_inventory') return;
+  inventoryChoice={id:item.id,action};inventoryReturnFocus=document.activeElement;
+  const sell=action==='sell';
+  $('inventory-action-sheet').classList.toggle('is-withdraw',!sell);
+  $('inventory-action-title').textContent=sell?'Продать подарок?':'Вывести подарок?';
+  $('inventory-action-image').src=`./assets/gifts/${item.gift_id}.webp`;
+  $('inventory-action-image').alt=item.gift_name;
+  $('inventory-action-copy').textContent=sell?`Подарок «${item.gift_name}» будет обменян на Tinerex. Отменить продажу нельзя.`:'Уверены ли вы, что хотите вывести подарок, а не продать его?';
+  $('inventory-action-value').textContent=sell?`+${fmtTinerex(item.sell_tinerex_tenths/10)} Tinerex`:state?.user.username?'@'+state.user.username:'Ваш Telegram ID: '+state?.user.tg_id;
+  $('inventory-action-confirm').textContent=sell?'Подтвердить продажу':'Вывести';
+  $('inventory-action-cancel').textContent=sell?'Оставить в инвентаре':'Оставить';
+  $('inventory-action-error').hidden=true;
+  showOverlay($('inventory-action-sheet'));$('inventory-action-cancel').focus();
+}
+function closeInventoryAction() {
+  if(inventoryBusy) return;
+  inventoryChoice=null;hideOverlay($('inventory-action-sheet'),()=>inventoryReturnFocus?.focus?.());
+}
+for(const id of ['inventory-action-cancel','inventory-action-close','inventory-action-backdrop']) $(id).addEventListener('click',closeInventoryAction);
+$('inventory-action-confirm').addEventListener('click',async()=>{
+  if(inventoryBusy || !inventoryChoice) return;
+  const choice={...inventoryChoice};inventoryBusy=true;caseMutationVersion++;
+  const buttons=['inventory-action-confirm','inventory-action-cancel','inventory-action-close','inventory-action-backdrop'].map($);
+  buttons.forEach(button=>button.disabled=true);$('inventory-action-error').hidden=true;
+  try {
+    const result=await api(`/inventory/${choice.id}/${choice.action}`,{method:'POST'});
+    state.case=result.status;renderCase(result.status);
+    if(state.user)state.user.florcoin_balance_tenths=result.status.florcoin_balance_tenths;
+    inventoryBusy=false;closeInventoryAction();
+    notice(choice.action==='sell'?`+${fmtTinerex(result.opening.sell_tinerex_tenths/10)} Tinerex на балансе`:'Заявка на вывод подарка отправлена.');
+  } catch(error) {
+    $('inventory-action-error').textContent=error.message;$('inventory-action-error').hidden=false;
+    const previous=caseRefreshPromise;
+    Promise.resolve(previous).catch(()=>{}).then(()=>refreshCase()).catch(()=>{});
+  } finally {inventoryBusy=false;buttons.forEach(button=>button.disabled=false);}
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape' && !$('inventory-action-sheet').classList.contains('hidden')){event.preventDefault();closeInventoryAction();}});
+const preloadedGifts=new Map();
+function preloadGiftImages() {
+  for(const [id] of upcomingGifts) if(!preloadedGifts.has(id)) {const image=new Image();image.src=`./assets/gifts/${id}.webp`;preloadedGifts.set(id,image);}
 }
 let caseSheetReturnFocus=null;
 function openCaseSheet() {
@@ -738,6 +821,7 @@ function openCaseSheet() {
   showOverlay($('case-sheet'));
   $('case-sheet-close').focus();
   renderCasePrizes();
+  preloadGiftImages();
   if(state?.case) renderCase(state.case);
   prepareBoxScene();
 }
@@ -1021,7 +1105,7 @@ $('mode-coin').addEventListener('click',()=>setQuoteMode('coin'));
 $('stars-uah-input').addEventListener('input', updateStarsQuote);
 $('stars-mode-uah').addEventListener('click',()=>setStarsQuoteMode('uah'));
 $('stars-mode-stars').addEventListener('click',()=>setStarsQuoteMode('stars'));
-$('stars-self').addEventListener('click', () => { if (state?.user.username) $('stars-recipient').value = '@' + state.user.username; else notice('У вашего профиля нет username. Введите username получателя.', true); });
+$('stars-self').addEventListener('click', () => { if (state?.user.username) { $('stars-recipient').value = '@' + state.user.username; updateRecipientPreview(); } else notice('У вашего профиля нет username. Введите username получателя.', true); });
 $('open-stars').addEventListener('click', () => showFlow('stars'));
 $('open-crypto').addEventListener('click', () => showFlow('crypto'));
 document.querySelectorAll('[data-back-home]').forEach(button => button.addEventListener('click', () => showFlow('home')));
@@ -1111,7 +1195,34 @@ $('review-back').addEventListener('click', () => showFlow(flow));
 $('stars-recipient').addEventListener('input', () => {
   $('stars-recipient-hint').textContent = '';
   $('stars-recipient-hint').classList.remove('invalid');
+  updateRecipientPreview();
 });
+let recipientPreviewTimer,recipientPreviewVersion=0;
+function updateRecipientPreview() {
+  clearTimeout(recipientPreviewTimer);const version=++recipientPreviewVersion;
+  const username=$('stars-recipient').value.trim().replace(/^@/,'');
+  const preview=$('stars-recipient-preview'),photo=$('stars-recipient-photo');
+  $('stars-recipient-input').classList.remove('has-recipient','has-avatar');$('stars-recipient-clear').hidden=true;
+  preview.classList.add('hidden');photo.hidden=true;photo.removeAttribute('src');
+  if(!/^[A-Za-z0-9_]{5,32}$/.test(username)) return;
+  $('stars-recipient-name').textContent='@'+username;
+  $('stars-recipient-letter').textContent=username[0].toUpperCase();
+  $('stars-recipient-photo-status').textContent='Загружаем фото…';
+  recipientPreviewTimer=setTimeout(()=>{
+    const image=new Image();image.referrerPolicy='no-referrer';
+    image.onload=()=>{if(version!==recipientPreviewVersion)return;photo.src=image.src;photo.hidden=false;preview.classList.remove('hidden');$('stars-recipient-input').classList.add('has-avatar');if(document.activeElement!==$('stars-recipient'))selectRecipientChip();$('stars-recipient-photo-status').textContent='Фото получателя загружено. Проверьте username перед оплатой.';};
+    image.onerror=()=>{if(version===recipientPreviewVersion)$('stars-recipient-photo-status').textContent='Фото недоступно · проверьте username';};
+    image.src=`https://t.me/i/userpic/320/${username}.jpg`;
+  },450);
+}
+function selectRecipientChip() {
+  if(!/^[A-Za-z0-9_]{5,32}$/.test($('stars-recipient').value.trim().replace(/^@/,'')))return;
+  $('stars-recipient-preview').classList.remove('hidden');
+  $('stars-recipient-input').classList.add('has-recipient');$('stars-recipient-clear').hidden=false;
+}
+$('stars-recipient').addEventListener('blur',selectRecipientChip);
+$('stars-recipient').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();$('stars-recipient').blur();}});
+$('stars-recipient-clear').addEventListener('click',()=>{$('stars-recipient').value='';updateRecipientPreview();$('stars-recipient').focus();});
 $('confirm-order').addEventListener('click', async () => { const button = $('confirm-order'); button.disabled = true; try { const data = await api('/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(pendingQuote) }); state.orders = [data.order, ...(state.orders || []).filter(order => order.id !== data.order.id)]; renderHistory(state.orders); showPayment(data.order); refresh().catch(() => {}); } catch(error) { notice(error.message,true); if (error.message.includes('Курс изменился')) api('/rates').then(rates => { state.rates = rates; updateQuote(); updateStarsQuote(); showFlow(flow); }).catch(() => {}); } finally { button.disabled = false; } });
 $('status-home').addEventListener('click', () => { hideOverlay($('status-view')); showTab('account'); setTimeout(()=>{openAccountSheet('history'); showNextReward();},410); });
 $('reward-close').addEventListener('click',()=>finishReward());
@@ -1242,6 +1353,7 @@ function prepareBoxScene() {
 }
 $('open-box').addEventListener('click', async () => {
   const button=$('open-box'); if (button.disabled || boxRequestPending) return; boxRequestPending=true; button.disabled=true; button.textContent='Готовим открытие…';
+  caseMutationVersion++;
   caseAudio.unlock();
   const requestId=crypto.randomUUID();
   boxActiveId=selectedBoxId; boxAnimationFinished=false; boxOpening=null;
@@ -1249,8 +1361,9 @@ $('open-box').addEventListener('click', async () => {
   $('box-player').classList.remove('has-result','is-preparing');
   $('box-progress').textContent='Открываем бокс…'; $('box-progress').hidden=false;
   closeCaseSheet(); showOverlay($('box-player'));
-  if (!lowPowerMode && boxSceneReady && !boxSceneFailed) startBoxSceneIfReady();
-  else playBoxFallback();
+  if (lowPowerMode || boxSceneFailed) playBoxFallback();
+  else if (boxSceneReady) startBoxSceneIfReady();
+  else boxLoadTimer=setTimeout(playBoxFallback,3000);
   try {
     const result=await api('/cases/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,boxId:selectedBoxId})});
     state.case=result.status; renderCase(result.status); button.disabled=true; button.textContent='Готовим открытие…';
@@ -1258,8 +1371,8 @@ $('open-box').addEventListener('click', async () => {
     const isGift=Boolean(result.opening.gift_id);
     $('box-prize').textContent=isGift?`Ваш подарок — ${result.opening.gift_name}!`:`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`;
     $('box-reveal-prize').textContent=isGift?result.opening.gift_name:`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`;
-    $('box-prize-description').textContent=isGift?'Персональный подарок за покупки. Администратор отправит его в Telegram.':'Приз добавлен в ваш бонусный баланс.';
-    $('box-account').textContent=isGift?'Мои выигрыши':'Посмотреть баланс';
+    $('box-prize-description').textContent=isGift?'Подарок сохранён в инвентаре. Продайте его за Tinerex или выведите в Telegram.':'Приз добавлен в ваш бонусный баланс.';
+    $('box-account').textContent=isGift?'В инвентарь':'Посмотреть баланс';
     setBoxRevealPrize(result.opening.prize_asset,result.opening.gift_id);
     $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden');
     if(boxAnimationFinished) showBoxPrize();
@@ -1320,8 +1433,8 @@ window.addEventListener('message',event=>{
   if(event.origin!==location.origin || event.source!==$('box-frame').contentWindow || $('box-frame').classList.contains('hidden') || boxSceneFailed) return;
   if(event.data?.type==='gacha-ready') { boxSceneReady=true; startBoxSceneIfReady(); }
   if(event.data?.type==='gacha-low-performance' && !boxRequestPending) {
-    lowPowerMode=true;document.body.classList.add('low-power');boxSceneReady=false;
-    $('box-frame').src='about:blank';$('box-player').classList.add('hidden');
+    // Slow idle frames do not disable the original opening animation.
+    document.body.classList.add('low-power');
   }
   if(event.data?.type==='gacha-audio') caseAudio.cue(event.data.cue, event.data.index);
   if(event.data?.type==='gacha-audio' && event.data.cue==='burst') armBoxPlaybackTimeout();
@@ -1333,7 +1446,7 @@ $('box-sound').addEventListener('click',()=>{ boxMuted=!boxMuted; caseAudio.setM
 $('box-sound').setAttribute('aria-pressed',String(!boxMuted));
 $('box-sound').setAttribute('aria-label',boxMuted?'Включить звук':'Выключить звук');
 $('box-close').addEventListener('click',closeBox);
-$('box-account').addEventListener('click',()=>{ const pane=boxOpening?.gift_id?'winnings':'bonuses'; closeBox(); showTab('account'); setTimeout(()=>openAccountSheet(pane),410); });
+$('box-account').addEventListener('click',()=>{ const pane=boxOpening?.gift_id?'inventory':'bonuses'; closeBox(); showTab('account'); setTimeout(()=>openAccountSheet(pane),410); });
 const isTextField = element => element?.matches?.('textarea,input:not([type="file"]):not([type="checkbox"]):not([type="radio"])');
 document.addEventListener('focusin', event => { if (isTextField(event.target)) document.body.classList.add('keyboard-open'); });
 document.addEventListener('focusout', () => requestAnimationFrame(() => { if (!isTextField(document.activeElement)) document.body.classList.remove('keyboard-open'); }));

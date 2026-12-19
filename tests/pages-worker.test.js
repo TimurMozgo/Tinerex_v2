@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { File } from 'node:buffer';
 import worker from '../cloudflare-worker/src/index.js';
+import {RELEASE} from '../cloudflare-worker/src/release.js';
 
 const env={BOT_TOKEN:'123456:test-token',APPS_SCRIPT_URL:'https://script.google.com/macros/s/test-script/exec',APPS_SCRIPT_SECRET:'a-secret-longer-than-32-characters-for-tests',TELEGRAM_WEBHOOK_SECRET:'a'.repeat(64),FRONTEND_ORIGIN:'https://timurmozgo.github.io',FRONTEND_URL:'https://timurmozgo.github.io/Tinerex_v2/',ADMIN_IDS:'6088315974,1246079025',BOT_USERNAME:'TinerEXBot'};
 function initData(id=123456789,firstName='Client') {
@@ -28,6 +29,31 @@ test('session opens without Google Sheets or exchange APIs',async()=>{
     assert.equal(data.sessionDeferred,true);
     assert.equal(data.ratesDeferred,true);
     assert.equal(data.caseDeferred,true);
+  } finally {globalThis.fetch=originalFetch;}
+});
+
+test('gift opening never notifies admins; inventory actions use only the authenticated owner and stored price',async()=>{
+  const originalFetch=globalThis.fetch,calls=[];let action='';
+  globalThis.fetch=async(input,options={})=>{
+    if(String(input).includes('script.google.com')) {
+      const signed=JSON.parse(JSON.parse(options.body).signed);calls.push(signed);action=signed.action;
+      if(action==='notify_claim')return answer({ok:true,data:{items:[]}});
+      return answer({ok:true,data:{opening:{id:'123456',gift_id:'cup',status:action==='inventory_withdraw'?'gift_pending':'gift_inventory'},status:{inventory:[]}}});
+    }
+    throw new Error('No direct Telegram request is expected');
+  };
+  try {
+    const opened=await worker.fetch(request('/api/cases/open',{method:'POST',body:JSON.stringify({boxId:'daily',requestId:crypto.randomUUID()})}),{...env,BOX_ENABLED:'1'});
+    assert.equal(opened.status,200);assert.deepEqual(calls.map(item=>item.action),['case_open']);
+    calls.length=0;
+    const sale=await worker.fetch(request('/api/inventory/123456/sell',{method:'POST',body:JSON.stringify({actorId:'someone_else',amount:999999})}),env);
+    assert.equal(sale.status,200);assert.equal(calls[0].action,'inventory_sell');
+    assert.deepEqual(calls[0].payload,{actorId:123456789,code:'123456'});
+    calls.length=0;
+    const denied=await worker.fetch(request('/api/inventory/123456/sell',{method:'POST',init:''}),env);
+    assert.notEqual(denied.status,200);assert.equal(calls.length,0);
+    const withdrawn=await worker.fetch(request('/api/inventory/123456/withdraw',{method:'POST'}),env);
+    assert.equal(withdrawn.status,200);assert.deepEqual(calls.map(item=>item.action),['inventory_withdraw','notify_claim']);
   } finally {globalThis.fetch=originalFetch;}
 });
 
@@ -106,7 +132,7 @@ test('case prize endpoint exposes only current pools to authenticated users',asy
     assert.notEqual(unauthenticated.status,200);
     const response=await worker.fetch(request('/api/cases/prizes'),{...env,BOX_ENABLED:'1'});
     assert.equal(response.status,200);
-    assert.deepEqual(await response.json(),{pools:{daily:[{asset:'NIKO'},{asset:'DOGS'},{asset:'GRAM'}]}});
+    assert.deepEqual(await response.json(),{pools:{daily:[{asset:'NIKO'},{asset:'DOGS'},{asset:'GRAM'}]},release:RELEASE});
   } finally {globalThis.fetch=originalFetch;}
 });
 
@@ -147,7 +173,7 @@ test('all displayed assets use live spot ask prices, with Gate fallback for DASH
       assert.ok((await response.json()).cryptoAmount>0,asset);
     }
     const reverse=await (await worker.fetch(request('/api/crypto/quote?asset=GRAM&crypto=5'),env)).json();
-    assert.deepEqual(reverse,{asset:'GRAM',uahAmount:219,cryptoAmount:5});
+    assert.deepEqual(reverse,{asset:'GRAM',uahAmount:219,cryptoAmount:5,release:RELEASE});
     const orderInput={requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',asset:'GRAM',network:'TON',recipient:'UQwallet',uahAmount:219,expectedCryptoAmount:5,quoteMode:'coin',desiredCryptoAmount:'5'};
     const mismatched=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify({...orderInput,uahAmount:218})}),env);
     assert.equal(mismatched.status,400);
@@ -235,7 +261,7 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
     const quoted=await worker.fetch(request('/api/stars/quote?uah=100'),env);
     assert.equal((await quoted.json()).stars,107);
     const reverseQuote=await worker.fetch(request('/api/stars/quote?stars=50'),env);
-    assert.deepEqual(await reverseQuote.json(),{uahAmount:48,stars:50,available:true});
+    assert.deepEqual(await reverseQuote.json(),{uahAmount:48,stars:50,available:true,release:RELEASE});
     const invalidStars=await worker.fetch(request('/api/stars/quote?stars=49'),env);
     assert.equal(invalidStars.status,400);
     const adminBootstrap=await worker.fetch(request('/api/bootstrap',{init:initData(6088315974)}),env);
