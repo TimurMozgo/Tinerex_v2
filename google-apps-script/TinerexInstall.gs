@@ -70,11 +70,11 @@ function doPost(e) {
 }
 
 // Install this entire file as Code.gs in the existing TinerEX spreadsheet.
-const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Создан UTC','Баланс Tinerex','Реферальное открытие начислено','Бонусные открытия','Аватар URL','Реферальная награда Tinerex (десятые)','Учтено реферальных (служебное)','Учтено расходов (служебное)','Кешбэк клиента за покупки, грн','Учтено подарочных начислений, коп. (служебное)','Учтено подарочных расходов, коп. (служебное)','Учтено кешбэка Tinerex (десятые)'];
+const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Создан UTC','Баланс Tinerex','Реферальное открытие начислено','Бонусные открытия','Аватар URL','Реферальная награда Tinerex (десятые)','Учтено реферальных (служебное)','Учтено расходов (служебное)','Кешбэк клиента за покупки, грн','Учтено подарочных начислений, коп. (служебное)','Учтено подарочных расходов, коп. (служебное)','Учтено кешбэка Tinerex (десятые)','Учтено продаж подарков Tinerex (десятые)'];
 const PAGES_ORDERS = ['Код','Request ID','Telegram ID','Username','Имя','Товар','Сеть','Сумма UAH','Количество','Получатель','Карта','Статус','Telegram file_id чека','Причина отказа','Создан UTC','Обновлен UTC','Кешбэк Tinerex (десятые)','Кешбэк начислен','Награда показана','Уведомление решения ожидает'];
 const PAGES_EVENTS = ['Время UTC','Код','Действие','Telegram ID','Описание'];
 const PAGES_ADMINS = ['6088315974','1246079025'];
-const APP_RELEASE = '20261219-stability1';
+const APP_RELEASE = '20261219-inventory1';
 
 function pagesVerify_(request) {
   const secret = PropertiesService.getScriptProperties().getProperty('TINEREX_SECRET');
@@ -148,16 +148,18 @@ function pagesBalance_(id) {
   const index=rows.findIndex(row=>String(row[0])===String(id));
   if(index<0) throw new Error('user missing');
   const row=rows[index],referrals=pagesReferralTotal_(id,rows);
-  const spent=pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length).filter(r=>String(r[1])===String(id)&&r[6]==='tinerex').reduce((sum,r)=>sum+Number(r[7]||0),0);
+  const openings=pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length).filter(r=>String(r[1])===String(id));
+  const spent=openings.filter(r=>r[6]==='tinerex').reduce((sum,r)=>sum+Number(r[7]||0),0);
+  const sales=openings.filter(r=>r[8]==='gift_sold').reduce((sum,r)=>sum+Number(r[17]||0),0);
   const initialized=row[10]!=='' && row[10]!=null;
   const earned=pagesAllOrderRows_().filter(r=>String(r[2])===String(id) && r[11]==='completed').reduce((sum,r)=>sum+Number(r[16]||0),0);
   const cashInitialized=row[15]!=='' && row[15]!=null;
-  let available=Math.round(Number(row[5]||0)*10)+referrals-(initialized?Number(row[10]):0)-(initialized?spent-Number(row[11]):0)+(cashInitialized?earned-Number(row[15]):0);
+  let available=Math.round(Number(row[5]||0)*10)+referrals-(initialized?Number(row[10]):0)-(initialized?spent-Number(row[11]):0)+(cashInitialized?earned-Number(row[15]):0)+sales-Number(row[16]||0);
   if(!Number.isSafeInteger(available)) throw new Error('Проверьте баланс Tinerex в столбце F.');
   available=Math.max(0,available);
-  if(!initialized || !cashInitialized || Number(row[5])!==available/10 || Number(row[10])!==referrals || Number(row[11])!==spent || Number(row[15])!==earned) {
-    row[5]=available/10;row[10]=referrals;row[11]=spent;row[15]=earned;
-    sheet.getRange(index+2,6,1,11).setValues([row.slice(5,16)]);
+  if(!initialized || !cashInitialized || Number(row[5])!==available/10 || Number(row[10])!==referrals || Number(row[11])!==spent || Number(row[15])!==earned || Number(row[16]||0)!==sales) {
+    row[5]=available/10;row[10]=referrals;row[11]=spent;row[15]=earned;row[16]=sales;
+    sheet.getRange(index+2,6,1,12).setValues([row.slice(5,17)]);
   }
   return available;
 }
@@ -231,6 +233,7 @@ function giftWallet_(id,rows) {
   return {balance_kopecks:balance,history:own.slice(-20).reverse().map(row=>({order_code:String(row[0]),amount_kopecks:Number(row[5])||0,created_at:row[6] instanceof Date?row[6].toISOString():String(row[6]||'')}))};
 }
 const SURPRISE_GIFTS={heart:'Сердце',bear:'Медведь',cake:'Торт',rocket:'Ракета',champagne:'Шампанское',ring:'Кольцо',diamond:'Бриллиант',rose:'Роза',giftbox:'Подарочная коробка',bouquet:'Букет',cup:'Кубок'};
+const GIFT_STARS={heart:15,bear:15,rose:25,giftbox:25,cake:50,rocket:50,champagne:50,bouquet:50,ring:100,diamond:100,cup:100};
 function giftBalance_(id,fundRows,openingRows) {
   const users=pagesSheet_('TinerEX Пользователи',PAGES_USERS),rows=pagesRows_(users,PAGES_USERS.length);
   const index=rows.findIndex(row=>String(row[0])===String(id));
@@ -239,7 +242,7 @@ function giftBalance_(id,fundRows,openingRows) {
   fundRows=fundRows || pagesRows_(pagesSheet_('TinerEX Подарочный фонд',GIFT_LEDGER),GIFT_LEDGER.length);
   openingRows=openingRows || pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length);
   const earned=fundRows.filter(row=>String(row[1])===String(id)).reduce((sum,row)=>sum+Number(row[5]||0),0);
-  const spent=openingRows.filter(row=>String(row[1])===String(id)).reduce((sum,row)=>sum+(row[8]==='gift_pending'?Number(row[10]||0):row[8]==='gift_delivered'?Number(row[11]||0):0),0);
+  const spent=openingRows.filter(row=>String(row[1])===String(id)).reduce((sum,row)=>sum+(['gift_inventory','gift_pending','gift_sold'].includes(row[8])?Number(row[10]||0):row[8]==='gift_delivered'?Number(row[11]||0):0),0);
   const initialized=user[13]!=='' && user[13]!=null;
   const hasBalance=user[12]!=='' && user[12]!=null;
   const balance=initialized?Math.round(Number(user[12])*100)+earned-Number(user[13])-spent+Number(user[14]):hasBalance?Math.round(Number(user[12])*100):earned-spent;
@@ -321,9 +324,30 @@ function giftAction_(action,p) {
   throw new Error('unknown gift action');
 }
 
+// Client choices never accept an amount or a recipient from the browser.
+// The opening row is the durable operation record; balances recover from it.
+function inventoryAction_(action,p) {
+  return pagesLock_(()=>{
+    if(!/^\d{1,20}$/.test(String(p.actorId)) || !/^\d{6}$/.test(String(p.code))) throw new Error('Подарок не найден.');
+    const sheet=pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),rows=pagesRows_(sheet,BOX_OPENINGS.length);
+    const index=rows.findIndex(row=>String(row[0])===String(p.code) && String(row[1])===String(p.actorId) && String(row[4]).indexOf('GIFT:')===0);
+    if(index<0) throw new Error('Подарок не найден.');
+    const row=rows[index],target=action==='inventory_sell'?'gift_sold':action==='inventory_withdraw'?'gift_pending':'';
+    if(!target) throw new Error('Неизвестное действие.');
+    if(row[8]===target) {giftBalance_(p.actorId,null,rows);return {already:true,opening:boxOpening_(row),status:boxStatus_(p.actorId)};}
+    if(row[8]!=='gift_inventory') throw new Error('Этот подарок уже продан или передан на вывод.');
+    const giftId=String(row[4]).slice(5);
+    if(Number(row[17])!==GIFT_STARS[giftId]*10 || !(Number(row[17])>0)) throw new Error('Не удалось определить стоимость подарка.');
+    row[8]=target;row[16]=target==='gift_pending'?1:0;row[19]=new Date().toISOString();
+    sheet.getRange(index+2,9,1,12).setValues([row.slice(8,20)]);
+    giftBalance_(p.actorId,null,rows);
+    return {already:false,opening:boxOpening_(row),status:boxStatus_(p.actorId)};
+  });
+}
+
 const BOX_IDS = ['daily','spark','pulse','legend'];
 const BOX_ASSETS = ['NIKO','DOGS','GRAM'];
-const BOX_OPENINGS = ['ID','Telegram ID','Request ID','Бокс','Приз','Количество микроединиц','Способ','Стоимость Tinerex (десятые)','Статус','Создан UTC','Резерв подарка, коп.','Стоимость подарка, коп.','Обработан UTC','Администратор','Уведомление (служебное)','Причина отмены','Уведомление ожидает'];
+const BOX_OPENINGS = ['ID','Telegram ID','Request ID','Бокс','Приз','Количество микроединиц','Способ','Стоимость Tinerex (десятые)','Статус','Создан UTC','Резерв подарка, коп.','Стоимость подарка, коп.','Обработан UTC','Администратор','Уведомление (служебное)','Причина отмены','Уведомление ожидает','Продажа за Tinerex (десятые)','Цена подарка Stars','Выбор клиента UTC'];
 const BOX_WITHDRAWALS = ['ID','Telegram ID','Актив','Количество микроединиц','TON адрес','Статус','Создан UTC','Обновлен UTC'];
 const BOX_DEFAULT_POOLS = Object.fromEntries(BOX_IDS.map(id=>[id,[
   {asset:'GRAM',amount:'0.0001',weight:80},
@@ -367,7 +391,7 @@ function boxUser_(id) {
 }
 function boxOpening_(row) {
   const giftId=String(row[4]).indexOf('GIFT:')===0?String(row[4]).slice(5):'';
-  return {id:String(row[0]),user_id:String(row[1]),box_id:String(row[3]),prize_asset:giftId?'GIFT':String(row[4]),prize_amount:boxAmount_(Number(row[5])),payment_method:String(row[6]),status:String(row[8]),created_at:row[9] instanceof Date ? row[9].toISOString() : String(row[9] || ''),...(giftId?{gift_id:giftId,gift_name:SURPRISE_GIFTS[giftId]}:{})};
+  return {id:String(row[0]),user_id:String(row[1]),box_id:String(row[3]),prize_asset:giftId?'GIFT':String(row[4]),prize_amount:boxAmount_(Number(row[5])),payment_method:String(row[6]),status:String(row[8]),created_at:row[9] instanceof Date ? row[9].toISOString() : String(row[9] || ''),...(giftId?{gift_id:giftId,gift_name:SURPRISE_GIFTS[giftId],gift_stars:Number(row[18])||GIFT_STARS[giftId],sell_tinerex_tenths:Number(row[17])||0}:{})};
 }
 function boxWithdrawal_(row) {return {id:String(row[0]),user_id:String(row[1]),asset:String(row[2]),amount:boxAmount_(Number(row[3])),amount_units:Number(row[3]),payout_address:String(row[4]),status:String(row[5])};}
 function boxCode_(sheet,rows) {
@@ -385,7 +409,8 @@ function boxStatus_(id,settings=boxSettings_()) {
   const nextFree=lastFree?Date.parse(String(lastFree[9]))+86400000:0;
   const spent=opened.filter(row=>row[6]==='tinerex').reduce((sum,row)=>sum+Number(row[7] || 0),0);
   const usedBonus=opened.filter(row=>row[6]==='referral').length;
-  return {server_now:Date.now(),next_free_at:Number.isFinite(nextFree)?nextFree:0,bonus_opens:Math.max(0,Number(user[7] || 0)-usedBonus),florcoin_balance_tenths:pagesBalance_(id),case_costs_tenths:settings.costs,prize_balances,case_minimums:settings.minimums,withdrawals:allWithdrawals.reverse().slice(0,20).map(boxWithdrawal_),history:opened.reverse().slice(0,30).map(boxOpening_)};
+  const inventory=opened.filter(row=>String(row[4]).indexOf('GIFT:')===0 && ['gift_inventory','gift_pending'].includes(row[8])).reverse().map(boxOpening_);
+  return {server_now:Date.now(),next_free_at:Number.isFinite(nextFree)?nextFree:0,bonus_opens:Math.max(0,Number(user[7] || 0)-usedBonus),florcoin_balance_tenths:pagesBalance_(id),case_costs_tenths:settings.costs,prize_balances,case_minimums:settings.minimums,withdrawals:allWithdrawals.reverse().slice(0,20).map(boxWithdrawal_),inventory,history:opened.reverse().slice(0,30).map(boxOpening_)};
 }
 
 function pagesAction_(action,p) {
@@ -393,6 +418,7 @@ function pagesAction_(action,p) {
   if(action.indexOf('operator_')===0) return operatorAction_(action,p);
   if(action.indexOf('notify_')===0) return notifyAction_(action,p);
   if(action.indexOf('gift_')===0) return giftAction_(action,p);
+  if(action.indexOf('inventory_')===0) return inventoryAction_(action,p);
   if(action==='archive_unpaid') {
     if(!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
     return pagesLock_(()=>pagesArchiveUnpaid_());
@@ -525,8 +551,8 @@ function pagesAction_(action,p) {
     if (!prize) throw new Error('invalid prize pool');
     const gift=giftForOpening_(id,p.giftRoll,p.giftPick,rows);
     const units=gift?1000000:boxUnits_(prize.amount),code=boxCode_(openings,rows),created=new Date(now).toISOString();
-    const row=[code,id,p.requestId,p.boxId,gift?`GIFT:${gift.id}`:prize.asset,units,method,cost,gift?'gift_pending':'credited',created];
-    if(gift) row.push(gift.reserve,0,'','',0,'',1);
+    const row=[code,id,p.requestId,p.boxId,gift?`GIFT:${gift.id}`:prize.asset,units,method,cost,gift?'gift_inventory':'credited',created];
+    if(gift) row.push(gift.reserve,0,'','',0,'',0,GIFT_STARS[gift.id]*10,GIFT_STARS[gift.id],'');
     openings.appendRow(row);
     if(gift) giftBalance_(id,null,[...rows,row]);
     pagesEvent_(code,'case_opened',id,`${p.boxId}: ${prize.amount} ${prize.asset}`);
@@ -536,6 +562,7 @@ function pagesAction_(action,p) {
       bonus_opens:status.bonus_opens-(method==='referral'?1:0),
       florcoin_balance_tenths:cost>0?pagesBalance_(id):status.florcoin_balance_tenths,
       prize_balances:gift?status.prize_balances:{...status.prize_balances,[prize.asset]:Number(boxAmount_(Math.round(Number(status.prize_balances[prize.asset] || 0)*1000000)+units))},
+      inventory:gift?[opening,...status.inventory]:status.inventory,
       history:[opening,...status.history].slice(0,30)};
     return {opening,status:updated};
   });
