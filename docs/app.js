@@ -1,7 +1,7 @@
 const tg = window.Telegram?.WebApp;
 const apiBase = (window.TINEREX_API_BASE || '').replace(/\/$/, '');
 const pagesMode = Boolean(apiBase);
-const APP_RELEASE = '20261219-inventory1';
+const APP_RELEASE = '20261220-stars1';
 const localInitData = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('dev_init_data') : null;
 const $ = id => document.getElementById(id);
 const profileAvatar = $('avatar');
@@ -614,22 +614,22 @@ async function refreshGiftAdmin(force=false) {
       const owner=document.createElement('p');owner.className='operation-owner';owner.textContent=mine?'Закреплено за вами':claim.owner?'В работе у администратора '+claim.owner:'Ожидает исполнителя';
       const take=document.createElement('button');take.type='button';take.className='secondary';take.textContent=mine?'Освободить заявку':'Взять в работу';take.disabled=Boolean(claim.owner && !mine);
       take.addEventListener('click',async()=>{take.disabled=true;try{await api(`/admin/operations/gift/${claim.id}/${mine?'release':'claim'}`,{method:'POST'});await refreshGiftAdmin(true);}catch(error){notice(error.message,true);take.disabled=false;}});
-      const label=document.createElement('label');label.textContent='Фактическая стоимость с комиссиями, UAH';
-      const actual=document.createElement('input');actual.type='text';actual.inputMode='decimal';actual.required=true;actual.placeholder='0,00';label.append(actual);
+      const label=document.createElement('p');label.textContent='Отправка подарка и подтверждение доступны в боте TinerEX. Резерв учитывается автоматически.';
       const reason=document.createElement('input');reason.type='text';reason.placeholder='Причина отмены';reason.setAttribute('aria-label','Причина отмены подарка');
-      const sent=document.createElement('button');sent.type='submit';sent.className='secondary';sent.textContent='Подтвердить отправку';
+      const sent=document.createElement('button');sent.type='button';sent.className='secondary';sent.textContent='Отправить через бота';
+      sent.addEventListener('click',()=>{const url='https://t.me/'+(state.botUsername||'Tinerex_bot');if(tg?.openTelegramLink)tg.openTelegramLink(url);else window.open(url,'_blank','noopener');notice('Откройте заявку на подарок в боте и подтвердите отправку.');});
       const cancel=document.createElement('button');cancel.type='button';cancel.className='text-button';cancel.textContent='Отменить и вернуть резерв';
-      for(const control of [actual,reason,sent,cancel]) control.disabled=!mine;
+      for(const control of [reason,sent,cancel]) control.disabled=!mine;
       form.addEventListener('input',()=>{form.dataset.dirty='true';});
       const finish=async action=>{
         if(action==='rejected' && reason.value.trim().length<3) return notice('Укажите причину отмены.',true);
         sent.disabled=true;cancel.disabled=true;
         try {
-          await api(`/admin/gifts/${claim.id}/${action}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actualCostUah:actual.value,reason:reason.value})});
+          await api(`/admin/gifts/${claim.id}/${action}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:reason.value})});
           form.remove();notice(action==='delivered'?'Подарок отмечен отправленным.':'Подарок отменён, резерв возвращён.');await refreshGiftAdmin();
         } catch(error) {notice(error.message,true);} finally {sent.disabled=false;cancel.disabled=false;}
       };
-      form.addEventListener('submit',event=>{event.preventDefault();finish('delivered');});cancel.addEventListener('click',()=>finish('rejected'));
+      form.addEventListener('submit',event=>event.preventDefault());cancel.addEventListener('click',()=>finish('rejected'));
       form.append(title,info,owner,take,label,sent,reason,cancel);host.append(form);
     }
     for(const order of data.orders) {

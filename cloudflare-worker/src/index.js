@@ -1,4 +1,5 @@
 import {RELEASE} from './release.js';
+import {starsWalletWebhook,STARS_PAYMENTS_RELEASE} from './stars-wallet.js';
 import {runNotifications} from './notifications.js';
 import {runCaseReminders} from './case-reminders.js';
 import {fragmentStarsRate,fragmentQuoteStars,fragmentQuoteUah} from './fragment-stars.js';
@@ -50,16 +51,16 @@ function requireConfig(env) {
 async function sheet(env,action,payload) {
   const signed=JSON.stringify({issuedAt:Date.now(),action,payload}).replace(/[\u007f-\uffff]/g,char=>'\\u'+char.charCodeAt(0).toString(16).padStart(4,'0'));
   const signature=base64url(await hmac(env.APPS_SCRIPT_SECRET,signed));
-  const response=await fetch(env.APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({signed,signature}),redirect:'follow',signal:AbortSignal.timeout(25000)});
+  const response=await fetch(env.APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({signed,signature}),redirect:'follow',signal:AbortSignal.timeout(action==='stars_topup_check'?6000:25000)});
   if (!response.ok) throw new Error('Google Таблица временно недоступна.');
   const result=await response.json();
   if (!result.ok) throw new Error(result.error || 'Не удалось записать данные в таблицу.');
   return result.data;
 }
 async function bot(env,method,body) {
-  const response=await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,{method:'POST',body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20000)});
+  const response=await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,{method:'POST',body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{'Content-Type':'application/json'},signal:AbortSignal.timeout(method==='answerPreCheckoutQuery'?3000:20000)});
   const data=await response.json();
-  if (!response.ok || !data.ok) throw new Error(`Telegram ${method}: ${String(data.description || 'ошибка').slice(0,120)}`);
+  if (!response.ok || !data.ok) {const error=new Error(`Telegram ${method}: ${String(data.description || 'ошибка').slice(0,120)}`);error.telegramRejected=response.status>=400 && response.status<500 && data.ok===false && Number(data.error_code)>=400 && Number(data.error_code)<500;throw error;}
   return data.result;
 }
 const referralAvatarLifetimeSeconds=4*60*60;
@@ -241,6 +242,7 @@ async function webApi(request,env,path,ctx) {
       return recordGiftAccounting(env,identity.user.id,giftPath[1],input.purchaseUah,input.feesUah);
     }
     const giftFinishPath=/^\/api\/admin\/gifts\/(\d{6})\/(delivered|rejected)$/.exec(path);
+    if(giftFinishPath?.[2]==='delivered' && request.method==='POST') throw new Error('Подтвердите отправку подарка в боте TinerEX.');
     if(giftFinishPath && request.method==='POST') return finishSurpriseGift(env,identity.user.id,giftFinishPath[1],giftFinishPath[2],await request.json());
     if (path==='/api/admin/card' && request.method==='POST') {
       const input=await request.json();
@@ -354,7 +356,7 @@ function orderCaption(order) {
   return `Заявка #${order.public_code}\nКлиент: ${who} · ID ${order.user_id}\nТовар: ${order.crypto_amount} ${order.asset}${order.asset==='STARS'?'':` · ${order.network}`}\nСумма: ${order.uah_amount} UAH\nПолучатель: ${order.recipient}\nЧек прикреплён. Проверьте оплату перед выдачей.`;
 }
 function operationButtons(kind,code) {
-  const rows=kind==='order'?decisionButtons(code).inline_keyboard:[[{text:'✅ Отправлен',callback_data:'gift:done:'+code},{text:'❌ Отменить',callback_data:'gift:no:'+code}]];
+  const rows=kind==='order'?decisionButtons(code).inline_keyboard:[[{text:'🎁 Отправить через бота',callback_data:'sg:ask:'+code}],[{text:'❌ Отменить',callback_data:'gift:no:'+code}]];
   return {inline_keyboard:[...rows,[{text:'Освободить заявку',callback_data:'release:'+(kind==='order'?'o':'g')+':'+code}]]};
 }
 function decisionButtons(code) {return {inline_keyboard:[[{text:'✅ Одобрить',callback_data:`ok:${code}`},{text:'❌ Отклонить',callback_data:`no:${code}`}]]};}
@@ -405,6 +407,7 @@ async function notifyBoxWithdrawal(env,item,adminId) {
   for (const admin of adminIds(env)) if (admin!==String(adminId)) await bot(env,'sendMessage',{chat_id:admin,text:`Вывод #${item.id}: ${result}. Решение администратора ${adminId}.`}).catch(()=>{});
 }
 async function webhook(update,env) {
+  if(await starsWalletWebhook(update,env,{sheet,bot,sign:async value=>base64url(await hmac(env.BOT_TOKEN,value)),notify:()=>runNotifications(env,{sheet,bot})})) return;
   if (await broadcastWebhook(update,env,{sheet,bot})) return;
   const callback=update.callback_query;
   if (callback) {
@@ -418,16 +421,16 @@ async function webhook(update,env) {
         const result=await sheet(env,operation[1]==='take'?'operator_claim':'operator_release',{adminId:admin,kind,code});
         const keyboard=result.owner?operationButtons(kind,code):{inline_keyboard:[[{text:'Взять в работу',callback_data:'take:'+operation[2]+':'+code}]]};
         await bot(env,'editMessageReplyMarkup',{chat_id:admin,message_id:callback.message.message_id,reply_markup:keyboard});
-        await bot(env,'sendMessage',{chat_id:admin,text:result.owner?'Заявка #'+code+' закреплена за вами. Сначала выполните перевод, затем подтвердите выдачу.':'Заявка #'+code+' освобождена. Не отправляйте перевод после освобождения заявки.'});
+        await bot(env,'sendMessage',{chat_id:admin,text:result.owner?(kind==='gift'?'Подарок #'+code+' закреплён за вами. Нажмите «Отправить через бота», проверьте получателя и подтвердите. Вручную этот подарок не отправляйте.':'Заявка #'+code+' закреплена за вами. Сначала выполните перевод, затем подтвердите выдачу.'):'Заявка #'+code+' освобождена. Не отправляйте перевод после освобождения заявки.'});
       } catch(error) {await bot(env,'sendMessage',{chat_id:admin,text:error.message});}
       return;
     }
-    const giftMatch=/^gift:(done|no):(\d{6})$/.exec(callback.data || '');
+    const giftMatch=/^gift:(no):(\d{6})$/.exec(callback.data || '');
     if(giftMatch) {
       try {await sheet(env,'operator_check',{adminId:admin,kind:'gift',code:giftMatch[2]});}
       catch(error) {if(error.message.includes('Взять в работу')) await bot(env,'editMessageReplyMarkup',{chat_id:admin,message_id:callback.message.message_id,reply_markup:{inline_keyboard:[[{text:'Взять в работу',callback_data:'take:'+(giftMatch?'g':'o')+':'+(giftMatch?.[2] || match[2])}]]}}).catch(()=>{});return bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:error.message,show_alert:true});}
       await bot(env,'answerCallbackQuery',{callback_query_id:callback.id,text:'Ответьте на сообщение бота'});
-      return bot(env,'sendMessage',{chat_id:admin,text:giftMatch[1]==='done'?`Стоимость подарка #${giftMatch[2]} · карточка ${callback.message.message_id}.\nУкажите фактическую полную стоимость отправленного подарка с комиссиями в UAH. Не выше резерва в карточке.`:`Отмена подарка #${giftMatch[2]} · карточка ${callback.message.message_id}.\nУкажите причину отмены. Резерв будет возвращён клиенту.`,reply_markup:{force_reply:true,selective:true}});
+      return bot(env,'sendMessage',{chat_id:admin,text:`Отмена подарка #${giftMatch[2]} · карточка ${callback.message.message_id}.\nУкажите причину отмены. Резерв будет возвращён клиенту.`,reply_markup:{force_reply:true,selective:true}});
     }
     const boxMatch=/^box:(del|rej):(\d{6})$/.exec(callback.data || '');
     if (boxMatch) {
@@ -524,7 +527,7 @@ export default {
     if (request.method==='OPTIONS') return new Response(null,{status:204,headers});
     try {
       requireConfig(env);
-      if(url.pathname==='/release' && request.method==='GET') { const backend=await sheet(env,'release_info',{});return json({worker:RELEASE,appsScript:backend.release,compatible:backend.release===RELEASE}); }
+      if(url.pathname==='/release' && request.method==='GET') { const backend=await sheet(env,'release_info',{});return json({worker:RELEASE,appsScript:backend.release,compatible:backend.release===RELEASE,starsPayments:STARS_PAYMENTS_RELEASE,starsBackend:backend.starsPayments}); }
       if (url.pathname==='/telegram/setup') {
         if (request.method!=='POST' || !equalHex(request.headers.get('X-Tinerex-Setup-Secret'),env.TELEGRAM_WEBHOOK_SECRET)) return bad('forbidden',403);
         const me=await bot(env,'getMe',{});
@@ -549,7 +552,7 @@ export default {
           return json({ok:true,botUsername:me.username,profileUpdated:true});
         }
         if (input.activate===true) {
-          const webhook=await bot(env,'setWebhook',{url:new URL('/telegram/webhook',request.url).href,secret_token:env.TELEGRAM_WEBHOOK_SECRET,allowed_updates:['message','callback_query'],drop_pending_updates:false});
+          const webhook=await bot(env,'setWebhook',{url:new URL('/telegram/webhook',request.url).href,secret_token:env.TELEGRAM_WEBHOOK_SECRET,allowed_updates:['message','callback_query','pre_checkout_query'],drop_pending_updates:false});
           return json({ok:Boolean(webhook),botUsername:me.username,webhookEnabled:true});
         }
         return json({ok:true,botUsername:me.username,webhookEnabled:false});
