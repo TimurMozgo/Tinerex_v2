@@ -1017,3 +1017,35 @@ body .box-reveal.is-gift .box-reveal-coin{width:184px;height:184px;border-radius
 body .box-reveal.is-gift .box-reveal-coin img{width:184px;height:184px;object-fit:contain;filter:drop-shadow(0 10px 24px #07132225)}
 body #box-progress{color:var(--soft-ink)}
 @media(max-width:350px){body .inventory-grid{gap:8px}body .inventory-card{padding:9px}body .inventory-card-actions button{font-size:11px}body .referral-badge{max-width:70px}}
+/* Maintenance gate: opaque full-screen view, never a blurred trading page. */
+body.maintenance-active{overflow:hidden;background:#071224}
+body.maintenance-active>:not(#maintenance-screen):not(script){display:none!important}
+.maintenance-screen[hidden]{display:none!important}
+.maintenance-screen{--maintenance-icon-fill:#124da2;position:fixed;z-index:1000;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:calc(40px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 40%,#0d367850,transparent 58%),#071224;color:#f5f8ff;text-align:center}
+.maintenance-brand{position:absolute;top:calc(44px + env(safe-area-inset-top));left:0;right:0;color:#f5f8ff;font:italic 900 36px/1 -apple-system,BlinkMacSystemFont,'Inter',sans-serif;letter-spacing:-1.8px}
+.maintenance-brand span{color:#1cafff}
+.maintenance-content{width:min(100%,360px);padding-top:64px}
+.maintenance-icon{display:grid;place-items:center;width:110px;height:110px;margin:0 auto 32px;border:1.5px solid #2eafff;border-radius:29px;background:linear-gradient(135deg,#2b99fa,#0751af 52%,#063973);box-shadow:0 0 48px #087bff24,inset 0 1px 0 #a9e5ff88;color:#fff}
+.maintenance-icon svg{width:65px;height:65px}
+body .maintenance-screen h1{margin:0;font-size:clamp(25px,7.3vw,31px);line-height:1.2;letter-spacing:-.8px;font-weight:850;color:inherit}
+body .maintenance-screen p{margin:20px auto 0;max-width:330px;color:#adbed8;font-size:16px;font-weight:500;line-height:1.65}
+.maintenance-dots{display:flex;justify-content:center;gap:10px;margin:31px 0 37px}
+.maintenance-dots i{display:block;width:8px;height:8px;border-radius:50%;background:#19a9ff;opacity:.25;animation:maintenance-dot 1.5s ease-in-out infinite}
+.maintenance-dots i:nth-child(2){animation-delay:.25s}.maintenance-dots i:nth-child(3){animation-delay:.5s}
+@keyframes maintenance-dot{0%,60%,100%{opacity:.25;transform:scale(.85)}25%{opacity:1;transform:scale(1.12)}}
+body .maintenance-screen button{display:block;width:100%;min-height:54px;padding:14px 16px;border:1px solid #258bc7;border-radius:17px;background:#10233e66;color:#f5f8ff;font-size:16px;font-weight:750;box-shadow:none}
+body .maintenance-screen button:focus-visible{outline:2px solid #3fbfff;outline-offset:4px}
+html[data-theme=light] .maintenance-screen{--maintenance-icon-fill:#1970c8;background:radial-gradient(ellipse at 50% 40%,#d4eaff,transparent 60%),#f3f6fb;color:#18283d}
+html[data-theme=light] .maintenance-brand{color:#18283d}
+html[data-theme=light] body .maintenance-screen p{color:#5d708c}
+html[data-theme=light] body .maintenance-screen button{background:#eaf2fe;color:#184f91;border-color:#aac9ed}
+body .maintenance-admin .section-heading{margin-bottom:12px;gap:14px;align-items:center}
+body .maintenance-admin h2{margin:0;font-size:19px}
+body .maintenance-switch{display:flex;align-items:center;flex:none;width:54px;height:31px;min-height:0;padding:3px;border:1px solid var(--edge);border-radius:99px;background:var(--account-button);box-shadow:none;transition:background .2s ease}
+.maintenance-switch span{display:block;width:23px;height:23px;border-radius:50%;background:#f8fbff;box-shadow:0 1px 4px #0002;transform:translateX(0);transition:transform .2s ease}
+body .maintenance-switch[aria-checked=true]{background:#2483df;border-color:#4ca2f4}
+.maintenance-switch[aria-checked=true] span{transform:translateX(23px)}
+.maintenance-switch:focus-visible{outline:2px solid #45afff;outline-offset:4px}
+@media(max-height:630px){.maintenance-brand{top:22px;font-size:28px}.maintenance-content{padding-top:42px}.maintenance-icon{width:80px;height:80px;margin-bottom:22px;border-radius:23px}.maintenance-icon svg{width:50px;height:50px}.maintenance-dots{margin:22px 0}}
+@keyframes maintenance-dot-soft{0%,60%,100%{opacity:.3}25%{opacity:.9}}
+@media(prefers-reduced-motion:reduce){.maintenance-dots i{animation-name:maintenance-dot-soft;animation-duration:1.8s;transform:none}.maintenance-switch,.maintenance-switch span{transition:none}}

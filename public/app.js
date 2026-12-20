@@ -1,7 +1,7 @@
 const tg = window.Telegram?.WebApp;
 const apiBase = (window.TINEREX_API_BASE || '').replace(/\/$/, '');
 const pagesMode = Boolean(apiBase);
-const APP_RELEASE = '20261220-auto1';
+const APP_RELEASE = '20261220-maintenance1';
 const localInitData = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('dev_init_data') : null;
 const $ = id => document.getElementById(id);
 const profileAvatar = $('avatar');
@@ -17,6 +17,7 @@ function telegramPhotoUrl(userId) {
   } catch { return ''; }
 }
 let state = null;
+let maintenanceActive = false;
 let asset = 'USDT';
 let quoteMode = 'uah';
 let starsQuoteMode = 'uah';
@@ -98,7 +99,7 @@ function setBoxRevealPrize(asset,giftId) { const image=$('box-reveal-coin-image'
 const prizeDate = value => { const date=new Date(value); if (!value || Number.isNaN(date.getTime())) return null; const parts=Object.fromEntries(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(date).map(part=>[part.type,part.value])); return `${parts.day}.${parts.month}.${parts.year} (${parts.hour}:${parts.minute})`; };
 function parseUah(raw) { const cleaned = raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,2})?$/.test(cleaned)) return null; const value = Number(cleaned.replace(',','.')); return Number.isFinite(value) && value > 0 && value <= 10000000 ? value : null; }
 function parseCoins(raw) { const cleaned=raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,8})?$/.test(cleaned)) return null; const value=Number(cleaned.replace(',','.')); return Number.isFinite(value) && value>0 && value<=10000000000 ? value : null; }
-function notice(message, error = false) { const el = $('notice'); el.textContent = message; el.classList.toggle('error', error); showOverlay(el); clearTimeout(el.noticeTimer); el.noticeTimer=setTimeout(()=>hideOverlay(el),4600); }
+function notice(message, error = false) { if(maintenanceActive)return; const el = $('notice'); el.textContent = message; el.classList.toggle('error', error); showOverlay(el); clearTimeout(el.noticeTimer); el.noticeTimer=setTimeout(()=>hideOverlay(el),4600); }
 function showOverlay(element) {
   clearTimeout(element.hideTimer);
   if (element.openFrame) cancelAnimationFrame(element.openFrame);
@@ -150,7 +151,9 @@ async function api(path, options = {}) {
   const { suppressWarning = false, ...requestOptions } = options;
   const response = await fetch(apiBase + '/api' + path, { ...requestOptions, headers: { 'X-Telegram-Init-Data': tg?.initData || localInitData || '', ...(requestOptions.headers || {}) } });
   const data = await response.json().catch(() => { throw Object.assign(new Error('Сервер вернул неполный ответ.'), { status: response.status }); });
-  if (!response.ok) throw Object.assign(new Error(data.error || 'Ошибка запроса'), { status: response.status });
+  if(data.code==='MAINTENANCE')setMaintenanceScreen(true);
+  if(path==='/maintenance'||path==='/session')setMaintenanceScreen(data.maintenance===true&&!data.allowed&&!data.isAdmin);
+  if (!response.ok) throw Object.assign(new Error(data.error || 'Ошибка запроса'), { status: response.status, code:data.code });
   if(data.release && data.release!==APP_RELEASE) throw new Error('Опубликовано обновление TinerEX. Закройте приложение и откройте заново.');
   if (data.warning && !suppressWarning) notice(data.warning, true);
   return data;
@@ -269,7 +272,7 @@ function showTab(name, { preview = false } = {}) {
 }
 function setupAdminSections() {
   const root = $('admin-tab');
-  const cards = [...root.children].filter(element => element.classList.contains('glass'));
+  const cards = [...root.children].filter(element => element.classList.contains('glass')&&!element.classList.contains('maintenance-admin'));
   const sections = cards.map(card => {
     const heading = card.querySelector('h2');
     const section = document.createElement('details');
@@ -288,6 +291,7 @@ function setupAdminSections() {
   });
   const anchor = root.querySelector('.page-title');
   for (const section of sections.filter(item => ['admin-orders-section','admin-case-withdrawals-section','admin-prizes-section'].includes(item.id)).reverse()) anchor.after(section);
+  anchor.after(root.querySelector('.maintenance-admin'));
 }
 function setupAssetPriceControls() {
   const card=document.createElement('div');
@@ -505,6 +509,7 @@ async function refresh(path = '/bootstrap', options) {
   if (nextState.caseDeferred && previousCase) nextState.case = previousCase;
   if (previousRates?.sellUsdUah > 0) { nextState.rates = previousRates; nextState.ratesDeferred = false; }
   state = nextState;
+  if(state.maintenance&&!state.isAdmin)return;
   state.orders=(state.orders || []).filter(order=>order.status!=='pending_payment' || !draftCancellations.has(state.user.tg_id,order.id));
   if(path==='/bootstrap') draftCancellations.flush(state.user.tg_id);
   if(path==='/bootstrap' && resumeCandidates===null) resumeCandidates=(state.orders || []).filter(order=>order.status==='pending_payment');
@@ -950,6 +955,7 @@ async function refreshAdmin() {
   if (pagesMode) {
     if($('admin-gift-orders').closest('details')?.open) refreshGiftAdmin().catch(error=>notice(error.message,true));
     const [settings,box]=await Promise.all([api('/admin/settings'),api('/admin/box')]);
+    renderMaintenanceAdmin(settings.maintenance===true);
     for (const [id,value] of [['admin-card',settings.card],['admin-rate',settings.usdUahRate],['admin-cashback',settings.cashbackPercent],...manualPriceAssets.map(asset=>[`admin-asset-price-${asset}`,settings.assetPrices?.[asset] || '']),...paidBoxIds.map(id=>[`admin-cost-${id}`,(box.costs?.[id] || 0)/10]),...prizeAssets.map(asset=>[`admin-min-${asset}`,box.minimums?.[asset] || ''])]) {
       const input=$(id);
       if (document.activeElement!==input && input.dataset.dirty!=='true') input.value=value;
@@ -1636,6 +1642,7 @@ async function openSession() {
   }
 }
 openSession().then(() => {
+  if(maintenanceActive)return;
   const splash = $('app-splash');
   const wait = Math.max(0, 1100 - (performance.now() - splashStartedAt));
   setTimeout(() => {
@@ -1653,13 +1660,43 @@ openSession().then(() => {
     }, 180);
   }, wait);
 }).catch(error => window.tinerexSplashError(error.message === 'Failed to fetch' ? 'Не удалось связаться с сервером. Проверьте интернет.' : error.message || 'Не удалось загрузить приложение.'));
-setInterval(() => { if (!document.hidden && state) { refresh().catch(() => {}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(() => {}); } }, 60000);
+setInterval(() => { if (!document.hidden && state && !maintenanceActive) { refresh().catch(() => {}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(() => {}); } }, 60000);
 document.addEventListener('visibilitychange',()=>{if (!document.hidden && state) { refresh().catch(()=>{}); if (!$('admin-tab').classList.contains('hidden') && !document.querySelector('.customer-profile[open]')) refreshAdmin().catch(()=>{}); }});
 
 
 setInterval(() => {
-  if (document.hidden || !state || ($('account-tab').classList.contains('hidden') && $('box-tab').classList.contains('hidden'))) return;
+  if (document.hidden || !state || maintenanceActive || ($('account-tab').classList.contains('hidden') && $('box-tab').classList.contains('hidden'))) return;
   refreshCase().catch(() => {});
 }, 15000);
 
 
+
+function setMaintenanceScreen(enabled) {
+  if(enabled&&state?.isAdmin)return;
+  if(!enabled&&maintenanceActive){location.reload();return;}
+  maintenanceActive=enabled;
+  $('maintenance-screen').hidden=!enabled;
+  document.body.classList.toggle('maintenance-active',enabled);
+  document.querySelector('main.shell').inert=enabled;
+  if(enabled){
+    document.activeElement?.blur?.();
+    for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+    document.body.classList.remove('app-loading');
+    $('maintenance-close').focus({preventScroll:true});
+  }
+}
+function renderMaintenanceAdmin(enabled) {
+  const button=$('admin-maintenance-toggle');button.setAttribute('aria-checked',String(enabled));
+  $('admin-maintenance-state').textContent=enabled?'Включены — доступ только у администраторов.':'Выключены — приложение доступно.';
+}
+$('admin-maintenance-toggle').addEventListener('click',async()=>{
+  if(!state?.isAdmin)return;
+  const button=$('admin-maintenance-toggle'),enabled=button.getAttribute('aria-checked')!=='true';button.disabled=true;
+  try{
+    const result=await api('/admin/maintenance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})});
+    renderMaintenanceAdmin(result.maintenance);notice(result.maintenance?'Технические работы включены. Доступ администраторов сохранён.':'Технические работы выключены.');
+  }catch(error){notice(error.message,true);refreshAdmin().catch(()=>{});}finally{button.disabled=false;}
+});
+$('maintenance-close').addEventListener('click',()=>{if(tg?.close)tg.close();else window.close();});
+setInterval(()=>{if(pagesMode&&!document.hidden&&state&&!state.isAdmin)api('/maintenance').catch(()=>{});},15000);
+document.addEventListener('visibilitychange',()=>{if(pagesMode&&!document.hidden&&state&&!state.isAdmin)api('/maintenance').catch(()=>{});});
