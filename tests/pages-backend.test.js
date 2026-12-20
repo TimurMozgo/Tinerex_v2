@@ -784,3 +784,18 @@ test('gift delivery sends no duplicate success notice and suppresses old queued 
   assert.equal(f.call('notify_claim',{}).data.items.length,0);assert.equal(outbox.rows[1][4],'suppressed');
   assert.equal(f.call('case_status',{userId:f.user.id}).data.history[0].status,'gift_delivered');
 });
+
+test('maintenance transaction guard blocks stale clients, permits both admins, and resumes on disable',()=>{
+  const f=inventoryFixture(20,0),{call,user,opening}=f;
+  assert.equal(call('maintenance_set',{adminId:user.id,enabled:true}).ok,false);
+  assert.equal(call('maintenance_set',{adminId:'6088315974',enabled:'true'}).ok,false);
+  assert.equal(call('maintenance_set',{adminId:'6088315974',enabled:true}).data.enabled,true);
+  assert.equal(call('settings',{}).data.maintenance,true);
+  for(const action of ['inventory_sell','inventory_withdraw'])assert.equal(call(action,{actorId:user.id,code:opening.id}).error,'MAINTENANCE');
+  assert.equal(call('case_open',{user,boxId:'daily',requestId:crypto.randomUUID(),roll:50}).error,'MAINTENANCE');
+  assert.equal(call('create',{user,requestId:crypto.randomUUID()}).error,'MAINTENANCE');
+  assert.equal(call('paid',{actorId:user.id,code:'123456'}).error,'MAINTENANCE');
+  for(const id of [6088315974,1246079025]){const admin={id,first_name:'Admin'};assert.equal(call('bootstrap',{user:admin}).ok,true);assert.equal(call('case_open',{user:admin,boxId:'daily',requestId:crypto.randomUUID(),roll:99,giftRoll:99,giftPick:0}).ok,true);}
+  assert.equal(call('maintenance_set',{adminId:'1246079025',enabled:false}).data.enabled,false);
+  assert.equal(call('inventory_sell',{actorId:user.id,code:opening.id}).ok,true);
+});
