@@ -882,14 +882,16 @@ function starsAutoAction_(action,p) {
   const sendSheet=pagesSheet_('TinerEX Отправки подарков',STARS_SEND_HEADERS),sendRows=pagesRows_(sendSheet,STARS_SEND_HEADERS.length),owners=operatorOwners_();
   // Single owner-authorized production smoke test. It never credits or spends
   // customer funds; the immutable request key prevents another test gift.
-  if(action==='stars_auto_owner_test') {
+  if(action==='stars_auto_owner_test'||action==='stars_auto_owner_inventory_test') {
     if(String(p.actorId)!=='6088315974')throw new Error('Нет доступа');
-    const sheet=pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),rows=pagesRows_(sheet,BOX_OPENINGS.length),key='owner-auto-gift-test-20261220';
+    const inventoryTest=action==='stars_auto_owner_inventory_test';
+    const sheet=pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),rows=pagesRows_(sheet,BOX_OPENINGS.length),key=inventoryTest?'owner-inventory-gift-test-20261220':'owner-auto-gift-test-20261220';
     const previous=rows.find(row=>row[2]===key);
     if(previous)return {already:true,code:String(previous[0]),status:previous[8]};
     const code=boxCode_(sheet,rows),now=new Date().toISOString();
-    sheet.appendRow([code,'6088315974',key,'daily','GIFT:heart',1000000,'owner_test',0,'gift_pending',now,0,0,'','','','',1,150,15,now]);
-    SpreadsheetApp.flush();return {already:false,code,status:'gift_pending'};
+    const status=inventoryTest?'gift_inventory':'gift_pending';
+    sheet.appendRow([code,'6088315974',key,'daily','GIFT:heart',1000000,'owner_test',0,status,now,0,0,'','','','',inventoryTest?0:1,150,15,inventoryTest?'':now]);
+    SpreadsheetApp.flush();return {already:false,code,status};
   }
   if(action==='stars_auto_queue') {
     const openings=pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length),items=[];
@@ -924,7 +926,7 @@ function starsAutoAction_(action,p) {
   if(action==='stars_auto_claim') {
     if(!/^[a-f0-9-]{36}$/.test(String(p.token))||p.telegramGiftId!==telegramId||p.stars!==stars)throw new Error('Подарок или цена изменились.');
     const unitCost=Number(pagesSettings_().GIFT_STAR_COST_UAH||'0.9');
-    const ownerTest=gift.row[2]==='owner-auto-gift-test-20261220'&&String(gift.row[1])==='6088315974'&&giftId==='heart'&&stars===15;
+    const ownerTest=['owner-auto-gift-test-20261220','owner-inventory-gift-test-20261220'].includes(gift.row[2])&&gift.row[6]==='owner_test'&&String(gift.row[1])==='6088315974'&&giftId==='heart'&&stars===15;
     if(!ownerTest&&(!Number.isFinite(unitCost)||unitCost<=0||Math.ceil(stars*unitCost*100)>Number(gift.row[10])))throw new Error('Расчётная закупка Stars превышает резерв.');
     const next=[String(p.code),'automatic',p.token,'sending',String(gift.row[1]),telegramId,stars,Number(gift.row[10]),Date.now(),new Date().toISOString(),'',0];
     record.sheet.getRange(position,1,1,STARS_SEND_HEADERS.length).setValues([next]);SpreadsheetApp.flush();
