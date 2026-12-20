@@ -758,3 +758,21 @@ test('production smoke gift is exactly one heart for the owner and touches no cu
   assert.equal(call('stars_auto_owner_test',{actorId:'6088315974'}).data.status,'gift_delivered');
   assert.equal(sheets.get('TinerEX Открытия бокса').rows.length,2);
 });
+
+test('owner inventory test grants one 15-Star heart without queuing or charging until client confirmation',()=>{
+  const {call,sheets}=backend(),actorId='6088315974';call('bootstrap',{user:{id:Number(actorId),first_name:'Owner'}});
+  const user=sheets.get('TinerEX Пользователи').rows[1];user[5]=123;user[12]=7;
+  const before=call('case_status',{userId:actorId}).data;
+  assert.equal(call('stars_auto_owner_inventory_test',{actorId:'1246079025'}).ok,false);
+  const gift=call('stars_auto_owner_inventory_test',{actorId}).data;assert.equal(gift.status,'gift_inventory');
+  assert.equal(call('stars_auto_owner_inventory_test',{actorId}).data.code,gift.code);
+  assert.equal(call('stars_auto_queue',{}).data.items.length,0);
+  assert.equal(call('notify_claim',{}).data.items.length,0);
+  const status=call('case_status',{userId:actorId}).data;
+  assert.equal(status.inventory.length,1);assert.equal(status.inventory[0].gift_stars,15);assert.equal(status.florcoin_balance_tenths,before.florcoin_balance_tenths);assert.equal(user[12],7);
+  call('inventory_withdraw',{actorId,code:gift.code});
+  assert.equal(call('stars_auto_queue',{}).data.items.length,1);
+  const info=call('stars_auto_info',{actorId,code:gift.code}).data;
+  assert.equal(call('stars_auto_claim',{actorId,code:gift.code,token:crypto.randomUUID(),stars:15,telegramGiftId:info.telegram_gift_id}).data.canSend,true);
+  assert.equal(user[12],7);
+});
