@@ -1,3 +1,4 @@
+import {maintenanceEnabled,maintenanceError,setMaintenance} from './maintenance.js';
 import {sendAutomaticGift,runAutomaticGifts} from './automatic-gifts.js';
 import {RELEASE} from './release.js';
 import {starsWalletWebhook,STARS_PAYMENTS_RELEASE} from './stars-wallet.js';
@@ -55,7 +56,7 @@ async function sheet(env,action,payload) {
   const response=await fetch(env.APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({signed,signature}),redirect:'follow',signal:AbortSignal.timeout(action==='stars_topup_check'?6000:25000)});
   if (!response.ok) throw new Error('Google Таблица временно недоступна.');
   const result=await response.json();
-  if (!result.ok) throw new Error(result.error || 'Не удалось записать данные в таблицу.');
+  if (!result.ok) {if(result.error==='MAINTENANCE')throw maintenanceError();throw new Error(result.error || 'Не удалось записать данные в таблицу.');}
   return result.data;
 }
 async function bot(env,method,body) {
@@ -198,10 +199,14 @@ function appShell(identity,env,data,sessionDeferred=false) {
 }
 async function webApi(request,env,path,ctx) {
   const identity=await telegramUser(request,env);
+  const isAdmin=adminIds(env).has(String(identity.user.id));
+  const maintenance=(!isAdmin || path==='/api/maintenance')?await maintenanceEnabled(env):false;
+  if(path==='/api/maintenance' && request.method==='GET')return {maintenance,allowed:isAdmin};
+  if(maintenance&&!isAdmin&&path!=='/api/session')throw maintenanceError();
   const url=new URL(request.url);
   if (path==='/api/session' && request.method==='GET') {
     const user=identity.user;
-    return appShell(identity,env,{user:{tg_id:String(user.id),first_name:String(user.first_name || ''),username:String(user.username || ''),florcoin_balance_tenths:0,bonus_opens:0}},true);
+    return {...appShell(identity,env,{user:{tg_id:String(user.id),first_name:String(user.first_name || ''),username:String(user.username || ''),florcoin_balance_tenths:0,bonus_opens:0}},true),maintenance};
   }
   if (path==='/api/bootstrap') {
     const data=await sheet(env,'bootstrap',identity);
@@ -230,9 +235,13 @@ async function webApi(request,env,path,ctx) {
   if (path.startsWith('/api/admin/')) {
     if (!adminIds(env).has(String(identity.user.id))) throw new Error('Нет доступа к админке.');
     if (path.startsWith('/api/admin/broadcast')) return broadcastApi(request,env,identity,path,{sheet,bot,isImage});
+    if(path==='/api/admin/maintenance' && request.method==='POST') {
+      const input=await request.json();
+      return setMaintenance(env,identity.user.id,input.enabled,sheet);
+    }
     if (path==='/api/admin/settings' && request.method==='GET') {
       const settings=await sheet(env,'settings',{});
-      return {card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices};
+      return {maintenance:settings.maintenance===true,card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices};
     }
     const operationPath=/^\/api\/admin\/operations\/(order|gift)\/(\d{6})\/(claim|release)$/.exec(path);
     if(operationPath && request.method==='POST') return sheet(env,'operator_'+operationPath[3],{adminId:identity.user.id,kind:operationPath[1],code:operationPath[2]});
@@ -528,7 +537,7 @@ export default {
     if (request.method==='OPTIONS') return new Response(null,{status:204,headers});
     try {
       requireConfig(env);
-      if(url.pathname==='/release' && request.method==='GET') { const backend=await sheet(env,'release_info',{});return json({worker:RELEASE,appsScript:backend.release,compatible:backend.release===RELEASE,starsPayments:STARS_PAYMENTS_RELEASE,starsBackend:backend.starsPayments}); }
+      if(url.pathname==='/release' && request.method==='GET') { const backend=await sheet(env,'release_info',{});return json({worker:RELEASE,appsScript:backend.release,compatible:backend.release===RELEASE,maintenance:await maintenanceEnabled(env),starsPayments:STARS_PAYMENTS_RELEASE,starsBackend:backend.starsPayments}); }
       if (url.pathname==='/telegram/setup') {
         if (request.method!=='POST' || !equalHex(request.headers.get('X-Tinerex-Setup-Secret'),env.TELEGRAM_WEBHOOK_SECRET)) return bad('forbidden',403);
         const me=await bot(env,'getMe',{});
@@ -578,7 +587,8 @@ export default {
       return json({...result,release:RELEASE},200,headers);
     } catch(error) {
       const message=String(error.message || 'Ошибка сервера');
-      const status=/подпись|Авторизация|Откройте приложение|Профиль Telegram/.test(message)?401:/Нет доступа/.test(message)?403:/Google Таблица|Telegram |Сервер ещё|Курс этого актива/.test(message)?503:400;
+      if(error.code==='MAINTENANCE')return json({error:message,code:'MAINTENANCE',maintenance:true,release:RELEASE},503,headers);
+      const status=error.status===503?503:/подпись|Авторизация|Откройте приложение|Профиль Telegram/.test(message)?401:/Нет доступа/.test(message)?403:/Google Таблица|Telegram |Сервер ещё|Курс этого актива/.test(message)?503:400;
       if (url.pathname==='/api/bootstrap') console.warn('bootstrap failed',status,message.slice(0,160));
       return bad(message,status,headers);
     }

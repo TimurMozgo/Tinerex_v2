@@ -1,1 +1,1 @@
-export const RELEASE='20261220-auto1';
+export const RELEASE='20261220-maintenance1';
