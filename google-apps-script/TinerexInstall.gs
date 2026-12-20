@@ -694,8 +694,8 @@ function notifyRecover_(sheet,rows) {
     const name=SURPRISE_GIFTS[String(row[4]).slice(5)],code=String(row[0]),key='gift:'+code+':'+row[8];
     if(row[8]==='gift_pending') {
       enqueue(key,row[1],'sendMessage',{text:`🎁 Отправляем подарок «${name}» в Telegram. Если отправка задержится, подарок останется в очереди — повторно запрашивать вывод не нужно.`});
-    } else if(['gift_delivered','gift_rejected'].includes(row[8])) {
-      const text=row[8]==='gift_delivered'?`🎁 Подарок «${name}» #${code} отправлен. Спасибо за покупки в TinerEX!`:`Подарок #${code} отменён. Причина: ${String(row[15] || '').replace(/^'/,'')}. Бонусные накопления сохранены.`;
+    } else if(row[8]==='gift_rejected') {
+      const text=`Подарок #${code} отменён. Причина: ${String(row[15] || '').replace(/^'/,'')}. Бонусные накопления сохранены.`;
       for(const chat of new Set([String(row[1]),...PAGES_ADMINS])) enqueue(key,chat,'sendMessage',{text});
     }
     openings.getRange(i+2,17).setValue(0);
@@ -709,6 +709,9 @@ function notifyAction_(action,p) {
       const items=[];
       for(let i=0;i<rows.length && items.length<10;i++) {
         const row=rows[i];
+        if(/^gift:\d{6}:gift_delivered:/.test(String(row[0])) && ['pending','sending'].includes(row[4])) {
+          sheet.getRange(i+2,5,1,4).setValues([['suppressed',0,'',0]]);continue;
+        }
         if(!['pending','sending'].includes(row[4]) || Number(row[5])>now || (row[4]==='sending' && Number(row[7])>now)) continue;
         const lease=Utilities.getUuid();row[4]='sending';row[6]=lease;row[7]=now+120000;row[8]=Number(row[8]||0)+1;
         sheet.getRange(i+2,5,1,5).setValues([row.slice(4,9)]);
