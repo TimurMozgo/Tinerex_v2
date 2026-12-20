@@ -1,4 +1,4 @@
-export const STARS_PAYMENTS_RELEASE='20261220-stars1';
+export const STARS_PAYMENTS_RELEASE='20261220-auto1';
 export const TOPUP_OWNER='6088315974';
 const privateMessage=m=>m?.from && String(m.chat?.id)===String(m.from.id);
 const admins=env=>new Set(String(env.ADMIN_IDS||'').split(',').map(x=>x.trim()));

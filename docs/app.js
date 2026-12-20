@@ -1,7 +1,7 @@
 const tg = window.Telegram?.WebApp;
 const apiBase = (window.TINEREX_API_BASE || '').replace(/\/$/, '');
 const pagesMode = Boolean(apiBase);
-const APP_RELEASE = '20261220-stars1';
+const APP_RELEASE = '20261220-auto1';
 const localInitData = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('dev_init_data') : null;
 const $ = id => document.getElementById(id);
 const profileAvatar = $('avatar');
@@ -693,7 +693,7 @@ function renderCase(data) {
   const host = $('box-history'); host.replaceChildren();
   $('box-history-title').textContent = `История моих выигрышей (${data.history.length})`;
   if (!data.history.length) { host.textContent = 'Выигрышей пока нет'; return; }
-  for (const item of data.history) { const row = document.createElement('div'); row.className = 'history-item'; row.textContent = `${prizeDate(item.created_at) || `#${item.id}`} · ${(item.box_id === 'spark' && ['free','referral'].includes(item.payment_method) ? 'Сияние' : boxNames[item.box_id] || 'Сияние')} · ${item.gift_id?item.gift_name:prizeAmount(item.prize_amount)+' '+item.prize_asset} · ${item.status === 'gift_inventory' ? 'В инвентаре' : item.status === 'gift_sold' ? 'Продан за Tinerex' : item.status === 'gift_pending' ? 'Вывод на рассмотрении' : item.status === 'gift_delivered' ? 'Подарок отправлен' : item.status === 'gift_rejected' ? 'Подарок отменён' : item.status === 'credited' ? 'На балансе' : item.status === 'delivered' ? 'Отправлено' : item.payout_address ? 'Ожидает выдачи' : 'Укажите адрес'}`; if (!item.payout_address && item.status === 'pending') { row.classList.add('actionable'); row.tabIndex=0; row.setAttribute('role','button'); const openWallet=()=>{boxOpening=item; $('box-prize').textContent=`Вы получили ${prizeAmount(item.prize_amount)} ${item.prize_asset}`; $('box-recipient-note').textContent=`Адрес будет закреплён за выигрышем #${item.id}.`; $('box-reveal-prize').textContent=`${prizeAmount(item.prize_amount)} ${item.prize_asset}`; setBoxRevealPrize(item.prize_asset); $('box-credited').classList.add('hidden'); $('box-legacy-claim').classList.remove('hidden'); $('box-reveal').classList.remove('hidden'); $('box-frame').src='about:blank'; showOverlay($('box-result')); showOverlay($('box-player'));}; row.addEventListener('click',openWallet); row.addEventListener('keydown',event=>{if(event.key==='Enter')openWallet();}); } host.append(row); }
+  for (const item of data.history) { const row = document.createElement('div'); row.className = 'history-item'; row.textContent = `${prizeDate(item.created_at) || `#${item.id}`} · ${(item.box_id === 'spark' && ['free','referral'].includes(item.payment_method) ? 'Сияние' : boxNames[item.box_id] || 'Сияние')} · ${item.gift_id?item.gift_name:prizeAmount(item.prize_amount)+' '+item.prize_asset} · ${item.status === 'gift_inventory' ? 'В инвентаре' : item.status === 'gift_sold' ? 'Продан за Tinerex' : item.status === 'gift_pending' ? 'Подарок отправляется' : item.status === 'gift_delivered' ? 'Подарок отправлен' : item.status === 'gift_rejected' ? 'Подарок отменён' : item.status === 'credited' ? 'На балансе' : item.status === 'delivered' ? 'Отправлено' : item.payout_address ? 'Ожидает выдачи' : 'Укажите адрес'}`; if (!item.payout_address && item.status === 'pending') { row.classList.add('actionable'); row.tabIndex=0; row.setAttribute('role','button'); const openWallet=()=>{boxOpening=item; $('box-prize').textContent=`Вы получили ${prizeAmount(item.prize_amount)} ${item.prize_asset}`; $('box-recipient-note').textContent=`Адрес будет закреплён за выигрышем #${item.id}.`; $('box-reveal-prize').textContent=`${prizeAmount(item.prize_amount)} ${item.prize_asset}`; setBoxRevealPrize(item.prize_asset); $('box-credited').classList.add('hidden'); $('box-legacy-claim').classList.remove('hidden'); $('box-reveal').classList.remove('hidden'); $('box-frame').src='about:blank'; showOverlay($('box-result')); showOverlay($('box-player'));}; row.addEventListener('click',openWallet); row.addEventListener('keydown',event=>{if(event.key==='Enter')openWallet();}); } host.append(row); }
 }
 function updateDailyCountdown() {
   if (selectedBoxId !== 'daily' || !state?.case) return;
@@ -757,7 +757,7 @@ function renderInventory(data) {
       card.classList.add('is-pending');
       const status=document.createElement('div');status.className='inventory-pending';status.setAttribute('role','status');
       const spinner=document.createElement('span');spinner.className='inventory-spinner';spinner.setAttribute('aria-hidden','true');
-      const label=document.createElement('strong');label.textContent='Вывод на рассмотрении';
+      const label=document.createElement('strong');label.textContent='Подарок отправляется';
       status.append(spinner,label);card.append(status);
     } else {
       const actions=document.createElement('div');actions.className='inventory-card-actions';
@@ -801,7 +801,7 @@ $('inventory-action-confirm').addEventListener('click',async()=>{
     state.case=result.status;renderCase(result.status);
     if(state.user)state.user.florcoin_balance_tenths=result.status.florcoin_balance_tenths;
     inventoryBusy=false;closeInventoryAction();
-    notice(choice.action==='sell'?`+${fmtTinerex(result.opening.sell_tinerex_tenths/10)} Tinerex на балансе`:'Заявка на вывод подарка отправлена.');
+    notice(choice.action==='sell'?`+${fmtTinerex(result.opening.sell_tinerex_tenths/10)} Tinerex на балансе`:'Отправляем подарок в Telegram. Повторно запрашивать вывод не нужно.');
   } catch(error) {
     $('inventory-action-error').textContent=error.message;$('inventory-action-error').hidden=false;
     const previous=caseRefreshPromise;

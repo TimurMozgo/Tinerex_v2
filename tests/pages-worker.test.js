@@ -53,7 +53,8 @@ test('gift opening never notifies admins; inventory actions use only the authent
     const denied=await worker.fetch(request('/api/inventory/123456/sell',{method:'POST',init:''}),env);
     assert.notEqual(denied.status,200);assert.equal(calls.length,0);
     const withdrawn=await worker.fetch(request('/api/inventory/123456/withdraw',{method:'POST'}),env);
-    assert.equal(withdrawn.status,200);assert.deepEqual(calls.map(item=>item.action),['inventory_withdraw','notify_claim']);
+    assert.equal(withdrawn.status,200);assert.deepEqual(calls.map(item=>item.action),['inventory_withdraw','stars_auto_info']);
+    assert.deepEqual(calls[1].payload,{code:'123456',actorId:'123456789'});
   } finally {globalThis.fetch=originalFetch;}
 });
 

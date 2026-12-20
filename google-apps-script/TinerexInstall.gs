@@ -74,7 +74,7 @@ const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Со
 const PAGES_ORDERS = ['Код','Request ID','Telegram ID','Username','Имя','Товар','Сеть','Сумма UAH','Количество','Получатель','Карта','Статус','Telegram file_id чека','Причина отказа','Создан UTC','Обновлен UTC','Кешбэк Tinerex (десятые)','Кешбэк начислен','Награда показана','Уведомление решения ожидает'];
 const PAGES_EVENTS = ['Время UTC','Код','Действие','Telegram ID','Описание'];
 const PAGES_ADMINS = ['6088315974','1246079025'];
-const APP_RELEASE = '20261220-stars1';
+const APP_RELEASE = '20261220-auto1';
 
 function pagesVerify_(request) {
   const secret = PropertiesService.getScriptProperties().getProperty('TINEREX_SECRET');
@@ -335,7 +335,7 @@ function inventoryAction_(action,p) {
     if(index<0) throw new Error('Подарок не найден.');
     const row=rows[index],target=action==='inventory_sell'?'gift_sold':action==='inventory_withdraw'?'gift_pending':'';
     if(!target) throw new Error('Неизвестное действие.');
-    if(row[8]===target) {giftBalance_(p.actorId,null,rows);return {already:true,opening:boxOpening_(row),status:boxStatus_(p.actorId)};}
+    if(row[8]===target || (action==='inventory_withdraw'&&row[8]==='gift_delivered')) {giftBalance_(p.actorId,null,rows);return {already:true,opening:boxOpening_(row),status:boxStatus_(p.actorId)};}
     if(row[8]!=='gift_inventory') throw new Error('Этот подарок уже продан или передан на вывод.');
     const giftId=String(row[4]).slice(5);
     if(Number(row[17])!==GIFT_STARS[giftId]*10 || !(Number(row[17])>0)) throw new Error('Не удалось определить стоимость подарка.');
@@ -415,7 +415,7 @@ function boxStatus_(id,settings=boxSettings_()) {
 }
 
 function pagesAction_(action,p) {
-  if(action==='release_info') return {release:APP_RELEASE,starsPayments:'20261220-stars1'};
+  if(action==='release_info') return {release:APP_RELEASE,starsPayments:'20261220-auto1'};
   if(action.indexOf('stars_')===0) return starsAction_(action,p);
   if(action.indexOf('operator_')===0) return operatorAction_(action,p);
   if(action.indexOf('notify_')===0) return notifyAction_(action,p);
@@ -669,6 +669,11 @@ function notifyRecover_(sheet,rows) {
     const row=[id,String(chat),method,JSON.stringify({...body,chat_id:String(chat)}),'pending',0,'',0,0];
     sheet.appendRow(row);rows.push(row);known.add(id);
   };
+  const sends=pagesRows_(pagesSheet_('TinerEX Отправки подарков',STARS_SEND_HEADERS),STARS_SEND_HEADERS.length);
+  for(const row of sends) if(row[1]==='automatic' && ['waiting','failed','uncertain'].includes(row[3])) {
+    const message='Автовывод подарка #'+row[0]+': '+(row[3]==='waiting'?'ожидает отправки':row[3]==='uncertain'?'результат требует проверки — НЕ отправляйте повторно':'Telegram отклонил отправку')+'. '+String(row[10]||'').replace(/^'/,'');
+    for(const admin of PAGES_ADMINS)enqueue('gift-auto:'+row[0]+':'+row[3],admin,'sendMessage',{text:message});
+  }
   const orders=pagesOrderSheet_(),orderRows=pagesRows_(orders,PAGES_ORDERS.length);
   for(let i=0;i<orderRows.length;i++) {
     const row=orderRows[i];if(Number(row[19])!==1) continue;
@@ -688,7 +693,7 @@ function notifyRecover_(sheet,rows) {
     const row=openingRows[i];if(Number(row[16])!==1 || String(row[4]).indexOf('GIFT:')!==0) continue;
     const name=SURPRISE_GIFTS[String(row[4]).slice(5)],code=String(row[0]),key='gift:'+code+':'+row[8];
     if(row[8]==='gift_pending') {
-      for(const admin of PAGES_ADMINS) enqueue(key,admin,'sendMessage',{text:`🎁 Подарок #${code}\nКлиент Telegram ID: ${row[1]}\nОтправить: ${name}\nРезерв: ${(Number(row[10])/100).toFixed(2)} UAH. Проверьте полную стоимость до отправки.`,reply_markup:{inline_keyboard:[[{text:'Взять в работу',callback_data:'take:g:'+code}]]}});
+      enqueue(key,row[1],'sendMessage',{text:`🎁 Отправляем подарок «${name}» в Telegram. Если отправка задержится, подарок останется в очереди — повторно запрашивать вывод не нужно.`});
     } else if(['gift_delivered','gift_rejected'].includes(row[8])) {
       const text=row[8]==='gift_delivered'?`🎁 Подарок «${name}» #${code} отправлен. Спасибо за покупки в TinerEX!`:`Подарок #${code} отменён. Причина: ${String(row[15] || '').replace(/^'/,'')}. Бонусные накопления сохранены.`;
       for(const chat of new Set([String(row[1]),...PAGES_ADMINS])) enqueue(key,chat,'sendMessage',{text});
@@ -859,7 +864,7 @@ function caseReminderAction_(action,p) {
 const TELEGRAM_GIFT_IDS={"rocket":"5170564780938756245","cake":"5170144170496491616","champagne":"6028601630662853006","bear":"5170233102089322756","diamond":"5170521118301225164","heart":"5170145012310081615","ring":"5170690322832818290","rose":"5168103777563050263","giftbox":"5170250947678437525","bouquet":"5170314324215857265","cup":"5168043875654172773"};
 
 const STARS_TOPUP_HEADERS=['ID','Владелец','Payload','Stars','Создан UTC ms','Статус','Precheckout ID','Telegram charge ID','Оплачен UTC'];
-const STARS_SEND_HEADERS=['Код','Администратор','Токен','Статус','Telegram ID','Gift ID','Stars','Учтено по тарифу коп.','Создан UTC ms','Обновлен UTC','Ошибка'];
+const STARS_SEND_HEADERS=['Код','Администратор','Токен','Статус','Telegram ID','Gift ID','Stars','Учтено по тарифу коп.','Создан UTC ms','Обновлен UTC','Ошибка','Повтор после UTC ms'];
 function starsGiftRow_(code) {
   const sheet=pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),rows=pagesRows_(sheet,BOX_OPENINGS.length),index=rows.findIndex(r=>String(r[0])===String(code)&&String(r[4]).indexOf('GIFT:')===0);
   if(index<0) throw new Error('Подарок не найден.');
@@ -871,6 +876,61 @@ function starsSendRecord_(code) {
 }
 function starsGiftBusy_(code) {
   return ['sending','uncertain','sent'].includes(starsSendRecord_(code).row?.[3]);
+}
+// Signed Worker actions only; the caller holds the shared script lock.
+function starsAutoAction_(action,p) {
+  const sendSheet=pagesSheet_('TinerEX Отправки подарков',STARS_SEND_HEADERS),sendRows=pagesRows_(sendSheet,STARS_SEND_HEADERS.length),owners=operatorOwners_();
+  // Single owner-authorized production smoke test. It never credits or spends
+  // customer funds; the immutable request key prevents another test gift.
+  if(action==='stars_auto_owner_test') {
+    if(String(p.actorId)!=='6088315974')throw new Error('Нет доступа');
+    const sheet=pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),rows=pagesRows_(sheet,BOX_OPENINGS.length),key='owner-auto-gift-test-20261220';
+    const previous=rows.find(row=>row[2]===key);
+    if(previous)return {already:true,code:String(previous[0]),status:previous[8]};
+    const code=boxCode_(sheet,rows),now=new Date().toISOString();
+    sheet.appendRow([code,'6088315974',key,'daily','GIFT:heart',1000000,'owner_test',0,'gift_pending',now,0,0,'','','','',1,150,15,now]);
+    SpreadsheetApp.flush();return {already:false,code,status:'gift_pending'};
+  }
+  if(action==='stars_auto_queue') {
+    const openings=pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length),items=[];
+    for(const row of openings) {
+      if(row[8]!=='gift_pending'||!row[19]||owners['gift:'+row[0]])continue;
+      const record=sendRows.find(r=>String(r[0])===String(row[0]));
+      if(record && record[1]!=='automatic')continue;
+      if(record?.[3]==='sending' && Date.now()-Number(record[8])>120000) {
+        record[3]='uncertain';record[10]='Обработка прервана после разрешения отправки. Проверьте получение и историю Stars; повтор заблокирован.';
+        sendSheet.getRange(sendRows.indexOf(record)+2,1,1,STARS_SEND_HEADERS.length).setValues([record]);continue;
+      }
+      if(record && !['waiting','sent'].includes(record[3]))continue;
+      if(Number(record?.[11]||0)>Date.now())continue;
+      items.push({code:String(row[0]),actorId:String(row[1])});if(items.length>=5)break;
+    }
+    return {items};
+  }
+  if(!/^\d{6}$/.test(String(p.code)))throw new Error('Подарок не найден.');
+  const gift=starsGiftRow_(p.code),record=starsSendRecord_(p.code),row=record.row;
+  if(p.actorId && String(p.actorId)!==String(gift.row[1]))throw new Error('Нет доступа');
+  if(row?.[1]==='automatic' && row[3]==='sent')return {canSend:false,state:'sent',token:row[2]};
+  if(gift.row[8]!=='gift_pending'||!gift.row[19]||owners['gift:'+p.code]||(row&&row[1]!=='automatic'))return {canSend:false,state:'blocked'};
+  if(row && row[3]!=='waiting')return {canSend:false,state:row[3]};
+  const giftId=String(gift.row[4]).slice(5),stars=GIFT_STARS[giftId],telegramId=TELEGRAM_GIFT_IDS[giftId];
+  if(!telegramId||!stars||Number(gift.row[18])!==stars)throw new Error('Неверная стоимость подарка.');
+  if(action==='stars_auto_info')return {ready:true,user_id:String(gift.row[1]),name:SURPRISE_GIFTS[giftId],stars,telegram_gift_id:telegramId};
+  const position=record.index<0?record.sheet.getLastRow()+1:record.index+2;
+  if(action==='stars_auto_defer') {
+    const next=[String(p.code),'automatic','','waiting',String(gift.row[1]),telegramId,stars,Number(gift.row[10]),Date.now(),new Date().toISOString(),safeCell_(String(p.error||'Недостаточно Stars.').slice(0,180)),Date.now()+120000];
+    record.sheet.getRange(position,1,1,STARS_SEND_HEADERS.length).setValues([next]);return {waiting:true};
+  }
+  if(action==='stars_auto_claim') {
+    if(!/^[a-f0-9-]{36}$/.test(String(p.token))||p.telegramGiftId!==telegramId||p.stars!==stars)throw new Error('Подарок или цена изменились.');
+    const unitCost=Number(pagesSettings_().GIFT_STAR_COST_UAH||'0.9');
+    const ownerTest=gift.row[2]==='owner-auto-gift-test-20261220'&&String(gift.row[1])==='6088315974'&&giftId==='heart'&&stars===15;
+    if(!ownerTest&&(!Number.isFinite(unitCost)||unitCost<=0||Math.ceil(stars*unitCost*100)>Number(gift.row[10])))throw new Error('Расчётная закупка Stars превышает резерв.');
+    const next=[String(p.code),'automatic',p.token,'sending',String(gift.row[1]),telegramId,stars,Number(gift.row[10]),Date.now(),new Date().toISOString(),'',0];
+    record.sheet.getRange(position,1,1,STARS_SEND_HEADERS.length).setValues([next]);SpreadsheetApp.flush();
+    return {canSend:true,user_id:next[4],telegram_gift_id:next[5],stars};
+  }
+  throw new Error('Неизвестное действие автовывода.');
 }
 function starsAction_(action,p) {
   return pagesLock_(()=>{
@@ -902,9 +962,12 @@ function starsAction_(action,p) {
       if(String(p.actorId)!=='6088315974'||!/^\d+(?:\.\d{1,4})?$/.test(String(p.value))||!(Number(p.value)>0)||Number(p.value)>10000)throw new Error('Укажите стоимость одной Stars в UAH, например /gift_rate 0.9');
       boxSettingWrite_('GIFT_STAR_COST_UAH',String(p.value));return {value:Number(p.value)};
     }
-    if(!PAGES_ADMINS.includes(String(p.adminId))||!/^\d{6}$/.test(String(p.code)))throw new Error('Нет доступа');
+    const automatic=action==='stars_auto_settle';
+    if(action.indexOf('stars_auto_')===0 && !automatic)return starsAutoAction_(action,p);
+    if(automatic){action='stars_gift_settle';p={...p,adminId:'automatic'};}
+    if((!automatic&&!PAGES_ADMINS.includes(String(p.adminId)))||!/^\d{6}$/.test(String(p.code)))throw new Error('Нет доступа');
     const gift=starsGiftRow_(p.code),record=starsSendRecord_(p.code);
-    operatorRequire_('gift',p.code,p.adminId);
+    if(!automatic)operatorRequire_('gift',p.code,p.adminId);
     const giftId=String(gift.row[4]).slice(5),stars=GIFT_STARS[giftId],telegramId=TELEGRAM_GIFT_IDS[giftId];
     if(action==='stars_gift_info'||action==='stars_gift_prepare') {
       if(gift.row[8]!=='gift_pending'||starsGiftBusy_(p.code))throw new Error('Подарок уже отправляется, отправлен или требует проверки.');
@@ -913,7 +976,7 @@ function starsAction_(action,p) {
       if(!/^[a-f0-9-]{36}$/.test(String(p.token))||p.telegramGiftId!==telegramId||p.stars!==stars)throw new Error('Подарок или его цена изменились.');
       const settings=pagesSettings_(),unitCost=Number(settings.GIFT_STAR_COST_UAH||'0.9');
       if(!Number.isFinite(unitCost)||unitCost<=0||Math.ceil(stars*unitCost*100)>Number(gift.row[10]))throw new Error('Расчётная закупка Stars превышает резерв. Проверьте общую настройку стоимости Stars.');
-      const next=[String(p.code),String(p.adminId),p.token,'prepared',String(gift.row[1]),telegramId,stars,Number(gift.row[10]),Date.now(),new Date().toISOString(),''];
+      const next=[String(p.code),String(p.adminId),p.token,'prepared',String(gift.row[1]),telegramId,stars,Number(gift.row[10]),Date.now(),new Date().toISOString(),'',0];
       record.sheet.getRange(record.index<0?record.sheet.getLastRow()+1:record.index+2,1,1,STARS_SEND_HEADERS.length).setValues([next]);return {cost_kopecks:next[7]};
     }
     const row=record.row;
@@ -930,10 +993,10 @@ function starsAction_(action,p) {
       return {canSend:true,user_id:row[4],telegram_gift_id:row[5],stars:Number(row[6])};
     }
     if(action==='stars_gift_settle') {
-      if(!['sent','failed','uncertain'].includes(p.outcome))throw new Error('Неверный результат.');
+      if(!['sent','failed','uncertain',...(automatic?['waiting']:[])].includes(p.outcome))throw new Error('Неверный результат.');
       if(row[3]==='sent'&&p.outcome!=='sent')throw new Error('Подарок уже отправлен.');
       if(row[3]!=='sending'&&!(row[3]==='sent'&&p.outcome==='sent'))throw new Error('Отправка уже обработана или требует проверки.');
-      row[3]=p.outcome;row[9]=new Date().toISOString();row[10]=safeCell_(String(p.error||'').slice(0,180));
+      row[3]=p.outcome;row[9]=new Date().toISOString();row[10]=safeCell_(String(p.error||'').slice(0,180));row[11]=p.outcome==='waiting'?Date.now()+120000:0;
       record.sheet.getRange(record.index+2,1,1,STARS_SEND_HEADERS.length).setValues([row]);SpreadsheetApp.flush();
       if(p.outcome==='sent') {
         if(gift.row[8]!=='gift_pending'&&gift.row[8]!=='gift_delivered')throw new Error('Нужно проверить учёт отправленного подарка.');

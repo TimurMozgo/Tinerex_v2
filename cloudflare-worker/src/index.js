@@ -1,3 +1,4 @@
+import {sendAutomaticGift,runAutomaticGifts} from './automatic-gifts.js';
 import {RELEASE} from './release.js';
 import {starsWalletWebhook,STARS_PAYMENTS_RELEASE} from './stars-wallet.js';
 import {runNotifications} from './notifications.js';
@@ -313,7 +314,7 @@ async function webApi(request,env,path,ctx) {
   if(inventoryPath && request.method==='POST') {
     const result=await sheet(env,'inventory_'+inventoryPath[2],{actorId:identity.user.id,code:inventoryPath[1]});
     if(inventoryPath[2]==='withdraw') {
-      const task=runGiftNotifications(env,{sheet,bot},result.opening.id).catch(()=>{});
+      const task=sendAutomaticGift(env,{sheet,bot},result.opening.id,String(identity.user.id)).catch(()=>{});
       if(ctx?.waitUntil) ctx.waitUntil(task);else await task;
     }
     return result;
@@ -518,8 +519,8 @@ async function webhook(update,env) {
 
 export default {
   async scheduled(event,env,ctx) {
-    ctx.waitUntil(Promise.allSettled([runBroadcast(env,sheet),runCaseReminders(env,sheet),runNotifications(env,{sheet,bot})]).then(results=>{
-      results.forEach((result,index)=>{ if(result.status==='rejected') console.warn(['broadcast scheduler failed','case reminder scheduler failed','notification scheduler failed'][index]); });
+    ctx.waitUntil(Promise.allSettled([runBroadcast(env,sheet),runCaseReminders(env,sheet),runNotifications(env,{sheet,bot}),runAutomaticGifts(env,{sheet,bot})]).then(results=>{
+      results.forEach((result,index)=>{ if(result.status==='rejected') console.warn(['broadcast scheduler failed','case reminder scheduler failed','notification scheduler failed','automatic gifts scheduler failed'][index]); });
     }));
   },
   async fetch(request,env,ctx) {
