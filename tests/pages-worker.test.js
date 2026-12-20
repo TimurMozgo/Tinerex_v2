@@ -5,7 +5,7 @@ import { File } from 'node:buffer';
 import worker from '../cloudflare-worker/src/index.js';
 import {RELEASE} from '../cloudflare-worker/src/release.js';
 
-const env={BOT_TOKEN:'123456:test-token',APPS_SCRIPT_URL:'https://script.google.com/macros/s/test-script/exec',APPS_SCRIPT_SECRET:'a-secret-longer-than-32-characters-for-tests',TELEGRAM_WEBHOOK_SECRET:'a'.repeat(64),FRONTEND_ORIGIN:'https://timurmozgo.github.io',FRONTEND_URL:'https://timurmozgo.github.io/Tinerex_v2/',ADMIN_IDS:'6088315974,1246079025',BOT_USERNAME:'TinerEXBot'};
+const env={RUNTIME_STATE:{get:async()=>({enabled:false})},BOT_TOKEN:'123456:test-token',APPS_SCRIPT_URL:'https://script.google.com/macros/s/test-script/exec',APPS_SCRIPT_SECRET:'a-secret-longer-than-32-characters-for-tests',TELEGRAM_WEBHOOK_SECRET:'a'.repeat(64),FRONTEND_ORIGIN:'https://timurmozgo.github.io',FRONTEND_URL:'https://timurmozgo.github.io/Tinerex_v2/',ADMIN_IDS:'6088315974,1246079025',BOT_USERNAME:'TinerEXBot'};
 function initData(id=123456789,firstName='Client') {
   const params=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),user:JSON.stringify({id,first_name:firstName,username:'client_name'})});
   const check=[...params.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>`${key}=${value}`).join('\n');
@@ -557,4 +557,32 @@ test('durable notifications settle each recipient independently and retain the l
   assert.equal(settled.find(item=>item.id.endsWith('6088315974')).status,'sent');
   assert.equal(settled.find(item=>item.id.endsWith('1246079025')).status,'pending');
   for(const item of settled)assert.equal(item.lease,'lease-'+item.id.split(':').at(-1));
+});
+
+test('maintenance blocks user API actions before Sheets and shows a dedicated session to users',async()=>{
+  const original=globalThis.fetch;globalThis.fetch=async()=>{throw Error('Must not reach Sheets');};
+  const paused={...env,RUNTIME_STATE:{get:async()=>({enabled:true})}};
+  try{
+    const session=await worker.fetch(request('/api/session'),paused);assert.equal(session.status,200);assert.equal((await session.json()).maintenance,true);
+    for(const path of ['/api/cases/open','/api/inventory/123456/withdraw','/api/orders','/api/admin/maintenance']){
+      const r=await worker.fetch(request(path,{method:'POST',body:'{}'}),paused);assert.equal(r.status,503);assert.equal((await r.json()).code,'MAINTENANCE');
+    }
+    for(const id of [6088315974,1246079025]){
+      const r=await worker.fetch(request('/api/session',{init:initData(id)}),paused);const data=await r.json();assert.equal(r.status,200);assert.equal(data.isAdmin,true);assert.notEqual(data.maintenance,true);
+      const status=await worker.fetch(request('/api/maintenance',{init:initData(id)}),paused);assert.deepEqual((await status.json()).allowed,true);
+    }
+  }finally{globalThis.fetch=original;}
+});
+test('only signed administrators can change maintenance; settings persist before edge state',async()=>{
+  const original=globalThis.fetch,calls=[];
+  const configured={...env,RUNTIME_STATE:{get:async()=>({enabled:false}),put:async(key,value)=>calls.push({key,value:JSON.parse(value)})}};
+  globalThis.fetch=async(input,options)=>{const signed=JSON.parse(JSON.parse(options.body).signed);calls.push(signed);return answer({ok:true,data:{enabled:signed.payload.enabled,updatedAt:'now'}});};
+  try{
+    const outsider=await worker.fetch(request('/api/admin/maintenance',{method:'POST',body:JSON.stringify({enabled:true})}),configured);assert.equal(outsider.status,403);assert.equal(calls.length,0);
+    for(const id of [6088315974,1246079025]){
+      const r=await worker.fetch(request('/api/admin/maintenance',{method:'POST',init:initData(id),body:JSON.stringify({enabled:true})}),configured);assert.equal(r.status,200);assert.equal((await r.json()).maintenance,true);
+    }
+    assert.equal(calls[0].action,'maintenance_set');assert.equal(calls[1].key,'maintenance');assert.equal(calls[1].value.enabled,true);
+    const before=calls.length;const invalid=await worker.fetch(request('/api/admin/maintenance',{method:'POST',init:initData(6088315974),body:JSON.stringify({enabled:'false'})}),configured);assert.equal(invalid.status,400);assert.equal(calls.length,before);
+  }finally{globalThis.fetch=original;}
 });

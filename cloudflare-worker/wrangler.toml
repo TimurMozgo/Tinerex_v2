@@ -17,3 +17,7 @@ BOX_ENABLED = "1"
 
 [triggers]
 crons = ["* * * * *"]
+
+[[kv_namespaces]]
+binding = "RUNTIME_STATE"
+id = "c339205e5f904d4db311924785d7c790"

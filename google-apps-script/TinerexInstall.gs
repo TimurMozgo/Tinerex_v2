@@ -74,7 +74,7 @@ const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Со
 const PAGES_ORDERS = ['Код','Request ID','Telegram ID','Username','Имя','Товар','Сеть','Сумма UAH','Количество','Получатель','Карта','Статус','Telegram file_id чека','Причина отказа','Создан UTC','Обновлен UTC','Кешбэк Tinerex (десятые)','Кешбэк начислен','Награда показана','Уведомление решения ожидает'];
 const PAGES_EVENTS = ['Время UTC','Код','Действие','Telegram ID','Описание'];
 const PAGES_ADMINS = ['6088315974','1246079025'];
-const APP_RELEASE = '20261220-auto1';
+const APP_RELEASE = '20261220-maintenance1';
 
 function pagesVerify_(request) {
   const secret = PropertiesService.getScriptProperties().getProperty('TINEREX_SECRET');
@@ -112,7 +112,7 @@ function pagesRows_(sheet, width) {
 function pagesSettings_() {
   const sheet = pagesSheet_('TinerEX Настройки',['Параметр','Значение']);
   const rows = pagesRows_(sheet,2);
-  const defaults = [['USD_UAH_RATE','60'],['MY_BANK_CARD',''],['CASHBACK_PERCENT','2'],['GIFT_STAR_COST_UAH','0.9'],['ASSET_USD_DOGS','0.00002538'],['ASSET_USD_GRAM','0.897'],['ASSET_USD_TRUMP','0.873'],['ASSET_USD_DASH','33.12']];
+  const defaults = [['MAINTENANCE_ENABLED','0'],['USD_UAH_RATE','60'],['MY_BANK_CARD',''],['CASHBACK_PERCENT','2'],['GIFT_STAR_COST_UAH','0.9'],['ASSET_USD_DOGS','0.00002538'],['ASSET_USD_GRAM','0.897'],['ASSET_USD_TRUMP','0.873'],['ASSET_USD_DASH','33.12']];
   const saved=Object.fromEntries(rows.map(row=>[row[0],row[1]]));
   for (const [key,value] of defaults) if (!(key in saved)) {sheet.appendRow([key,value]);saved[key]=value;}
   return saved;
@@ -212,6 +212,12 @@ function pagesLock_(callback) {
   const lock=LockService.getScriptLock();
   lock.waitLock(20000);
   try { return callback(); } finally { lock.releaseLock(); }
+}
+function pagesUserLock_(actorId,callback) {
+  return pagesLock_(()=>{
+    if(!PAGES_ADMINS.includes(String(actorId))&&String(pagesSettings_().MAINTENANCE_ENABLED)==='1')throw new Error('MAINTENANCE');
+    return callback();
+  });
 }
 function pagesPublicOrder_(order) {
   const {receipt_file_id,request_id,user_id,...publicOrder}=order;
@@ -328,7 +334,7 @@ function giftAction_(action,p) {
 // Client choices never accept an amount or a recipient from the browser.
 // The opening row is the durable operation record; balances recover from it.
 function inventoryAction_(action,p) {
-  return pagesLock_(()=>{
+  return pagesUserLock_(p.actorId,()=>{
     if(!/^\d{1,20}$/.test(String(p.actorId)) || !/^\d{6}$/.test(String(p.code))) throw new Error('Подарок не найден.');
     const sheet=pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),rows=pagesRows_(sheet,BOX_OPENINGS.length);
     const index=rows.findIndex(row=>String(row[0])===String(p.code) && String(row[1])===String(p.actorId) && String(row[4]).indexOf('GIFT:')===0);
@@ -415,7 +421,7 @@ function boxStatus_(id,settings=boxSettings_()) {
 }
 
 function pagesAction_(action,p) {
-  if(action==='release_info') return {release:APP_RELEASE,starsPayments:'20261220-auto1'};
+  if(action==='release_info') return {release:APP_RELEASE,starsPayments:'20261220-maintenance1'};
   if(action.indexOf('stars_')===0) return starsAction_(action,p);
   if(action.indexOf('operator_')===0) return operatorAction_(action,p);
   if(action.indexOf('notify_')===0) return notifyAction_(action,p);
@@ -442,9 +448,16 @@ function pagesAction_(action,p) {
     pagesEvent_('',`setting_${p.key}`,p.adminId,p.key==='MY_BANK_CARD'?`•••• ${value.slice(-4)}`:value);
     return {value};
   });
+  if(action==='maintenance_set')return pagesLock_(()=>{
+    if(!PAGES_ADMINS.includes(String(p.adminId)))throw new Error('Нет доступа');
+    if(typeof p.enabled!=='boolean')throw new Error('Неверное состояние технических работ.');
+    const value=p.enabled?'1':'0';boxSettingWrite_('MAINTENANCE_ENABLED',value);
+    pagesEvent_('','maintenance',p.adminId,value);
+    return {enabled:p.enabled,updatedAt:new Date().toISOString()};
+  });
   if (action==='settings') {
     const settings=pagesSettings_();
-    return {usdUahRate:Number(settings.USD_UAH_RATE),card:settings.MY_BANK_CARD || '',cashbackPercent:Number(settings.CASHBACK_PERCENT || 0),assetPrices:{DOGS:Number(settings.ASSET_USD_DOGS),GRAM:Number(settings.ASSET_USD_GRAM),TRUMP:Number(settings.ASSET_USD_TRUMP),DASH:Number(settings.ASSET_USD_DASH)}};
+    return {maintenance:String(settings.MAINTENANCE_ENABLED)==='1',usdUahRate:Number(settings.USD_UAH_RATE),card:settings.MY_BANK_CARD || '',cashbackPercent:Number(settings.CASHBACK_PERCENT || 0),assetPrices:{DOGS:Number(settings.ASSET_USD_DOGS),GRAM:Number(settings.ASSET_USD_GRAM),TRUMP:Number(settings.ASSET_USD_TRUMP),DASH:Number(settings.ASSET_USD_DASH)}};
   }
   if (action==='bootstrap') {
     const user=pagesLock_(()=>pagesUser_(p.user,p.startParam));
@@ -459,7 +472,7 @@ function pagesAction_(action,p) {
     if (!found || (!PAGES_ADMINS.includes(String(p.actorId)) && found.order.user_id!==String(p.actorId))) throw new Error('order not found');
     return {order:found.order};
   }
-  if (action==='create') return pagesLock_(()=>{
+  if (action==='create') return pagesUserLock_(p.user?.id,()=>{
     const user=pagesUser_(p.user,p.startParam);
     const requestId=String(p.requestId || '');
     if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error('invalid request');
@@ -479,7 +492,7 @@ function pagesAction_(action,p) {
     pagesEvent_(code,'created',user.tg_id,`${p.asset} ${p.uahAmount} UAH`);
     return {order:pagesPublicOrder_(pagesOrder_(row.map(String)))};
   });
-  if (action==='cancel') return pagesLock_(()=>{
+  if (action==='cancel') return pagesUserLock_(p.actorId,()=>{
     const found=pagesFindOrder_(p.code);
     if(!found || found.order.user_id!==String(p.actorId)) throw new Error('order not found');
     if(found.order.status==='cancelled') return {order:pagesPublicOrder_(found.order),already:true};
@@ -490,7 +503,7 @@ function pagesAction_(action,p) {
     pagesEvent_(p.code,'cancelled',p.actorId,'Клиент отменил черновик');
     return {order:pagesPublicOrder_({...found.order,status:'cancelled',updated_at:now})};
   });
-  if (action==='paid') return pagesLock_(()=>{
+  if (action==='paid') return pagesUserLock_(p.actorId,()=>{
     const found=pagesFindOrder_(p.code);
     if (!found || found.order.user_id!==String(p.actorId)) throw new Error('order not found');
     if (found.order.status==='waiting_admin') return {order:found.order,already:true};
@@ -524,14 +537,14 @@ function pagesAction_(action,p) {
     pagesEvent_(p.code,approved?'completed':'rejected',p.adminId,reason);
     return {order:{...found.order,status:approved?'completed':'rejected',rejection_reason:reason,updated_at:now,cashback_rewarded:approved?1:0}};
   });
-  if (action==='reward_seen') return pagesLock_(()=>{
+  if (action==='reward_seen') return pagesUserLock_(p.actorId,()=>{
     const found=pagesFindOrder_(p.code);
     if (!found || found.order.user_id!==String(p.actorId) || found.order.status!=='completed') throw new Error('order not found');
     if (!found.order.cashback_revealed) found.sheet.getRange(found.rowNumber,19,1,1).setValues([[1]]);
     return {ok:true};
   });
   if (action==='case_status') return pagesLock_(()=>boxStatus_(p.userId));
-  if (action==='case_open') return pagesLock_(()=>{
+  if (action==='case_open') return pagesUserLock_(p.user?.id,()=>{
     const id=String(p.user?.id || '');
     if (!/^\d{1,20}$/.test(id) || !BOX_IDS.includes(p.boxId) || !/^[0-9a-f-]{36}$/i.test(String(p.requestId || '')) || !Number.isInteger(p.roll) || p.roll<0 || p.roll>99) throw new Error('invalid box request');
     const openings=pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS);
@@ -568,7 +581,7 @@ function pagesAction_(action,p) {
       history:[opening,...status.history].slice(0,30)};
     return {opening,status:updated};
   });
-  if (action==='case_withdraw') return pagesLock_(()=>{
+  if (action==='case_withdraw') return pagesUserLock_(p.userId,()=>{
     const id=String(p.userId || ''),asset=String(p.asset || ''),address=String(p.address || '').trim();
     if (!/^\d{1,20}$/.test(id) || !BOX_ASSETS.includes(asset) || !/^(?:[UE]Q[A-Za-z0-9_-]{46}|0:[a-fA-F0-9]{64})$/.test(address)) throw new Error('Укажите корректный TON-адрес.');
     const status=boxStatus_(id);
