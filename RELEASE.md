@@ -1,9 +1,7 @@
-# TinerEX 20261220-auto1
+# TinerEX 20261220-maintenance1
 
-Gift withdrawals send automatically after the client confirms. No administrator approval or manual expense input is required. The confirmed opening is the durable queue; Workers start delivery in the background and the minute scheduler recovers unfinished work.
+Add a full-screen maintenance view in dark and light themes. Exact copy: «Скоро вернёмся 💙» and «Обновляем Tinerex, чтобы пользоваться приложением было ещё удобнее.» Three dots pulse sequentially; reduced-motion mode uses opacity only. The close button closes Telegram Mini App.
 
-Every send requires a durable single-use claim. Exact catalog, stored recipient, nominal Stars price, and reserve coverage are checked. Insufficient balance or a pre-send service failure keeps the gift queued with a two-minute retry delay. Both administrators receive a durable, deduplicated alert. Explicit non-balance refusals and unknown outcomes require review; unknown outcomes never resend automatically. Successful delivery repairs bookkeeping from the sent ledger without resending.
+Administrators 6088315974 and 1246079025 control the maintenance switch at the top of the admin panel and retain access. Runtime status is read from Cloudflare KV without a Sheets round trip on session startup. KV propagation may take about a minute; authoritative Sheets transaction guards block customer order creation, receipts, case opening, prize withdrawal and inventory choices immediately after enabling. Existing open clients poll runtime status every 15 seconds, switch to the full-screen gate on MAINTENANCE errors, and reload after reopening. Background fulfillment of existing requests continues.
 
-The owner-authorized smoke test creates at most one 15-Star heart for 6088315974 under a fixed immutable request key. It spends no customer gift fund and awards no Tinerex.
-
-Validation: 81 automated tests passed. Apps Script v23 and Worker 20261220-auto1 published. Real delivery result is recorded separately in ignored work/auto-owner-test.json.
+Validation: 86 automated tests pass. Both themes inspected at 390×844; sequential animation delays 0 / 0.25 / 0.5 seconds verified. Production maintenance remains OFF by default. No real orders, draws or gifts used for testing.
