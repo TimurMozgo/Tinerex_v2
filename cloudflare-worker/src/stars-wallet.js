@@ -86,7 +86,7 @@ export async function starsWalletWebhook(update,env,{sheet,bot,sign,notify}) {
     }
     let outcome='uncertain',failure='';
     try {
-      const result=await bot(env,'sendGift',{user_id:Number(claim.user_id),gift_id:claim.telegram_gift_id,pay_for_upgrade:false,text:'Твой выигрыш в TinerEX. Спасибо, что ты с нами!'});
+      const result=await bot(env,'sendGift',{user_id:Number(claim.user_id),gift_id:claim.telegram_gift_id,pay_for_upgrade:false,text:'Этот подарок — для тебя!\nСпасибо, что выбираешь Tinerex 💙'});
       if(result!==true) throw new Error('Неоднозначный ответ Telegram');
       outcome='sent';
     } catch(error) {outcome=error.telegramRejected?'failed':'uncertain';failure=String(error.message||'Неизвестный результат').slice(0,180);}

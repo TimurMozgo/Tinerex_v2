@@ -29,7 +29,7 @@ export async function sendAutomaticGift(env,{sheet,bot},code,actorId) {
   if(!claim.canSend)return;
   let outcome='uncertain',failure='';
   try {
-    const result=await bot(env,'sendGift',{user_id:Number(claim.user_id),gift_id:claim.telegram_gift_id,pay_for_upgrade:false,text:'🎁 Этот подарок — для тебя!\nСпасибо, что выбираешь Tinerex 💙'});
+    const result=await bot(env,'sendGift',{user_id:Number(claim.user_id),gift_id:claim.telegram_gift_id,pay_for_upgrade:false,text:'Этот подарок — для тебя!\nСпасибо, что выбираешь Tinerex 💙'});
     if(result!==true)throw Error('Неоднозначный ответ Telegram');
     outcome='sent';
   } catch(error) {

@@ -776,3 +776,11 @@ test('owner inventory test grants one 15-Star heart without queuing or charging 
   assert.equal(call('stars_auto_claim',{actorId,code:gift.code,token:crypto.randomUUID(),stars:15,telegramGiftId:info.telegram_gift_id}).data.canSend,true);
   assert.equal(user[12],7);
 });
+
+test('gift delivery sends no duplicate success notice and suppresses old queued success messages',()=>{
+  const f=automaticFixture(),token=crypto.randomUUID();f.claim(token);f.call('stars_auto_settle',{code:f.code,token,outcome:'sent'});
+  assert.equal(f.call('notify_claim',{}).data.items.length,0);
+  const outbox=f.sheets.get('TinerEX Уведомления');outbox.appendRow(['gift:'+f.code+':gift_delivered:'+f.user.id,String(f.user.id),'sendMessage',JSON.stringify({chat_id:String(f.user.id),text:'old success'}),'pending',0,'',0,0]);
+  assert.equal(f.call('notify_claim',{}).data.items.length,0);assert.equal(outbox.rows[1][4],'suppressed');
+  assert.equal(f.call('case_status',{userId:f.user.id}).data.history[0].status,'gift_delivered');
+});

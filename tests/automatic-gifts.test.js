@@ -16,7 +16,7 @@ function fixture({balance=15,failure,settleFailure=false}={}) {
 test('automatic gift uses stored recipient once without administrator confirmation',async()=>{
   const h=fixture();await Promise.all([sendAutomaticGift({},h.deps,'123456','123'),sendAutomaticGift({},h.deps,'123456','123')]);
   assert.equal(h.sends,1);assert.equal(h.state,'sent');
-  assert.deepEqual(h.calls.find(x=>x.method==='sendGift').p,{user_id:123,gift_id:'stored',pay_for_upgrade:false,text:'🎁 Этот подарок — для тебя!\nСпасибо, что выбираешь Tinerex 💙'});
+  assert.deepEqual(h.calls.find(x=>x.method==='sendGift').p,{user_id:123,gift_id:'stored',pay_for_upgrade:false,text:'Этот подарок — для тебя!\nСпасибо, что выбираешь Tinerex 💙'});
   await sendAutomaticGift({},h.deps,'123456','123');assert.equal(h.sends,1);
 });
 test('insufficient balance queues gift and triggers durable notification processing',async()=>{
