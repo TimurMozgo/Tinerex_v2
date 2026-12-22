@@ -492,7 +492,7 @@ function renderReferrals(referrals, invited) {
     const sub=document.createElement('small'); sub.textContent=person.username && person.first_name ? person.first_name : person.joined_at ? `С нами с ${prizeDate(person.joined_at)?.slice(0,8) || ''}` : '';
     info.append(name,sub);
     const badge=document.createElement('span'); badge.className=`referral-badge ${(person.referral_tinerex_tenths || person.bonus_credited) ? 'earned' : ''}`;
-    badge.textContent=person.referral_tinerex_tenths ? '+10 Tinerex' : person.bonus_credited ? '+1 открытие ранее' : 'Приглашён ранее';
+    badge.textContent=person.counts_for_opening ? 'Учтён в прогрессе' : person.referral_tinerex_tenths ? `+${person.referral_tinerex_tenths/10} Tinerex ранее` : person.bonus_credited ? '+1 открытие ранее' : 'Приглашён ранее';
     row.append(avatar,info,badge); host.append(row);
   }
 }
@@ -523,7 +523,10 @@ async function refresh(path = '/bootstrap', options) {
   } else { profileAvatar.classList.remove('has-photo'); profilePhoto.removeAttribute('src'); }
   $('invited').textContent = state.invited;
   renderReferrals(state.referrals,state.invited);
-  $('balance').textContent = (state.referralEarned || 0) / 10;
+  const referralProgress=state.referralProgress;
+  $('balance').textContent=referralProgress?.earned_opens ?? 0;
+  $('referral-progress-label').textContent=referralProgress ? `${referralProgress.progress} из 3` : 'Обновляем…';
+  $('referral-progress').value=referralProgress?.progress || 0;
   $('cashback-balance').textContent = `${fmtTinerex((state.user.florcoin_balance_tenths || 0)/10)} Tinerex`;
   $('ref-link').textContent = state.botUsername ? `https://t.me/${state.botUsername}?start=ref_${state.user.tg_id}` : 'BOT_USERNAME не настроен';
   $('copy-ref').disabled = !state.botUsername;
@@ -1457,7 +1460,7 @@ function startTabTour({ replay = false } = {}) {
     ...(state.boxEnabled ? [{ tab: 'box', title: 'Удача', text: 'Открывайте «Сияние» бесплатно раз в 24 часа. Нажмите на бокс, чтобы посмотреть, какие монеты внутри.' }] : []),
     { tab: 'account', title: 'Кабинет', text: 'Откройте «Историю», чтобы проверить статус заявки. В разделе «Выигрыши» собраны призы из ваших боксов.' },
     { tab: 'account', target: '.cashback-card', title: 'Tinerex за покупки', text: 'После выполнения покупки звёзд или криптовалюты вы получаете 2% кешбэка в Tinerex. Покупка на 100 ₴ даёт 20 Tinerex. Тратьте их на кейсы; прежние монеты остаются на балансе.' },
-    { tab: 'account', target: '[data-account-sheet="referrals"]', title: 'Приглашайте друзей', text: 'Откройте «Рефералы» и поделитесь своей ссылкой. За каждого нового пользователя, который впервые откроет TinerEX по вашей ссылке, вы сразу получите 10 Tinerex.' }
+    { tab: 'account', target: '[data-account-sheet="referrals"]', title: 'Приглашайте друзей', text: 'Откройте «Рефералы» и поделитесь своей ссылкой. За каждых трёх новых пользователей, которые впервые откроют TinerEX по вашей ссылке, вы получите одно дополнительное открытие «Сияния». Следите за счётчиком в этом разделе. Бонус не сбрасывает ежедневный таймер.' }
   ];
   let index = -1;
   let closing = false;
