@@ -5,16 +5,16 @@ import vm from 'node:vm';
 import crypto from 'node:crypto';
 
 const app=fs.readFileSync('public/app.js','utf8');
-test('checkout totals stay in UAH in both input modes without changing purchased quantities',()=>{
+test('checkout shows purchased quantity for UAH input and payable UAH for asset input',()=>{
   const elements=new Map();
   const $=id=>{if(!elements.has(id))elements.set(id,{value:'',textContent:'',classList:{toggle(){}},setAttribute(){},closest(){return this;}});return elements.get(id);};
   const context={$,state:{rates:{sellUsdUah:40,starsUsdtPerStar:.015,starsFeeUah:3,prices:{GRAM:{usd_price:1}}}},asset:'GRAM',quoteMode:'uah',starsQuoteMode:'uah',starsExactQuote:null,starsQuoteKey:()=>'',starsQuoteTimer:null,cachedRatesPending:false,parseUah:v=>Number(v.replace(',','.')),parseCoins:v=>Number(v.replace(',' ,'.')),fmt:n=>Number(n).toFixed(2),fmtRate:String,fmtCrypto:String,clearTimeout(){},setTimeout(){}};
   vm.createContext(context);vm.runInContext(app.slice(app.indexOf('function calculateQuote('),app.indexOf('function showTab(')),context);
-  $('amount').value='100';context.updateQuote();assert.equal($('receive').textContent,'100.00 ₴');assert.equal(context.currentCryptoDraft().cryptoAmount,2.5);
-  context.setQuoteMode('coin');assert.equal($('receive').textContent,'100.00 ₴');$('amount').value='3';context.updateQuote();assert.equal($('receive').textContent,'120.00 ₴');
-  $('stars-uah-input').value='63';context.updateStarsQuote();assert.equal($('stars-result').textContent,'63.00 ₴');assert.equal(context.currentStarsDraft().stars,100);
-  context.setStarsQuoteMode('stars');assert.equal($('stars-result').textContent,'63.00 ₴');$('stars-uah-input').value='200';context.updateStarsQuote();assert.equal($('stars-result').textContent,'123.00 ₴');
-  context.starsExactQuote={key:'',until:Date.now()+10000,value:{available:true,stars:200,uahAmount:124.25}};context.updateStarsQuote();assert.equal($('stars-result').textContent,'124.25 ₴');
+  $('amount').value='100';context.updateQuote();assert.equal($('receive-label').textContent,'Вы получите');assert.equal($('receive').textContent,'2.5 GRAM');assert.equal(context.currentCryptoDraft().cryptoAmount,2.5);
+  context.setQuoteMode('coin');assert.equal($('receive-label').textContent,'К оплате');assert.equal($('receive').textContent,'100.00 ₴');$('amount').value='3';context.updateQuote();assert.equal($('receive').textContent,'120.00 ₴');
+  $('stars-uah-input').value='63';context.updateStarsQuote();assert.equal($('stars-estimate-label').textContent,'Вы получите');assert.equal($('stars-result').textContent,'100 Stars');assert.equal(context.currentStarsDraft().stars,100);assert.equal($('stars-note').textContent,'');
+  context.setStarsQuoteMode('stars');assert.equal($('stars-estimate-label').textContent,'К оплате');assert.equal($('stars-result').textContent,'63.00 ₴');$('stars-uah-input').value='200';context.updateStarsQuote();assert.equal($('stars-result').textContent,'123.00 ₴');
+  context.starsExactQuote={key:'',until:Date.now()+10000,value:{available:true,stars:200,uahAmount:124.25}};context.updateStarsQuote();assert.equal($('stars-result').textContent,'124.25 ₴');assert.equal($('stars-note').textContent,'');context.starsQuoteMode='uah';context.updateStarsQuote();assert.equal($('stars-result').textContent,'200 Stars');
 });
 function queueFactory() {
   const context={}; vm.createContext(context);
