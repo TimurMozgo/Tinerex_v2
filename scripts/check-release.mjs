@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-const expected='20261220-maintenance1';
+const expected='20261222-rewards2';
 for(const file of ['public/app.js','cloudflare-worker/src/release.js','google-apps-script/TinerexInstall.gs','public/index.html']) {
   if(!fs.readFileSync(file,'utf8').includes(expected)) throw new Error(`Release mismatch: ${file}`);
 }

@@ -1049,3 +1049,8 @@ body .maintenance-switch[aria-checked=true]{background:#2483df;border-color:#4ca
 @media(max-height:630px){.maintenance-brand{top:22px;font-size:28px}.maintenance-content{padding-top:42px}.maintenance-icon{width:80px;height:80px;margin-bottom:22px;border-radius:23px}.maintenance-icon svg{width:50px;height:50px}.maintenance-dots{margin:22px 0}}
 @keyframes maintenance-dot-soft{0%,60%,100%{opacity:.3}25%{opacity:.9}}
 @media(prefers-reduced-motion:reduce){.maintenance-dots i{animation-name:maintenance-dot-soft;animation-duration:1.8s;transform:none}.maintenance-switch,.maintenance-switch span{transition:none}}
+
+/* Crown shares the lightweight existing chest artwork; no additional download. */
+.box-option-crown{--photo:url('./assets/storefront/legend.jpg');--base:#493b70;--box-accent:#cbb7ff}
+html[data-theme=light] .box-option-crown{--photo:url('./assets/storefront/legend-light.jpg');--base:#ddd1f4}
+#box-tab .box-option-crown .vault-art{filter:hue-rotate(25deg)}

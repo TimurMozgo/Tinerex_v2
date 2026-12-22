@@ -107,14 +107,14 @@ test('every case immediately renders GRAM and all eleven gift images',()=>{
   const elements=new Map();
   const make=tag=>({tag,children:[],classList:{add(){},remove(){}},append(...nodes){this.children.push(...nodes)},replaceChildren(){this.children=[];}});
   const $=id=>{if(!elements.has(id))elements.set(id,make('div'));return elements.get(id);};
-  const context={$,document:{createElement:make},selectedBoxId:'daily',casePrizePools:Object.fromEntries(['daily','spark','pulse','legend'].map(id=>[id,[{asset:'GRAM'}]])),prizeAssets:['GRAM'],prizeIcons:{GRAM:'gram.png'}};
+  const context={$,document:{createElement:make},selectedBoxId:'daily',casePrizePools:Object.fromEntries(['daily','spark','pulse','legend','crown'].map(id=>[id,[{asset:'GRAM'}]])),prizeAssets:['GRAM'],prizeIcons:{GRAM:'gram.png'}};
   vm.createContext(context);
   vm.runInContext(app.slice(app.indexOf('const upcomingGifts ='),app.indexOf('const prizeAmount =')),context);
   vm.runInContext(app.slice(app.indexOf('function renderCasePrizes()'),app.indexOf('function renderInventory(')),context);
-  for(const id of ['daily','spark','pulse','legend']) {
+  for(const [id,count] of [['daily',12],['spark',12],['pulse',12],['legend',12],['crown',12]]) {
     context.selectedBoxId=id;context.renderCasePrizes();
     const cards=$('case-prizes-list').children;
-    assert.equal(cards.length,12,id);
+    assert.equal(cards.length,count,id);
     assert.equal(cards[0].children[1].textContent,'GRAM');
     for(const card of cards.slice(1))assert.ok(fs.existsSync('public/'+card.children[0].src.replace('./','')),card.children[0].src);
   }

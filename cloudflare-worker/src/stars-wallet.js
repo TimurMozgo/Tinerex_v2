@@ -1,4 +1,4 @@
-export const STARS_PAYMENTS_RELEASE='20261220-maintenance1';
+export const STARS_PAYMENTS_RELEASE='20261222-rewards2';
 export const TOPUP_OWNER='6088315974';
 const privateMessage=m=>m?.from && String(m.chat?.id)===String(m.from.id);
 const admins=env=>new Set(String(env.ADMIN_IDS||'').split(',').map(x=>x.trim()));
@@ -71,7 +71,7 @@ export async function starsWalletWebhook(update,env,{sheet,bot,sign,notify}) {
       if(balance.amount<info.stars)throw new Error('На балансе бота недостаточно Stars: нужно '+info.stars+', доступно '+balance.amount+'.');
       const token=crypto.randomUUID();
       await sheet(env,'stars_gift_prepare',{adminId:id,code,token,telegramGiftId:actual.id,stars:actual.star_count});
-      await say(env,bot,id,'Подтвердить отправку #'+code+'?\nПодарок: '+info.name+'\nПолучатель: '+(info.username?'@'+info.username+' · ':'')+'ID '+info.user_id+'\nСпишется с бота: '+info.stars+' Stars\nРезерв по тарифу: '+(info.reserve_kopecks/100).toFixed(2)+' UAH\nОтправитель: @'+(env.BOT_USERNAME||'Tinerex_bot')+'. Получатель не сможет обменять подарок обратно на Stars.',{reply_markup:{inline_keyboard:[[{text:'Подтвердить отправку',callback_data:'sg:yes:'+code+':'+token},{text:'Оставить заявку',callback_data:'sg:no:'+code+':'+token}]]}});return true;
+      await say(env,bot,id,'Подтвердить отправку #'+code+'?\nПодарок: '+info.name+'\nПолучатель: '+(info.username?'@'+info.username+' · ':'')+'ID '+info.user_id+'\nСпишется с бота: '+info.stars+' Stars\nОтправитель: @'+(env.BOT_USERNAME||'Tinerex_bot')+'. Получатель не сможет обменять подарок обратно на Stars.',{reply_markup:{inline_keyboard:[[{text:'Подтвердить отправку',callback_data:'sg:yes:'+code+':'+token},{text:'Оставить заявку',callback_data:'sg:no:'+code+':'+token}]]}});return true;
     }
     if(!token) throw new Error('Кнопка устарела.');
     if(match[1]==='no') {
