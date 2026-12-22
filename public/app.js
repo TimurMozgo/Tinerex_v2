@@ -82,7 +82,7 @@ function readCachedRates() {
     return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.starsPricingVersion===3 && saved.rates?.sellUsdUah>0 && ['USDT','DOGS','GRAM','TRUMP','DASH'].every(asset=>saved.rates?.prices?.[asset]?.usd_price>0) ? saved.rates : null;
   } catch { return null; }
 }
-const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда', crown:'Корона' };
+const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Затмение', crown:'Корона' };
 const paidBoxIds = ['spark','pulse','legend','crown'];
 const prizeAssets = ['NIKO','DOGS','GRAM'];
 const activePrizeAssets = ['GRAM'];
@@ -645,12 +645,9 @@ function renderCase(data) {
     caseClockOffsetMs = data.server_now - Date.now();
   }
   const free = Date.now() + caseClockOffsetMs >= data.next_free_at;
-  $('box-free').textContent = `Бесплатно: ${free ? '1/1' : '0/1'}`;
-  $('box-bonus').textContent = `Бонусы: ${data.bonus_opens}`;
   const cost = data.case_costs_tenths?.[selectedBoxId];
   const useFree = selectedBoxId === 'daily' && free;
   const useBonus = selectedBoxId === 'daily' && !free && data.bonus_opens > 0;
-  $('box-florcoin-balance').textContent = `${fmtTinerex((data.florcoin_balance_tenths || 0)/10)} Tinerex`;
   $('cashback-balance').textContent = `${fmtTinerex((data.florcoin_balance_tenths || 0)/10)} Tinerex`;
   for (const id of Object.keys(boxNames)) {
     $(`box-cost-${id}`).textContent = id === 'daily' ? (free ? 'Бесплатно сегодня' : data.bonus_opens > 0 ? 'Бонусное открытие' : 'Идёт обратный отсчёт') : data.case_costs_tenths?.[id] == null ? 'Уточняем цену…' : `${fmtTinerex(data.case_costs_tenths[id]/10)} Tinerex`;
@@ -1395,7 +1392,7 @@ function playBoxFallback() {
   $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank';
   $('box-player').classList.remove('is-preparing');
   const art = ({daily:'spark-white',spark:'spark',pulse:'pulse',legend:'legend',crown:'legend'}[boxActiveId] || 'spark-white');
-  const imageUrl = new URL(`./cases/cards/${art}-front.jpg`, document.baseURI);
+  const imageUrl = new URL(boxActiveId==='legend'?'./assets/storefront/eclipse.jpg':`./cases/cards/${art}-front.jpg`, document.baseURI);
   $('box-fallback').style.setProperty('--chest-image', `url("${imageUrl.href}")`);
   $('box-fallback').classList.remove('hidden');
   closeCaseSheet(); showOverlay($('box-player'));
