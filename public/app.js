@@ -1,7 +1,7 @@
 const tg = window.Telegram?.WebApp;
 const apiBase = (window.TINEREX_API_BASE || '').replace(/\/$/, '');
 const pagesMode = Boolean(apiBase);
-const APP_RELEASE = '20261220-maintenance1';
+const APP_RELEASE = '20261222-rewards2';
 const localInitData = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('dev_init_data') : null;
 const $ = id => document.getElementById(id);
 const profileAvatar = $('avatar');
@@ -82,8 +82,8 @@ function readCachedRates() {
     return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.starsPricingVersion===3 && saved.rates?.sellUsdUah>0 && ['USDT','DOGS','GRAM','TRUMP','DASH'].every(asset=>saved.rates?.prices?.[asset]?.usd_price>0) ? saved.rates : null;
   } catch { return null; }
 }
-const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда' };
-const paidBoxIds = ['spark','pulse','legend'];
+const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Легенда', crown:'Корона' };
+const paidBoxIds = ['spark','pulse','legend','crown'];
 const prizeAssets = ['NIKO','DOGS','GRAM'];
 const activePrizeAssets = ['GRAM'];
 const prizeIcons = window.TINEREX_PRIZE_ICONS || {};
@@ -319,7 +319,7 @@ function setupPagesAdmin() {
   if (!pagesMode) return;
   for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
     const title=section.querySelector('h2')?.textContent;
-    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT','Кешбэк','Подарочный фонд','Цены боксов в Tinerex','Призы боксов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
+    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT','Кешбэк','Отправка подарков','Цены боксов в Tinerex','Призы боксов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
   }
   $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и боксами. Решения по заказам принимайте в боте.';
   $('admin-panel').querySelector('span').textContent='Панель администратора ↗';
@@ -608,22 +608,22 @@ async function refreshGiftAdmin(force=false) {
   giftAdminLoading=true;
   try {
     const data=await api('/admin/gift-accounting');
-    $('gift-admin-summary').textContent=`Всего начислено: ${fmt(data.reserve_kopecks/100)} грн · Без учёта расходов: ${data.pending}`;
+    $('gift-admin-summary').textContent='Кешбэк за покупки — в Tinerex. Вывод подарков выполняется автоматически после подтверждения клиента.';
     const host=$('admin-gift-orders');host.replaceChildren();
-    if(!data.orders.length && !data.claims?.length) host.textContent='Все завершённые заявки учтены. Подарков на отправку нет.';
+    if(!data.orders.length && !data.claims?.length) host.textContent='Подарков на отправку нет.';
     for(const claim of data.claims || []) {
       const form=document.createElement('form');form.className='admin-order gift-accounting-form';
       const title=document.createElement('strong');title.textContent=`Подарок № ${claim.id} · ${claim.name}`;
-      const info=document.createElement('p');info.textContent=`Клиент ID ${claim.user_id} · Резерв ${fmt(claim.reserve_kopecks/100)} грн. До отправки проверьте, что полная стоимость укладывается в резерв.`;
+      const info=document.createElement('p');info.textContent=`Клиент ID ${claim.user_id}`;
       const mine=String(claim.owner)===String(state.user.tg_id);
       const owner=document.createElement('p');owner.className='operation-owner';owner.textContent=mine?'Закреплено за вами':claim.owner?'В работе у администратора '+claim.owner:'Ожидает исполнителя';
       const take=document.createElement('button');take.type='button';take.className='secondary';take.textContent=mine?'Освободить заявку':'Взять в работу';take.disabled=Boolean(claim.owner && !mine);
       take.addEventListener('click',async()=>{take.disabled=true;try{await api(`/admin/operations/gift/${claim.id}/${mine?'release':'claim'}`,{method:'POST'});await refreshGiftAdmin(true);}catch(error){notice(error.message,true);take.disabled=false;}});
-      const label=document.createElement('p');label.textContent='Отправка подарка и подтверждение доступны в боте TinerEX. Резерв учитывается автоматически.';
+      const label=document.createElement('p');label.textContent='Статус отправки и уведомления доступны в боте TinerEX.';
       const reason=document.createElement('input');reason.type='text';reason.placeholder='Причина отмены';reason.setAttribute('aria-label','Причина отмены подарка');
       const sent=document.createElement('button');sent.type='button';sent.className='secondary';sent.textContent='Отправить через бота';
       sent.addEventListener('click',()=>{const url='https://t.me/'+(state.botUsername||'Tinerex_bot');if(tg?.openTelegramLink)tg.openTelegramLink(url);else window.open(url,'_blank','noopener');notice('Откройте заявку на подарок в боте и подтвердите отправку.');});
-      const cancel=document.createElement('button');cancel.type='button';cancel.className='text-button';cancel.textContent='Отменить и вернуть резерв';
+      const cancel=document.createElement('button');cancel.type='button';cancel.className='text-button';cancel.textContent='Отменить отправку';
       for(const control of [reason,sent,cancel]) control.disabled=!mine;
       form.addEventListener('input',()=>{form.dataset.dirty='true';});
       const finish=async action=>{
@@ -631,40 +631,11 @@ async function refreshGiftAdmin(force=false) {
         sent.disabled=true;cancel.disabled=true;
         try {
           await api(`/admin/gifts/${claim.id}/${action}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:reason.value})});
-          form.remove();notice(action==='delivered'?'Подарок отмечен отправленным.':'Подарок отменён, резерв возвращён.');await refreshGiftAdmin();
+          form.remove();notice(action==='delivered'?'Подарок отмечен отправленным.':'Отправка отменена.');await refreshGiftAdmin();
         } catch(error) {notice(error.message,true);} finally {sent.disabled=false;cancel.disabled=false;}
       };
       form.addEventListener('submit',event=>event.preventDefault());cancel.addEventListener('click',()=>finish('rejected'));
       form.append(title,info,owner,take,label,sent,reason,cancel);host.append(form);
-    }
-    for(const order of data.orders) {
-      const form=document.createElement('form');form.className='admin-order gift-accounting-form';
-      const title=document.createElement('strong');title.textContent=`№ ${order.code} · ${order.asset} · ${fmt(order.uah_amount)} UAH`;
-      const customer=document.createElement('p');customer.textContent=order.username ? `@${order.username}` : `ID ${order.user_id}`;
-      const fields=['Закупка, UAH','Все комиссии, UAH'].map(caption=>{
-        const label=document.createElement('label');label.textContent=caption;
-        const input=document.createElement('input');input.type='text';input.inputMode='decimal';input.required=true;input.autocomplete='off';input.placeholder='0,00';input.pattern='[0-9]+([.,][0-9]{1,2})?';
-        label.append(input);return {label,input};
-      });
-      const preview=document.createElement('p');preview.className='muted';preview.textContent='Введите фактические расходы.';
-      form.addEventListener('input',()=>{
-        form.dataset.dirty='true';
-        if(!fields.every(field=>field.input.value.trim() && field.input.checkValidity())) {preview.textContent='Введите фактические расходы.';return;}
-        const profit=Math.round(order.uah_amount*100)-fields.reduce((sum,field)=>sum+Math.round(Number(field.input.value.replace(',','.'))*100),0);
-        preview.textContent=`Заработок: ${fmt(profit/100)} грн · На подарки: ${fmt(Math.floor(Math.max(0,profit)*20/100)/100)} грн`;
-      });
-      const submit=document.createElement('button');submit.type='submit';submit.className='secondary';submit.textContent='Учесть расходы и начислить';
-      form.append(title,customer,...fields.map(field=>field.label),preview,submit);
-      form.addEventListener('submit',async event=>{
-        event.preventDefault();submit.disabled=true;
-        try {
-          const result=await api(`/admin/gift-accounting/${order.code}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({purchaseUah:fields[0].input.value,feesUah:fields[1].input.value})});
-          notice(`На подарки: ${fmt(result.gift_kopecks/100)} грн${result.already?' · уже учтено':''}`);
-          form.remove();
-          await refreshGiftAdmin();await refresh();
-        } catch(error) {notice(error.message,true);} finally {submit.disabled=false;}
-      });
-      host.append(form);
     }
   } finally {giftAdminLoading=false;}
 }
@@ -1347,7 +1318,7 @@ document.querySelectorAll('[data-box-id]').forEach(button => {
 });
 function prepareBoxScene() {
   if(lowPowerMode || boxRequestPending) return;
-  const index=({daily:0,spark:1,pulse:2,legend:4}[selectedBoxId] ?? 0);
+  const index=({daily:0,spark:1,pulse:2,legend:4,crown:4}[selectedBoxId] ?? 0);
   const frame=$('box-frame');
   if(frame.dataset.preparedCase===String(index) && frame.getAttribute('src')!=='about:blank') return;
   boxSceneReady=false; boxSceneFailed=false; boxSceneStarted=false;
@@ -1393,7 +1364,7 @@ function startBoxSceneIfReady() {
   boxSceneStarted=true; clearTimeout(boxLoadTimer);
   armBoxPlaybackTimeout();
   closeCaseSheet(); $('box-player').classList.remove('is-preparing'); showOverlay($('box-player'));
-  const index=({daily:0,spark:1,pulse:2,legend:4}[boxActiveId] ?? 0);
+  const index=({daily:0,spark:1,pulse:2,legend:4,crown:4}[boxActiveId] ?? 0);
   requestAnimationFrame(()=>{ if(boxRequestPending && !$('box-frame').classList.contains('hidden')) $('box-frame').contentWindow.postMessage({type:'gacha-open',index,prizeId:'stars-1'},location.origin); });
 }
 function armBoxPlaybackTimeout() {
@@ -1423,7 +1394,7 @@ function playBoxFallback() {
   clearTimeout(boxLoadTimer); boxSceneFailed=true;
   $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank';
   $('box-player').classList.remove('is-preparing');
-  const art = ({daily:'spark-white',spark:'spark',pulse:'pulse',legend:'legend'}[boxActiveId] || 'spark-white');
+  const art = ({daily:'spark-white',spark:'spark',pulse:'pulse',legend:'legend',crown:'legend'}[boxActiveId] || 'spark-white');
   const imageUrl = new URL(`./cases/cards/${art}-front.jpg`, document.baseURI);
   $('box-fallback').style.setProperty('--chest-image', `url("${imageUrl.href}")`);
   $('box-fallback').classList.remove('hidden');
@@ -1489,7 +1460,7 @@ function startTabTour({ replay = false } = {}) {
     { tab: 'exchange', title: 'Главная', text: 'Выберите звёзды или криптовалюту. Можно ввести сумму в гривнах или сразу указать, сколько хотите купить.' },
     ...(state.boxEnabled ? [{ tab: 'box', title: 'Удача', text: 'Открывайте «Сияние» бесплатно раз в 24 часа. Нажмите на бокс, чтобы посмотреть, какие монеты внутри.' }] : []),
     { tab: 'account', title: 'Кабинет', text: 'Откройте «Историю», чтобы проверить статус заявки. В разделе «Выигрыши» собраны призы из ваших боксов.' },
-    { tab: 'account', target: '.cashback-card', title: 'Tinerex за покупки', text: 'После выполнения заявки на звёзды или криптовалюту вы получаете кешбэк в Tinerex. Каждый 1 ₴ кешбэка даёт 10 Tinerex. Их можно потратить на открытие боксов.' },
+    { tab: 'account', target: '.cashback-card', title: 'Tinerex за покупки', text: 'После выполнения покупки звёзд или криптовалюты вы получаете 2% кешбэка в Tinerex. Покупка на 100 ₴ даёт 20 Tinerex. Тратьте их на кейсы; прежние монеты остаются на балансе.' },
     { tab: 'account', target: '[data-account-sheet="referrals"]', title: 'Приглашайте друзей', text: 'Откройте «Рефералы» и поделитесь своей ссылкой. За каждого нового пользователя, который впервые откроет TinerEX по вашей ссылке, вы сразу получите 10 Tinerex.' }
   ];
   let index = -1;
