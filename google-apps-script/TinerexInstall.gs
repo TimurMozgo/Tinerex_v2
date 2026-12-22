@@ -70,7 +70,7 @@ function doPost(e) {
 }
 
 // Install this entire file as Code.gs in the existing TinerEX spreadsheet.
-const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Создан UTC','Баланс Tinerex','Реферальное открытие начислено','Бонусные открытия','Аватар URL','Реферальная награда Tinerex (десятые)','Учтено реферальных (служебное)','Учтено расходов (служебное)','Кешбэк клиента за покупки, грн','Учтено подарочных начислений, коп. (служебное)','Учтено подарочных расходов, коп. (служебное)','Учтено кешбэка Tinerex (десятые)','Учтено продаж подарков Tinerex (десятые)'];
+const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Создан UTC','Баланс Tinerex','Реферальное открытие начислено','Бонусные открытия','Аватар URL','Реферальная награда Tinerex (десятые)','Учтено реферальных (служебное)','Учтено расходов (служебное)','Кешбэк клиента за покупки, грн','Учтено подарочных начислений, коп. (служебное)','Учтено подарочных расходов, коп. (служебное)','Учтено кешбэка Tinerex (десятые)','Учтено продаж подарков Tinerex (десятые)','Приглашён по программе 3 за открытие'];
 const PAGES_ORDERS = ['Код','Request ID','Telegram ID','Username','Имя','Товар','Сеть','Сумма UAH','Количество','Получатель','Карта','Статус','Telegram file_id чека','Причина отказа','Создан UTC','Обновлен UTC','Кешбэк Tinerex (десятые)','Кешбэк начислен','Награда показана','Уведомление решения ожидает'];
 const PAGES_EVENTS = ['Время UTC','Код','Действие','Telegram ID','Описание'];
 const PAGES_ADMINS = ['6088315974','1246079025'];
@@ -130,7 +130,7 @@ function pagesUser_(raw, startParam) {
   const referrer = /^ref_(\d{1,20})$/.exec(String(startParam || ''))?.[1] || '';
   if (index < 0) {
     const inviter=referrer && referrer!==id ? rows.findIndex(row=>String(row[0])===referrer) : -1;
-    sheet.appendRow([id,safeCell_(username),safeCell_(firstName),inviter>=0 ? referrer : '',new Date().toISOString(),0,0,0,safeCell_(photoUrl),inviter>=0 ? 100 : 0]);
+    sheet.appendRow([id,safeCell_(username),safeCell_(firstName),inviter>=0 ? referrer : '',new Date().toISOString(),0,0,0,safeCell_(photoUrl),0,0,0,0,0,0,0,0,inviter>=0 ? 1 : 0]);
 
     return {tg_id:id,username,first_name:firstName,referrer_id:inviter>=0 ? referrer : '',florcoin_balance_tenths:0,bonus_opens:0};
   }
@@ -143,6 +143,10 @@ function pagesUser_(raw, startParam) {
   return {tg_id:id,username,first_name:firstName,referrer_id:savedRef,florcoin_balance_tenths:pagesBalance_(id),bonus_opens:Number(row[7]) || 0};
 }
 
+function pagesReferralProgress_(id,rows) {
+  const count=(rows || pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length)).filter(row=>String(row[3])===String(id) && Number(row[17])===1).length;
+  return {invited:count,progress:count%3,required:3,earned_opens:Math.floor(count/3)};
+}
 function pagesBalance_(id) {
   const sheet=pagesSheet_('TinerEX Пользователи',PAGES_USERS),rows=pagesRows_(sheet,PAGES_USERS.length);
   const index=rows.findIndex(row=>String(row[0])===String(id));
@@ -394,7 +398,7 @@ function boxStatus_(id,settings=boxSettings_()) {
   const spent=opened.filter(row=>row[6]==='tinerex').reduce((sum,row)=>sum+Number(row[7] || 0),0);
   const usedBonus=opened.filter(row=>row[6]==='referral').length;
   const inventory=opened.filter(row=>String(row[4]).indexOf('GIFT:')===0 && ['gift_inventory','gift_pending'].includes(row[8])).reverse().map(boxOpening_);
-  return {server_now:Date.now(),next_free_at:Number.isFinite(nextFree)?nextFree:0,bonus_opens:Math.max(0,Number(user[7] || 0)-usedBonus),florcoin_balance_tenths:pagesBalance_(id),case_costs_tenths:settings.costs,prize_balances,case_minimums:settings.minimums,withdrawals:allWithdrawals.reverse().slice(0,20).map(boxWithdrawal_),inventory,history:opened.reverse().slice(0,30).map(boxOpening_)};
+  return {server_now:Date.now(),next_free_at:Number.isFinite(nextFree)?nextFree:0,bonus_opens:Math.max(0,Number(user[7] || 0)+pagesReferralProgress_(id).earned_opens-usedBonus),florcoin_balance_tenths:pagesBalance_(id),case_costs_tenths:settings.costs,prize_balances,case_minimums:settings.minimums,withdrawals:allWithdrawals.reverse().slice(0,20).map(boxWithdrawal_),inventory,history:opened.reverse().slice(0,30).map(boxOpening_)};
 }
 
 function pagesAction_(action,p) {
@@ -442,7 +446,7 @@ function pagesAction_(action,p) {
     const referrals=pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).filter(row=>String(row[3])===user.tg_id);
     const invited=referrals.length;
     const orders=all.filter(order=>order.user_id===user.tg_id && order.status!=='cancelled').reverse().slice(0,50);
-    return {user,invited,referralEarned:pagesReferralTotal_(user.tg_id),referrals:referrals.slice(-50).reverse().map(row=>({tg_id:String(row[0]),username:String(row[1] || '').replace(/^'/,''),first_name:String(row[2] || '').replace(/^'/,''),photo_url:String(row[8] || ''),joined_at:row[4] instanceof Date ? row[4].toISOString() : String(row[4] || ''),bonus_credited:Boolean(Number(row[6])),referral_tinerex_tenths:Number(row[9])||0})),orders:orders.map(pagesPublicOrder_),rewardPending:orders.filter(order=>order.status==='completed' && order.cashback_rewarded && !order.cashback_revealed && order.cashback_florcoin_tenths>0).map(order=>({id:order.id,public_code:order.public_code,cashback_florcoin_tenths:order.cashback_florcoin_tenths}))};
+    return {user,invited,referralProgress:pagesReferralProgress_(user.tg_id),referralEarned:pagesReferralTotal_(user.tg_id),referrals:referrals.slice(-50).reverse().map(row=>({tg_id:String(row[0]),username:String(row[1] || '').replace(/^'/,''),first_name:String(row[2] || '').replace(/^'/,''),photo_url:String(row[8] || ''),joined_at:row[4] instanceof Date ? row[4].toISOString() : String(row[4] || ''),counts_for_opening:Number(row[17])===1,bonus_credited:Boolean(Number(row[6])),referral_tinerex_tenths:Number(row[9])||0})),orders:orders.map(pagesPublicOrder_),rewardPending:orders.filter(order=>order.status==='completed' && order.cashback_rewarded && !order.cashback_revealed && order.cashback_florcoin_tenths>0).map(order=>({id:order.id,public_code:order.public_code,cashback_florcoin_tenths:order.cashback_florcoin_tenths}))};
   }
   if (action==='order') {
     const found=pagesFindOrder_(p.code);
