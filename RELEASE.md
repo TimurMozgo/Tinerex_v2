@@ -1,7 +1,9 @@
-# TinerEX 20261220-maintenance1
+# TinerEX 20261222-rewards2
 
-Add a full-screen maintenance view in dark and light themes. Exact copy: «Скоро вернёмся 💙» and «Обновляем Tinerex, чтобы пользоваться приложением было ещё удобнее.» Three dots pulse sequentially; reduced-motion mode uses opacity only. The close button closes Telegram Mini App.
+Retire personal UAH cashback and expense prompts. Preserve Tinerex balances, purchase history, legacy prizes, inventory and delivery queues. The existing 2% Tinerex cashback remains: 100 UAH purchase earns 20 Tinerex on completion, once.
 
-Administrators 6088315974 and 1246079025 control the maintenance switch at the top of the admin panel and retain access. Runtime status is read from Cloudflare KV without a Sheets round trip on session startup. KV propagation may take about a minute; authoritative Sheets transaction guards block customer order creation, receipts, case opening, prize withdrawal and inventory choices immediately after enabling. Existing open clients poll runtime status every 15 seconds, switch to the full-screen gate on MAINTENANCE errors, and reload after reopening. Background fulfillment of existing requests continues.
+Paid cases: 75% gifts / 25% tiny GRAM, with cumulative gift tiers. Add Crown (500 Tinerex) for the 100-Star tier. Free and legacy bonus daily openings award GRAM only. The preview retains all eleven gift images in every case, as requested; actual awards follow the server-side case tiers. Random draws remain server-generated; repeat request IDs return the recorded result without another debit. Old fund columns are archived in place, with no conversion or deletion.
 
-Validation: 86 automated tests pass. Both themes inspected at 390×844; sequential animation delays 0 / 0.25 / 0.5 seconds verified. Production maintenance remains OFF by default. No real orders, draws or gifts used for testing.
+Gift resale remains 1 Tinerex per nominal Star. Automatic withdrawal keeps client confirmation, insufficient-Stars alerts/retry and ambiguous-send protection; UAH reserve checks no longer block delivery. No live draws, purchases, topups or gifts used for verification.
+
+Validation: 88 tests passed, including exhaustive 24,000 draw combinations per paid case, exact tier weights, cashback across Stars/GRAM/USDT, balance preservation, inventory sale and automatic delivery without a UAH wallet.
