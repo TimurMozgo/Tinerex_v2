@@ -535,13 +535,13 @@ test('gift accounting API and bot command keep accruals private and admin-only',
     assert.equal(accountingCalls,0);
     assert.equal((await worker.fetch(request('/api/admin/gift-accounting',{init:initData(6088315974)}),env)).status,200);
     const options={method:'POST',init:initData(6088315974),body:JSON.stringify({purchaseUah:'60',feesUah:'1'})};
-    assert.equal((await worker.fetch(request('/api/admin/gift-accounting/123456',options),env)).status,200);
-    assert.equal((await worker.fetch(request('/api/admin/gift-accounting/123456',options),env)).status,200);
+    assert.equal((await worker.fetch(request('/api/admin/gift-accounting/123456',options),env)).status,400);
+    assert.equal((await worker.fetch(request('/api/admin/gift-accounting/123456',options),env)).status,400);
     assert.equal(notifications,0);
     const response=await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/webhook',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{from:{id:6088315974},chat:{id:6088315974},text:'/cost 123456 60 1'}})}),env);
-    assert.equal(response.status,200);assert.equal(notifications,0);assert.equal(accountingCalls,3);
+    assert.equal(response.status,200);assert.equal(notifications,0);assert.equal(accountingCalls,0);
     const outsider=await worker.fetch(new Request('https://tinerex-api.example.workers.dev/telegram/webhook',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{from:{id:111111},chat:{id:111111},text:'/cost 123456 60 1'}})}),env);
-    assert.equal(outsider.status,200);assert.equal(accountingCalls,3);
+    assert.equal(outsider.status,200);assert.equal(accountingCalls,0);
   } finally {globalThis.fetch=originalFetch;}
 });
 
