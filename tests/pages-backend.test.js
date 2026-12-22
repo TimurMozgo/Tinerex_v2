@@ -188,7 +188,7 @@ test('numeric codes and Telegram IDs read from Google Sheets remain findable',()
   assert.equal(call('decision',{code:created.id,adminId:String(user.id),approved:true}).data.order.status,'completed');
 });
 
-test('approved purchase credits cashback once and referral reward is immediate',()=>{
+test('approved purchase credits cashback once and referral progress does not credit Tinerex',()=>{
   const {call,sheets}=backend();
   const inviter={id:900001,username:'inviter',first_name:'Inviter'};
   const buyer={id:900002,username:'buyer',first_name:'Buyer',photo_url:'https://t.me/i/userpic/320/buyer.jpg'};
@@ -211,8 +211,8 @@ test('approved purchase credits cashback once and referral reward is immediate',
   let state=call('bootstrap',{user:buyer}).data;
   assert.equal(state.user.florcoin_balance_tenths,200);
   assert.equal(state.rewardPending.length,1);
-  assert.equal(call('bootstrap',{user:inviter}).data.user.florcoin_balance_tenths,100);
-  assert.equal(call('bootstrap',{user:inviter}).data.referrals[0].referral_tinerex_tenths,100);
+  assert.equal(call('bootstrap',{user:inviter}).data.user.florcoin_balance_tenths,0);
+  assert.equal(call('bootstrap',{user:inviter}).data.referrals[0].referral_tinerex_tenths,0);
   assert.equal(call('case_open',{user:inviter,boxId:'daily',requestId:'11111111-1111-4111-8111-111111111111',roll:10}).data.opening.payment_method,'free');
   assert.equal(call('case_open',{user:inviter,boxId:'daily',requestId:'22222222-2222-4222-8222-222222222222',roll:50}).ok,false);
   assert.equal(call('case_status',{userId:inviter.id}).data.bonus_opens,0);
@@ -223,7 +223,7 @@ test('approved purchase credits cashback once and referral reward is immediate',
   call('decision',{code:second.public_code,adminId:'1246079025',approved:true});
   state=call('bootstrap',{user:buyer}).data;
   assert.equal(state.user.florcoin_balance_tenths,400);
-  assert.equal(call('bootstrap',{user:inviter}).data.user.florcoin_balance_tenths,100);
+  assert.equal(call('bootstrap',{user:inviter}).data.user.florcoin_balance_tenths,0);
 });
 
 test('live box ledger spends Tinerex once, enforces daily cooldown, and reserves withdrawals',()=>{
@@ -292,26 +292,33 @@ test('broadcast requires an admin test, snapshots all users, leases recipients a
   assert.equal(status.status,'completed');assert.equal(status.sent,1);assert.equal(status.failed,1);
 });
 
-test('new referral gives 10 Tinerex once, preserves legacy rewards and follows sheet edits',()=>{
- const {call,sheets}=backend(),owner={id:700001},friend={id:700002};
- call('bootstrap',{user:owner});
- call('bootstrap',{user:friend,startParam:'ref_700001'});
- assert.equal(call('case_status',{userId:owner.id}).data.florcoin_balance_tenths,100);
- call('bootstrap',{user:friend,startParam:'ref_700001'});
- assert.equal(call('case_status',{userId:owner.id}).data.florcoin_balance_tenths,100);
- const users=sheets.get('TinerEX Пользователи').rows;
- users[1][5]=100;
- assert.equal(call('case_status',{userId:owner.id}).data.florcoin_balance_tenths,1000);
- call('bootstrap',{user:{id:700003},startParam:'ref_700003'});
- assert.equal(call('case_status',{userId:700003}).data.florcoin_balance_tenths,0);
- call('bootstrap',{user:{id:700004}});
- call('bootstrap',{user:{id:700004},startParam:'ref_700001'});
- assert.equal(call('case_status',{userId:owner.id}).data.florcoin_balance_tenths,1000);
- users[1][5]=100;
- assert.equal(call('case_status',{userId:owner.id}).data.florcoin_balance_tenths,1000);
- users[2][9]=0;users[2][6]=1;users[1][7]=1;
- assert.equal(call('case_status',{userId:owner.id}).data.bonus_opens,1);
- assert.equal(call('case_status',{userId:owner.id}).data.florcoin_balance_tenths,900);
+test('three new referrals earn one repeatable daily bonus without changing legacy balances',()=>{
+ const {call,sheets}=backend(),owner={id:700001};
+ call('bootstrap',{user:owner});const users=sheets.get('TinerEX Пользователи').rows;
+ users[1][5]=100;users[1][7]=1;
+ users.push(['700099','','','700001','2026-01-01',0,0,0,'',100]);
+ const before=call('bootstrap',{user:owner}).data.user.florcoin_balance_tenths;
+ call('bootstrap',{user:{id:700002},startParam:'ref_700001'});
+ call('bootstrap',{user:{id:700002},startParam:'ref_700001'});
+ call('bootstrap',{user:{id:700003}});call('bootstrap',{user:{id:700003},startParam:'ref_700001'});
+ call('bootstrap',{user:owner,startParam:'ref_700001'});
+ assert.equal(call('bootstrap',{user:owner}).data.referralProgress.invited,1);
+ for(const id of [700004,700005])call('bootstrap',{user:{id},startParam:'ref_700001'});
+ let data=call('bootstrap',{user:owner}).data;
+ assert.equal(data.referralProgress.earned_opens,1);assert.equal(data.referralProgress.progress,0);
+ assert.equal(data.user.florcoin_balance_tenths,before);
+ assert.equal(call('case_status',{userId:owner.id}).data.bonus_opens,2);
+ const open=requestId=>call('case_open',{user:owner,boxId:'daily',requestId,roll:10});
+ open('11111111-1111-4111-8111-111111111111');
+ const bonus=open('22222222-2222-4222-8222-222222222222');
+ assert.equal(bonus.data.opening.payment_method,'referral');assert.equal(bonus.data.opening.prize_asset,'GRAM');
+ const next=bonus.data.status.next_free_at;
+ assert.equal(open('22222222-2222-4222-8222-222222222222').data.status.bonus_opens,1);
+ assert.equal(open('33333333-3333-4333-8333-333333333333').data.status.next_free_at,next);
+ assert.equal(open('44444444-4444-4444-8444-444444444444').ok,false);
+ for(const id of [700006,700007,700008,700009])call('bootstrap',{user:{id},startParam:'ref_700001'});
+ data=call('bootstrap',{user:owner}).data;assert.equal(data.referralProgress.earned_opens,2);assert.equal(data.referralProgress.progress,1);
+ assert.equal(call('case_status',{userId:owner.id}).data.bonus_opens,1);assert.equal(data.user.florcoin_balance_tenths,before);
 });
 
 test('daily reminder is claimed once after cooldown and invalidated by a new free opening',()=>{
