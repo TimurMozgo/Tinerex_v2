@@ -1058,70 +1058,78 @@ html[data-theme=light] .box-option-legend{--base:#ebd9e6}
 .box-option-crown{--base:#725220;--box-accent:#ffd178}
 html[data-theme=light] .box-option-crown{--base:#ffe09d}
 
-/* Purchase-card restyle: existing controls, copy and behavior are unchanged. */
+/* Approved checkout concept: shared geometry, separate accessible palettes. */
+@font-face{font-family:TinerBrand;src:url('./assets/storefront/brand-bold-italic.woff2') format('woff2');font-style:italic;font-weight:700;font-display:swap}
+html body :is(.store-brand,.app-splash-wordmark,.maintenance-brand){font-family:TinerBrand,Arial,sans-serif;font-style:italic;font-weight:700;letter-spacing:-.065em;color:var(--ink,#f8faff);text-shadow:none}
+html body :is(.store-brand b,.app-splash-letter.is-ex,.maintenance-brand span){color:#009fff;font-weight:inherit}
+html body .app-splash-wordmark{color:#f8faff}
+html[data-theme=light] body .app-splash-wordmark{color:#172237}
+html body.checkout{background:#091321}
+html[data-theme=light] body.checkout{background:#f4f7fd}
+html body.checkout .topbar{justify-content:center;height:66px}
+html body.checkout .topbar::after{display:none}
+html body.checkout .topbar .store-brand{font-size:32px;margin:0!important}
 html body.checkout :is(#stars-view,#crypto-view){
-  --purchase-card:#242839;--purchase-field:#131625;--purchase-line:#383e54;
-  --purchase-chip:#2d3246;--purchase-ink:#f8faff;--purchase-muted:#b4bfd1;
-  --purchase-blue:#009fe8;--ink:var(--purchase-ink);--soft-ink:var(--purchase-muted);
-  --order-field:var(--purchase-field);--order-line:var(--purchase-line);
-  position:relative;margin:10px auto 24px;padding:24px clamp(18px,5vw,36px) 28px;
-  border:1px solid #ffffff06;border-radius:30px;background:var(--purchase-card);
-  color:var(--purchase-ink);box-shadow:none;
+ --purchase-card:#101f34;--purchase-field:#1c2b42;--purchase-line:#354a67;
+ --purchase-ink:#f5f8ff;--purchase-muted:#b6c3d7;--purchase-blue:#00a7ed;
+ --ink:var(--purchase-ink);--soft-ink:var(--purchase-muted);--order-field:var(--purchase-field);--order-line:var(--purchase-line);
+ position:relative;margin:0 auto 24px;padding:0;border:0;border-radius:24px;background:transparent;color:var(--purchase-ink);box-shadow:none;
 }
-html[data-theme=light] body.checkout :is(#stars-view,#crypto-view){
-  --purchase-card:#fff;--purchase-field:#f2f5fa;--purchase-line:#d5ddea;
-  --purchase-chip:#eaf0f8;--purchase-ink:#202b3e;--purchase-muted:#5f6e84;
-  --purchase-blue:#008ed8;border-color:#e1e7f0;box-shadow:0 6px 24px #20365208;
-}
-html body.checkout :is(#stars-view,#crypto-view) button[data-back-home]{
-  width:40px;height:40px;min-width:40px;min-height:40px;margin:0 0 18px;
-  border:1px solid var(--purchase-line);border-radius:50%;background:var(--purchase-field);
-  color:var(--purchase-ink);box-shadow:none;
-}
-html body.checkout :is(#stars-view,#crypto-view) .checkout-heading{padding:0;margin:0 0 26px;text-align:left;justify-content:flex-start}
-html body.checkout :is(#stars-view,#crypto-view) .checkout-heading h1{font-size:clamp(27px,7.3vw,34px);font-weight:750;line-height:1.16;letter-spacing:-.9px;text-align:left;color:var(--purchase-ink)}
-html body.checkout :is(#stars-view .stars-form,#crypto-view #exchange-form){padding:0;margin:0;background:transparent!important;border:0;box-shadow:none;backdrop-filter:none}
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) :is(label,.self-button,.footnote,.network-hint,.stars-info,.stars-field-head label){color:var(--purchase-muted)}
-html body.checkout #stars-view .stars-field-head{margin-bottom:9px;gap:12px}
-html body.checkout #stars-view .self-button{font-size:13px;padding:6px 0;color:var(--purchase-blue)}
+html[data-theme=light] body.checkout :is(#stars-view,#crypto-view){--purchase-card:#fff;--purchase-field:#f0f4fb;--purchase-line:#ced9ed;--purchase-ink:#121e35;--purchase-muted:#536584;--purchase-blue:#008cff}
+html body.checkout :is(#stars-view,#crypto-view) button[data-back-home]{position:absolute;z-index:2;top:-53px;left:0;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;margin:0;border:1px solid var(--purchase-line);border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--purchase-field);color:var(--purchase-ink);box-shadow:inset 0 1px 1px #ffffff18}
+html body.checkout :is(#stars-view,#crypto-view) .checkout-heading{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:flex-start;height:142px;margin:0;padding:0 0 20px;overflow:visible}
+html body.checkout :is(#stars-view,#crypto-view) .checkout-heading h1{position:relative;z-index:1;max-width:65%;margin:0;font-size:clamp(24px,6.5vw,30px);font-weight:800;line-height:1.15;letter-spacing:-1px;text-align:left;color:var(--purchase-ink)}
+html body.checkout .checkout-hero-art{position:absolute;z-index:0;inset:auto -18px -8px;width:calc(100% + 36px);height:190px;object-fit:fill;pointer-events:none}
+html body.checkout :is(#stars-view .stars-form,#crypto-view #exchange-form){position:relative;padding:18px 15px 20px;margin:0;background:linear-gradient(145deg,#13243b,#0c192c)!important;border:1px solid #273e5a;border-radius:24px;box-shadow:inset 0 1px 1px #ffffff09;backdrop-filter:none}
+html[data-theme=light] body.checkout :is(#stars-view .stars-form,#crypto-view #exchange-form){background:linear-gradient(145deg,#fff,#f7faff)!important;border-color:#dbe5f5;box-shadow:0 4px 16px #1e497408}
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) :is(label,.asset-picker-label,.stars-field-head label){color:var(--purchase-ink);font-size:14px;font-weight:700}
+html body.checkout #stars-view .stars-field-head{margin:0 0 12px;align-items:center;gap:8px}
+html[data-theme] body.checkout #stars-view .stars-form .self-button{padding:4px 0;color:var(--purchase-blue);font-size:13px}
 html[data-theme] body.checkout #stars-view .stars-form .stars-input,
 html[data-theme] body.checkout #crypto-view #exchange-form .input-wrap,
-html[data-theme] body.checkout #crypto-view #network{
-  min-height:58px;margin:0 0 14px;padding:0 18px;border:1px solid var(--purchase-line);
-  border-radius:999px;background:var(--purchase-field);color:var(--purchase-ink);box-shadow:none;
-}
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap:focus-within,
-html[data-theme] body.checkout #crypto-view #network:focus-visible{border-color:var(--purchase-blue);outline:2px solid #009fe81a;outline-offset:2px}
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap input{min-height:56px;font-size:16px;font-weight:500;color:var(--purchase-ink)}
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap input::placeholder{color:var(--purchase-muted);font-size:15px;font-weight:400;opacity:1}
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap b{color:var(--purchase-muted);font-size:13px}
-html[data-theme] body.checkout #stars-view .stars-input svg{width:22px;height:22px;flex:none;color:#ffcf35}
-html[data-theme] body.checkout #stars-view .stars-input .recipient-search-icon{color:var(--purchase-muted)}
-html body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch){width:auto;min-width:172px;gap:4px;padding:4px;border:1px solid var(--purchase-line);border-radius:999px;background:var(--purchase-field);box-shadow:none}
-html body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch) button{min-height:36px;padding:6px 18px;border-radius:999px;color:var(--purchase-muted);font-size:13px;font-weight:650;box-shadow:none}
-html body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch) button.active{background:var(--purchase-blue)!important;color:#fff!important}
-html body.checkout :is(#stars-view,#crypto-view) :is(.stars-amount-heading,.crypto-amount-heading){justify-content:flex-end;margin:18px 0 12px}
+html[data-theme] body.checkout #crypto-view #network{min-height:52px;margin:0 0 14px;padding:0 13px;border:1px solid var(--purchase-line);border-radius:14px;background:var(--purchase-field);color:var(--purchase-ink);box-shadow:inset 0 1px 1px #ffffff08}
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap:focus-within{border-color:var(--purchase-blue);outline:2px solid #009fe81a;outline-offset:1px}
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap input{min-height:50px;min-width:0;font-size:18px;font-weight:650;color:var(--purchase-ink)}
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap input::placeholder{color:var(--purchase-muted);font-size:14px;font-weight:400;opacity:1}
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap b{padding-left:14px;border-left:1px solid var(--purchase-line);color:var(--purchase-muted);font-size:14px;white-space:nowrap}
+html[data-theme] body.checkout #stars-view .stars-input svg{width:20px;height:20px;flex:none;color:#ffce42}
+html[data-theme] body.checkout #stars-view .recipient-search-icon{color:var(--purchase-muted)}
+/* The resolved avatar accompanies the editable input; it never replaces it. */
+html body #stars-view #stars-recipient-input.has-recipient input{display:block;flex:1;min-width:0}
+html body #stars-view #stars-recipient-input .recipient-preview{flex:0 0 auto;pointer-events:none}
+html body #stars-view #stars-recipient-input #stars-recipient-name{display:none}
+html body #stars-view #stars-recipient-input.has-recipient .recipient-search-icon{display:none}
+html body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch){display:flex;width:100%;min-width:0;gap:0;padding:0;border:1px solid var(--purchase-line);border-radius:14px;background:var(--purchase-field);box-shadow:none;overflow:hidden}
+html body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch) button{flex:1;min-height:44px;padding:8px 12px;border:0;border-radius:13px;background:transparent;color:var(--purchase-ink);font-size:15px;font-weight:750;box-shadow:none}
+html body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch) button.active{background:linear-gradient(135deg,#00b8eb,#0097f3)!important;color:#fff!important;box-shadow:inset 0 0 0 1px #54dcff}
+html[data-theme=light] body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch) button.active{background:linear-gradient(135deg,#009cff,#0074ff)!important;box-shadow:none}
+html body.checkout :is(#stars-view,#crypto-view) :is(.stars-amount-heading,.crypto-amount-heading){display:block;margin:18px 0 14px}
 html[data-theme] body.checkout #stars-view .stars-form .stars-estimate .receive,
-html[data-theme] body.checkout #crypto-view .crypto-receive{min-height:66px;margin:4px 0 12px;padding:13px 18px;border:1px solid var(--purchase-line);border-radius:22px;background:var(--purchase-field);box-shadow:none}
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) .receive span{color:var(--purchase-muted);font-size:13px}
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) .receive strong{color:var(--purchase-ink);font-size:24px;font-weight:700}
-html body.checkout #stars-view .stars-info{margin:12px 0 0;padding:0;border:0;border-radius:0;background:transparent;line-height:1.5;font-size:13px}
-html body.checkout #crypto-view .assets{gap:5px;padding:0;border:0;border-radius:0;margin:0 0 20px;background:transparent;box-shadow:none}
-html[data-theme] body.checkout #crypto-view .asset{height:48px;gap:5px;padding:0 3px;border:1px solid var(--purchase-line);border-radius:999px;background:var(--purchase-chip);color:var(--purchase-ink);box-shadow:none;font-size:10px}
+html[data-theme] body.checkout #crypto-view .crypto-receive{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;min-height:66px;margin:18px 0 14px;padding:16px 14px;border:1.5px solid var(--purchase-blue);border-radius:15px;background:linear-gradient(125deg,#00a7ed12,#0085ff08);box-shadow:none}
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) .receive span{color:var(--purchase-ink);font-size:16px;font-weight:700;white-space:nowrap}
+html body.checkout :is(#stars-view,#crypto-view) .receive span::after{content:' —'}
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) .receive strong{color:var(--purchase-ink);font-size:25px;font-weight:800;letter-spacing:-.6px}
+html body.checkout #stars-view .stars-info{min-height:40px;margin:22px 0 0;padding:0;border:0;border-radius:0;background:none;color:var(--purchase-muted);line-height:1.5;font-size:13px}
+html body.checkout #crypto-view .asset-picker-label{margin:0 0 10px}
+html body.checkout #crypto-view .assets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:0;margin:0 0 13px;border:0;border-radius:0;background:none;box-shadow:none}
+html[data-theme] body.checkout #crypto-view .asset{height:57px;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:5px 2px;border:1px solid var(--purchase-line);border-radius:12px;background:var(--purchase-field);color:var(--purchase-ink);box-shadow:none;font-size:10px;font-weight:750}
 html[data-theme] body.checkout #crypto-view .asset span{color:inherit}
-html[data-theme] body.checkout #crypto-view .asset.selected{border-color:var(--purchase-blue);background:var(--purchase-field);color:var(--purchase-ink)}
-html body.checkout #crypto-view .asset .coin-img{width:17px;height:17px}
-html[data-theme] body.checkout #crypto-view .crypto-price-card{display:flex;gap:6px 10px;align-items:baseline;padding:15px 18px;border:1px solid var(--purchase-line);border-radius:22px;background:var(--purchase-field);box-shadow:none}
-html[data-theme] body.checkout #crypto-view .crypto-price-card :is(span,small){color:var(--purchase-muted);font-size:13px}
-html[data-theme] body.checkout #crypto-view .crypto-price-card strong{color:var(--purchase-ink);font-size:26px;font-weight:750;letter-spacing:-.6px}
-html body.checkout #crypto-view :is(#network-field,.crypto-recipient-label){margin-top:18px}
-html body.checkout #crypto-view #network{font-size:16px;font-weight:500;padding-right:34px}
-html body.checkout #crypto-view .network-hint{margin:8px 2px 16px;font-size:12px;line-height:1.5}
-html body.checkout #crypto-view .footnote{margin:14px 2px 0;font-size:12px;line-height:1.5}
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) :is(#create-stars-order,#create-order){min-height:56px;margin:24px 0 0;padding:13px 18px;border:0;border-radius:999px;background:var(--purchase-blue);color:#fff;font-size:16px;font-weight:700;box-shadow:none;transition:background .16s ease,transform .16s ease}
-html body.checkout :is(#stars-view,#crypto-view) :is(#create-stars-order,#create-order):active{transform:scale(.985)}
-html body.checkout :is(#stars-view,#crypto-view) :is(#create-stars-order,#create-order):focus-visible{outline:3px solid #009fe84d;outline-offset:3px}
-@media(max-width:360px){html body.checkout :is(#stars-view,#crypto-view){padding-inline:15px;border-radius:25px}html body.checkout #crypto-view .assets{gap:3px}html[data-theme] body.checkout #crypto-view .asset{gap:3px;font-size:9px}html body.checkout #crypto-view .asset .coin-img{width:14px;height:14px}}
+html[data-theme] body.checkout #crypto-view .asset.selected{border-color:var(--purchase-blue);background:#007bce30;box-shadow:inset 0 0 0 1px #009fe8}
+html[data-theme=light] body.checkout #crypto-view .asset.selected{background:#008cff;color:#fff}
+html body.checkout #crypto-view .asset .coin-img{width:22px;height:22px}
+html[data-theme] body.checkout #crypto-view .crypto-price-card{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;padding:9px 11px;border:1px solid var(--purchase-line);border-radius:12px;background:var(--purchase-field);box-shadow:none}
+html[data-theme] body.checkout #crypto-view .crypto-price-card span{color:var(--purchase-ink);font-size:12px;font-weight:700}
+html[data-theme] body.checkout #crypto-view .crypto-price-card strong{color:var(--purchase-ink);font-size:20px;font-weight:800;letter-spacing:-.6px;text-align:right}
+html body.checkout #crypto-view .crypto-price-card small{grid-column:1/-1;color:var(--purchase-muted);font-size:10px}
+html body.checkout #crypto-view :is(#network-field,.crypto-recipient-label){margin-top:12px}
+html body.checkout #crypto-view #network{width:100%;font-size:16px;font-weight:650;padding-right:32px}
+html body.checkout #crypto-view .network-hint{margin:6px 0 14px;color:var(--purchase-muted);font-size:11px;line-height:1.5}
+html body.checkout #crypto-view .footnote{margin:12px 0 0;color:var(--purchase-muted);font-size:11px;line-height:1.5}
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) :is(#create-stars-order,#create-order){display:flex;justify-content:center;align-items:center;position:relative;min-height:56px;width:100%;margin:22px 0 0;padding:12px 38px;border:1px solid #32ceff;border-radius:14px;background:linear-gradient(135deg,#00b8e7,#0098ee);color:#fff;font-size:20px;font-weight:800;box-shadow:none;transition:transform .15s ease}
+html[data-theme=light] body.checkout :is(#stars-view,#crypto-view) :is(#create-stars-order,#create-order){background:linear-gradient(135deg,#009cff,#0074ff);border-color:#008aff}
+html body.checkout :is(#create-stars-order,#create-order) span{position:absolute;right:18px;font-size:25px}
+html body.checkout :is(#create-stars-order,#create-order):active{transform:scale(.985)}
+@media(max-width:360px){html body.checkout :is(#stars-view .stars-form,#crypto-view #exchange-form){padding:16px 12px}html body.checkout :is(#stars-view,#crypto-view) .checkout-heading{height:126px}html body.checkout .checkout-hero-art{height:168px}html[data-theme] body.checkout #crypto-view .asset{font-size:9px}html[data-theme] body.checkout :is(#stars-view,#crypto-view) .receive strong{font-size:22px}}
 
 /* Keep the case action inside its panel and above the device's safe area. */
 html body #case-sheet .case-sheet-panel{padding:10px 18px 0;overflow:hidden}
