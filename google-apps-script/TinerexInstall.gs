@@ -74,7 +74,7 @@ const PAGES_USERS = ['Telegram ID','Username','Имя','Реферер ID','Со
 const PAGES_ORDERS = ['Код','Request ID','Telegram ID','Username','Имя','Товар','Сеть','Сумма UAH','Количество','Получатель','Карта','Статус','Telegram file_id чека','Причина отказа','Создан UTC','Обновлен UTC','Кешбэк Tinerex (десятые)','Кешбэк начислен','Награда показана','Уведомление решения ожидает'];
 const PAGES_EVENTS = ['Время UTC','Код','Действие','Telegram ID','Описание'];
 const PAGES_ADMINS = ['6088315974','1246079025'];
-const APP_RELEASE = '20261220-maintenance1';
+const APP_RELEASE = '20261222-rewards2';
 
 function pagesVerify_(request) {
   const secret = PropertiesService.getScriptProperties().getProperty('TINEREX_SECRET');
@@ -241,40 +241,35 @@ function giftWallet_(id,rows) {
 const SURPRISE_GIFTS={heart:'Сердце',bear:'Медведь',cake:'Торт',rocket:'Ракета',champagne:'Шампанское',ring:'Кольцо',diamond:'Бриллиант',rose:'Роза',giftbox:'Подарочная коробка',bouquet:'Букет',cup:'Кубок'};
 const GIFT_STARS={heart:15,bear:15,rose:25,giftbox:25,cake:50,rocket:50,champagne:50,bouquet:50,ring:100,diamond:100,cup:100};
 function giftBalance_(id,fundRows,openingRows) {
-  const users=pagesSheet_('TinerEX Пользователи',PAGES_USERS),rows=pagesRows_(users,PAGES_USERS.length);
-  const index=rows.findIndex(row=>String(row[0])===String(id));
-  if(index<0) throw new Error('user missing');
-  const user=rows[index];
-  fundRows=fundRows || pagesRows_(pagesSheet_('TinerEX Подарочный фонд',GIFT_LEDGER),GIFT_LEDGER.length);
-  openingRows=openingRows || pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length);
-  const earned=fundRows.filter(row=>String(row[1])===String(id)).reduce((sum,row)=>sum+Number(row[5]||0),0);
-  const spent=openingRows.filter(row=>String(row[1])===String(id)).reduce((sum,row)=>sum+(['gift_inventory','gift_pending','gift_sold'].includes(row[8])?Number(row[10]||0):row[8]==='gift_delivered'?Number(row[11]||0):0),0);
-  const initialized=user[13]!=='' && user[13]!=null;
-  const hasBalance=user[12]!=='' && user[12]!=null;
-  const balance=initialized?Math.round(Number(user[12])*100)+earned-Number(user[13])-spent+Number(user[14]):hasBalance?Math.round(Number(user[12])*100):earned-spent;
-  if(!Number.isSafeInteger(balance) || balance<0) throw new Error('Проверьте кешбэк клиента в гривнах в столбце M.');
-  if(!initialized || user[12]!==balance/100 || user[13]!==earned || user[14]!==spent) users.getRange(index+2,13,1,3).setValues([[balance/100,earned,spent]]);
-  return balance;
+  // Historical UAH balances are archived in place. Never debit, credit or
+  // reconcile them, including when settling gifts won before this release.
+  return 0;
 }
-function giftForOpening_(id,roll,pick,rows) {
-  if(!Number.isInteger(roll) || roll<0 || roll>=10 || !Number.isInteger(pick) || pick<0 || pick>=60) return null;
-  if(rows.some(row=>String(row[1])===String(id) && row[8]==='gift_pending')) return null;
-  const balance=giftBalance_(id,null,rows);
-  const settings=pagesSettings_();
-  const medium=3000;
-  const tier=balance>=10000?{reserve:10000,gifts:['ring','diamond','cup']}:balance>=5000?{reserve:5000,gifts:['cake','rocket','champagne','bouquet']}:balance>=medium?{reserve:medium,gifts:['rose','giftbox']}:balance>=2000?{reserve:2000,gifts:['heart','bear']}:null;
-  return tier?{id:tier.gifts[pick%tier.gifts.length],reserve:tier.reserve}:null;
+const CASE_GIFT_TIERS={
+  spark:[{slots:240,gifts:['heart','bear']}],
+  pulse:[{slots:144,gifts:['heart','bear']},{slots:96,gifts:['rose','giftbox']}],
+  legend:[{slots:96,gifts:['heart','bear']},{slots:72,gifts:['rose','giftbox']},{slots:72,gifts:['cake','rocket','champagne','bouquet']}],
+  crown:[{slots:72,gifts:['heart','bear']},{slots:60,gifts:['rose','giftbox']},{slots:60,gifts:['cake','rocket','champagne','bouquet']},{slots:48,gifts:['ring','diamond','cup']}]
+};
+function giftForOpening_(boxId,roll,pick) {
+  // Free/bonus daily openings always award GRAM. Paid cases have independent
+  // 75% gift / 25% GRAM odds, unaffected by UAH archives or pending withdrawals.
+  if(boxId==='daily') return null;
+  if(!CASE_GIFT_TIERS[boxId] || !Number.isInteger(roll) || roll<0 || roll>=100 || !Number.isInteger(pick) || pick<0 || pick>=240) throw new Error('invalid gift draw');
+  if(roll>=75) return null;
+  for(const tier of CASE_GIFT_TIERS[boxId]) {
+    if(pick<tier.slots) return {id:tier.gifts[pick%tier.gifts.length],reserve:0};
+    pick-=tier.slots;
+  }
+  throw new Error('invalid gift pool');
 }
 function giftAction_(action,p) {
   if(!PAGES_ADMINS.includes(String(p.adminId))) throw new Error('forbidden');
   if(action==='gift_admin') {
-    const rows=pagesRows_(pagesSheet_('TinerEX Подарочный фонд',GIFT_LEDGER),GIFT_LEDGER.length);
-    const credited=new Set(rows.map(row=>String(row[0])));
-    const orders=pagesAllOrderRows_().map(pagesOrder_).filter(order=>order.status==='completed' && !credited.has(order.public_code));
     const openings=pagesRows_(pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),BOX_OPENINGS.length);
     const owners=operatorOwners_();
     const claims=openings.filter(row=>row[8]==='gift_pending').map(row=>({id:String(row[0]),user_id:String(row[1]),gift_id:String(row[4]).slice(5),name:SURPRISE_GIFTS[String(row[4]).slice(5)],reserve_kopecks:Number(row[10]),created_at:String(row[9]),owner:owners['gift:'+row[0]] || ''}));
-    return {reserve_kopecks:rows.reduce((sum,row)=>sum+Number(row[5]||0),0),pending:orders.length,claims,customer_balance_kopecks:p.userId?giftBalance_(p.userId,rows,openings):undefined,orders:orders.reverse().slice(0,100).map(order=>({code:order.public_code,user_id:order.user_id,username:order.username,asset:order.asset,uah_amount:order.uah_amount}))};
+    return {uah_cashback_disabled:true,reserve_kopecks:0,pending:0,claims,orders:[]};
   }
   if(action==='gift_notify_claim') return pagesLock_(()=>{
     const sheet=pagesSheet_('TinerEX Открытия бокса',BOX_OPENINGS),rows=pagesRows_(sheet,BOX_OPENINGS.length),now=Date.now(),claimed=[];
@@ -299,9 +294,8 @@ function giftAction_(action,p) {
     if(row[8]===target) {giftBalance_(row[1],null,rows);return {already:true,opening:boxOpening_(row),user_id:String(row[1])};}
     if(row[8]!=='gift_pending') throw new Error('Подарок уже обработан.');
     if(starsGiftBusy_(p.code)) throw new Error('Отправка уже началась или требует проверки. Повторная выдача заблокирована.');
-    const actual=p.result==='delivered'?(p.actualCostUah!=null&&p.actualCostUah!==''?giftMoney_(p.actualCostUah):Number(row[10])):0;
+    const actual=p.result==='delivered'?Number(row[10]||0):0;
     const reason=p.result==='rejected'?String(p.reason||'').trim().slice(0,300):'';
-    if(p.result==='delivered' && (actual<=0 || actual>Number(row[10]))) throw new Error('Полная стоимость подарка должна быть больше 0 и не выше резерва.');
     if(p.result==='rejected' && reason.length<3) throw new Error('Укажите причину отмены.');
     row[8]=target;row[11]=actual;row[12]=new Date().toISOString();row[13]=String(p.adminId);row[15]=safeCell_(reason);
     row[16]=1;
@@ -310,24 +304,7 @@ function giftAction_(action,p) {
     pagesEvent_(p.code,target,p.adminId,reason);
     return {already:false,opening:boxOpening_(row),user_id:String(row[1])};
   });
-  if(action==='gift_accounting') return pagesLock_(()=>{
-    const found=pagesFindOrder_(p.code);
-    if(!found || found.order.status!=='completed') throw new Error('Расходы можно учесть только для выполненной заявки.');
-    const purchase=giftMoney_(p.purchaseUah),fees=giftMoney_(p.feesUah);
-    const sheet=pagesSheet_('TinerEX Подарочный фонд',GIFT_LEDGER),rows=pagesRows_(sheet,GIFT_LEDGER.length);
-    const previous=rows.find(row=>String(row[0])===String(p.code));
-    if(previous) {
-      if(Number(previous[2])!==purchase || Number(previous[3])!==fees) throw new Error('Расходы уже учтены. Повторное изменение начисления запрещено.');
-      giftBalance_(found.order.user_id);
-      return {already:true,code:String(p.code),gift_kopecks:Number(previous[5]),profit_kopecks:Number(previous[4]),user_id:found.order.user_id};
-    }
-    const profit=Math.round(found.order.uah_amount*100)-purchase-fees;
-    const gift=Math.floor(Math.max(0,profit)*20/100);
-    sheet.appendRow([String(p.code),found.order.user_id,purchase,fees,profit,gift,new Date().toISOString(),String(p.adminId)]);
-    giftBalance_(found.order.user_id);
-    pagesEvent_(p.code,'gift_reserved',p.adminId,`${gift} kopecks`);
-    return {already:false,code:String(p.code),gift_kopecks:gift,profit_kopecks:profit,user_id:found.order.user_id};
-  });
+  if(action==='gift_accounting') throw new Error('Кешбэк в гривнах отключён. За выполненные покупки начисляется 2% в Tinerex.');
   throw new Error('unknown gift action');
 }
 
@@ -352,7 +329,7 @@ function inventoryAction_(action,p) {
   });
 }
 
-const BOX_IDS = ['daily','spark','pulse','legend'];
+const BOX_IDS = ['daily','spark','pulse','legend','crown'];
 const BOX_ASSETS = ['NIKO','DOGS','GRAM'];
 const BOX_OPENINGS = ['ID','Telegram ID','Request ID','Бокс','Приз','Количество микроединиц','Способ','Стоимость Tinerex (десятые)','Статус','Создан UTC','Резерв подарка, коп.','Стоимость подарка, коп.','Обработан UTC','Администратор','Уведомление (служебное)','Причина отмены','Уведомление ожидает','Продажа за Tinerex (десятые)','Цена подарка Stars','Выбор клиента UTC'];
 const BOX_WITHDRAWALS = ['ID','Telegram ID','Актив','Количество микроединиц','TON адрес','Статус','Создан UTC','Обновлен UTC'];
@@ -376,10 +353,10 @@ function boxPool_(value) {
 function boxSettings_() {
   const sheet=pagesSheet_('TinerEX Настройки',['Параметр','Значение']);
   const saved=pagesSettings_();
-  const defaults={CASE_COST_SPARK:'50',CASE_COST_PULSE:'100',CASE_COST_LEGEND:'250',CASE_MIN_NIKO:'1000',CASE_MIN_DOGS:'100',CASE_MIN_GRAM:'2'};
+  const defaults={CASE_COST_SPARK:'50',CASE_COST_PULSE:'100',CASE_COST_LEGEND:'250',CASE_COST_CROWN:'500',CASE_MIN_NIKO:'1000',CASE_MIN_DOGS:'100',CASE_MIN_GRAM:'2'};
   for (const id of BOX_IDS) defaults[`CASE_GRAM_POOL_${id.toUpperCase()}`]=JSON.stringify(BOX_DEFAULT_POOLS[id]);
   for (const [key,value] of Object.entries(defaults)) if (!(key in saved)) {sheet.appendRow([key,value]);saved[key]=value;}
-  const costs={spark:Number(saved.CASE_COST_SPARK)*10,pulse:Number(saved.CASE_COST_PULSE)*10,legend:Number(saved.CASE_COST_LEGEND)*10};
+  const costs=Object.fromEntries(BOX_IDS.slice(1).map(id=>[id,Number(saved[`CASE_COST_${id.toUpperCase()}`])*10]));
   const minimums=Object.fromEntries(BOX_ASSETS.map(asset=>[asset,String(saved[`CASE_MIN_${asset}`])]));
   const pools=Object.fromEntries(BOX_IDS.map(id=>[id,boxPool_(saved[`CASE_GRAM_POOL_${id.toUpperCase()}`])]));
   return {costs,minimums,pools};
@@ -421,7 +398,7 @@ function boxStatus_(id,settings=boxSettings_()) {
 }
 
 function pagesAction_(action,p) {
-  if(action==='release_info') return {release:APP_RELEASE,starsPayments:'20261220-maintenance1'};
+  if(action==='release_info') return {release:APP_RELEASE,starsPayments:'20261222-rewards2'};
   if(action.indexOf('stars_')===0) return starsAction_(action,p);
   if(action.indexOf('operator_')===0) return operatorAction_(action,p);
   if(action.indexOf('notify_')===0) return notifyAction_(action,p);
@@ -564,7 +541,7 @@ function pagesAction_(action,p) {
     const pool=settings.pools[p.boxId];let pick=p.roll;
     const prize=pool.find(item=>(pick-=item.weight)<0);
     if (!prize) throw new Error('invalid prize pool');
-    const gift=giftForOpening_(id,p.giftRoll,p.giftPick,rows);
+    const gift=giftForOpening_(p.boxId,p.giftRoll,p.giftPick);
     const units=gift?1000000:boxUnits_(prize.amount),code=boxCode_(openings,rows),created=new Date(now).toISOString();
     const row=[code,id,p.requestId,p.boxId,gift?`GIFT:${gift.id}`:prize.asset,units,method,cost,gift?'gift_inventory':'credited',created];
     if(gift) row.push(gift.reserve,0,'','',0,'',0,GIFT_STARS[gift.id]*10,GIFT_STARS[gift.id],'');
@@ -941,9 +918,6 @@ function starsAutoAction_(action,p) {
   }
   if(action==='stars_auto_claim') {
     if(!/^[a-f0-9-]{36}$/.test(String(p.token))||p.telegramGiftId!==telegramId||p.stars!==stars)throw new Error('Подарок или цена изменились.');
-    const unitCost=Number(pagesSettings_().GIFT_STAR_COST_UAH||'0.9');
-    const ownerTest=['owner-auto-gift-test-20261220','owner-inventory-gift-test-20261220'].includes(gift.row[2])&&gift.row[6]==='owner_test'&&String(gift.row[1])==='6088315974'&&giftId==='heart'&&stars===15;
-    if(!ownerTest&&(!Number.isFinite(unitCost)||unitCost<=0||Math.ceil(stars*unitCost*100)>Number(gift.row[10])))throw new Error('Расчётная закупка Stars превышает резерв.');
     const next=[String(p.code),'automatic',p.token,'sending',String(gift.row[1]),telegramId,stars,Number(gift.row[10]),Date.now(),new Date().toISOString(),'',0];
     record.sheet.getRange(position,1,1,STARS_SEND_HEADERS.length).setValues([next]);SpreadsheetApp.flush();
     return {canSend:true,user_id:next[4],telegram_gift_id:next[5],stars};
@@ -992,8 +966,6 @@ function starsAction_(action,p) {
       const user=pagesRows_(pagesSheet_('TinerEX Пользователи',PAGES_USERS),PAGES_USERS.length).find(r=>String(r[0])===String(gift.row[1]));
       if(action==='stars_gift_info')return {user_id:String(gift.row[1]),username:String(user?.[1]||'').replace(/^'/,''),name:SURPRISE_GIFTS[giftId],stars,telegram_gift_id:telegramId,reserve_kopecks:Number(gift.row[10])};
       if(!/^[a-f0-9-]{36}$/.test(String(p.token))||p.telegramGiftId!==telegramId||p.stars!==stars)throw new Error('Подарок или его цена изменились.');
-      const settings=pagesSettings_(),unitCost=Number(settings.GIFT_STAR_COST_UAH||'0.9');
-      if(!Number.isFinite(unitCost)||unitCost<=0||Math.ceil(stars*unitCost*100)>Number(gift.row[10]))throw new Error('Расчётная закупка Stars превышает резерв. Проверьте общую настройку стоимости Stars.');
       const next=[String(p.code),String(p.adminId),p.token,'prepared',String(gift.row[1]),telegramId,stars,Number(gift.row[10]),Date.now(),new Date().toISOString(),'',0];
       record.sheet.getRange(record.index<0?record.sheet.getLastRow()+1:record.index+2,1,1,STARS_SEND_HEADERS.length).setValues([next]);return {cost_kopecks:next[7]};
     }
