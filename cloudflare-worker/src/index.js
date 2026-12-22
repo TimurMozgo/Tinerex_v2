@@ -248,8 +248,7 @@ async function webApi(request,env,path,ctx) {
     if (path==='/api/admin/gift-accounting' && request.method==='GET') return sheet(env,'gift_admin',{adminId:identity.user.id});
     const giftPath=/^\/api\/admin\/gift-accounting\/(\d{6})$/.exec(path);
     if(giftPath && request.method==='POST') {
-      const input=await request.json();
-      return recordGiftAccounting(env,identity.user.id,giftPath[1],input.purchaseUah,input.feesUah);
+      throw new Error('Кешбэк в гривнах отключён. За выполненные покупки начисляется 2% в Tinerex.');
     }
     const giftFinishPath=/^\/api\/admin\/gifts\/(\d{6})\/(delivered|rejected)$/.exec(path);
     if(giftFinishPath?.[2]==='delivered' && request.method==='POST') throw new Error('Подтвердите отправку подарка в боте TinerEX.');
@@ -286,7 +285,7 @@ async function webApi(request,env,path,ctx) {
     if (path==='/api/admin/box' && request.method==='GET') return sheet(env,'case_admin',{adminId:identity.user.id});
     if (path==='/api/admin/case-costs' && request.method==='POST') return sheet(env,'case_costs',{adminId:identity.user.id,costs:await request.json()});
     if (path==='/api/admin/case-minimums' && request.method==='POST') return sheet(env,'case_minimums',{adminId:identity.user.id,minimums:await request.json()});
-    const prizePath=/^\/api\/admin\/case-prizes\/(daily|spark|pulse|legend)$/.exec(path);
+    const prizePath=/^\/api\/admin\/case-prizes\/(daily|spark|pulse|legend|crown)$/.exec(path);
     if (prizePath && request.method==='POST') return sheet(env,'case_prizes',{adminId:identity.user.id,boxId:prizePath[1],prizes:(await request.json()).prizes});
     const withdrawalPath=/^\/api\/admin\/case-withdrawals\/(\d{6})\/(delivered|rejected)$/.exec(path);
     if (withdrawalPath && request.method==='POST') {
@@ -315,7 +314,7 @@ async function webApi(request,env,path,ctx) {
   if (path==='/api/cases/open' && request.method==='POST') {
     if (!boxEnabled(env)) throw new Error('Бокс временно недоступен.');
     const input=await request.json();
-    const roll=randomBelow(100),giftRoll=randomBelow(100),giftPick=randomBelow(60);
+    const roll=randomBelow(100),giftRoll=randomBelow(100),giftPick=randomBelow(240);
     const result=await sheet(env,'case_open',{user:identity.user,boxId:input.boxId,requestId:input.requestId,roll,giftRoll,giftPick});
     return result;
   }
@@ -403,9 +402,6 @@ async function receiveReceipt(request,env,identity,code,ctx) {
 async function notifyDecision(env,order,approved,reason,adminId) {
   await runNotifications(env,{sheet,bot}).catch(()=>{});
 }
-async function recordGiftAccounting(env,adminId,code,purchaseUah,feesUah) {
-  return sheet(env,'gift_accounting',{adminId,code,purchaseUah,feesUah});
-}
 async function finishSurpriseGift(env,adminId,code,result,input) {
   const data=await sheet(env,'gift_finish',{adminId,code,result,enforceOwner:true,actualCostUah:input.actualCostUah,reason:input.reason});
   await runNotifications(env,{sheet,bot}).catch(()=>{});
@@ -463,7 +459,6 @@ async function webhook(update,env) {
       await notifyDecision(env,result.order,true,'',admin);
       if (callback.message?.photo) await bot(env,'editMessageCaption',{chat_id:admin,message_id:callback.message.message_id,caption:`${orderCaption(result.order)}\n\n✅ Одобрено`,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
       else await bot(env,'editMessageReplyMarkup',{chat_id:admin,message_id:callback.message.message_id,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
-      await bot(env,'sendMessage',{chat_id:admin,text:`Расходы по заявке #${match[2]}.\nДля начисления на подарки укажите фактическую закупку и все комиссии в гривнах через пробел.\nПример: 60 1\nКомиссия уже включена в закупку? Укажите вторым числом 0.\nБез этих данных подарочный резерв не начисляется. Позже можно использовать /cost ${match[2]} 60 1`,reply_markup:{force_reply:true,selective:true}}).catch(()=>{});
     } catch(error) {
       if (error.message==='order already processed') await bot(env,'editMessageReplyMarkup',{chat_id:admin,message_id:callback.message.message_id,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
       await bot(env,'sendMessage',{chat_id:admin,text:`Заявка #${match[2]}: ${error.message}`});
@@ -485,13 +480,7 @@ async function webhook(update,env) {
   const costReply=/^Расходы по заявке #(\d{6})/.exec(message.reply_to_message?.text || '');
   const costCommand=/^\/cost(?:@\w+)?\s+(\d{6})\s+(\S+)\s+(\S+)\s*$/.exec(text);
   if(adminIds(env).has(userId) && (costReply || costCommand || /^\/cost(?:\s|$)/.test(text))) {
-    const parts=costReply ? text.split(/\s+/) : costCommand?.slice(2);
-    const code=costReply?.[1] || costCommand?.[1];
-    if(!code || parts?.length!==2) return bot(env,'sendMessage',{chat_id:userId,text:'Формат: /cost 123456 60 1 — код, закупка UAH, комиссии UAH. Если комиссия включена в закупку, укажите 0.'});
-    try {
-      const result=await recordGiftAccounting(env,userId,code,parts[0],parts[1]);
-      return bot(env,'sendMessage',{chat_id:userId,text:`${result.already?'Уже учтено':'Расходы учтены'} · #${code}\nЗаработок после комиссий: ${(result.profit_kopecks/100).toFixed(2)} UAH\nНа подарки клиенту: ${(result.gift_kopecks/100).toFixed(2)} UAH (20% положительного заработка).`});
-    } catch(error) {return bot(env,'sendMessage',{chat_id:userId,text:`Расходы #${code}: ${error.message}`});}
+    return bot(env,'sendMessage',{chat_id:userId,text:'Кешбэк в гривнах отключён. Расходы вводить не нужно: за выполненные покупки начисляется 2% в Tinerex.'});
   }
   const reasonCode=/^Причина отказа по заявке #(\d{6})/.exec(message.reply_to_message?.text || '')?.[1];
   const reasonCard=/карточка (\d+)/.exec(message.reply_to_message?.text || '')?.[1];
