@@ -208,8 +208,8 @@ function updateQuote() {
   $('amount').placeholder=amountPrompt;
   $('amount').setAttribute('aria-label',amountPrompt);
   $('amount').closest('.crypto-amount-input').classList.toggle('is-empty',!$('amount').value.trim());
-  $('receive-label').textContent='К оплате';
-  $('receive').textContent=draft ? `${fmt(draft.uahAmount)} ₴` : '—';
+  $('receive-label').textContent=quoteMode==='coin'?'К оплате':'Вы получите';
+  $('receive').textContent=draft ? quoteMode==='coin' ? `${fmt(draft.uahAmount)} ₴` : `${fmtCrypto(draft.cryptoAmount)} ${asset}` : '—';
 }
 function currentStarsDraft() {
   const rate=state?.rates;
@@ -243,15 +243,14 @@ function updateStarsQuote() {
   $('stars-mode-uah').setAttribute('aria-pressed',String(!byStars));
   $('stars-mode-stars').setAttribute('aria-pressed',String(byStars));
   $('stars-amount-unit').textContent=byStars?'Stars':'UAH';
-  $('stars-estimate-label').textContent='К оплате';
+  $('stars-estimate-label').textContent=byStars?'К оплате':'Вы получите';
   input.setAttribute('aria-label',byStars?'Количество звёзд':'Сумма покупки');
   input.placeholder=byStars?'Введите количество Stars':'Введите сумму покупки';
   input.inputMode=byStars?'numeric':'decimal';
-  $('stars-result').textContent=draft ? `${fmt(draft.uahAmount)} ₴` : '—';
-  $('stars-note').textContent=draft ? cachedRatesPending ? 'Предварительный расчёт. Проверяем курс перед заявкой.' : 'Количество и сумма фиксируются при создании заявки.' : state?.ratesDeferred ? 'Загружаем курс…' : !state?.rates?.sellUsdUah ? 'Курс временно недоступен.' : byStars ? raw ? 'Введите целое число от 50 до 10 000 000 Stars.' : 'Введите желаемое количество Stars.' : raw ? 'Введите сумму, достаточную для покупки 50 Stars.' : 'Введите сумму, чтобы узнать количество звёзд.';
+  $('stars-result').textContent=draft ? byStars ? `${fmt(draft.uahAmount)} ₴` : `${draft.stars.toLocaleString('ru-RU')} Stars` : '—';
+  $('stars-note').textContent=draft ? '' : state?.ratesDeferred ? 'Загружаем курс…' : !state?.rates?.sellUsdUah ? 'Курс временно недоступен.' : byStars ? raw ? 'Введите целое число от 50 до 10 000 000 Stars.' : 'Введите желаемое количество Stars.' : raw ? 'Введите сумму, достаточную для покупки 50 Stars.' : 'Введите сумму, чтобы узнать количество звёзд.';
   if (state?.rates?.starsPriceSource==='unavailable') $('stars-note').textContent='Цена Fragment временно недоступна. Попробуйте позже.';
   if (draft && !(starsExactQuote?.key===starsQuoteKey() && starsExactQuote.until>Date.now())) {
-    $('stars-note').textContent='Уточняем цену Fragment…';
     starsQuoteTimer=setTimeout(()=>loadExactStarsQuote().catch(()=>{}),400);
   }
 }
