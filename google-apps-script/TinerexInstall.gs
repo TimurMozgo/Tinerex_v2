@@ -28,6 +28,7 @@ function doPost(e) {
   try {
     const payload = JSON.parse(e.postData.contents);
     if (typeof payload.signed === 'string') return handlePagesRequest_(payload);
+    if(PropertiesService.getScriptProperties().getProperty('D1_CUTOVER_FROZEN')==='1')throw new Error('Legacy writes frozen');
     const secret = PropertiesService.getScriptProperties().getProperty('TINEREX_SECRET');
     if (!validSignature_(payload, secret)) return reply_({ok:false,error:'unauthorized'});
     if (!Array.isArray(payload.rows) || payload.rows.length > 2000) return reply_({ok:false,error:'invalid rows'});
@@ -617,6 +618,8 @@ function pagesAction_(action,p) {
 function handlePagesRequest_(request) {
   try {
     const signed=pagesVerify_(request);
+    if(signed.action==='d1_report')return reply_({ok:true,data:d1Report_(signed.payload)});
+    if(PropertiesService.getScriptProperties().getProperty('D1_CUTOVER_FROZEN')==='1' && signed.action!=='release_info')throw new Error('Legacy writes frozen for D1 migration');
     return reply_({ok:true,data:pagesAction_(signed.action,signed.payload)});
   } catch(error) {
     console.error(error);
