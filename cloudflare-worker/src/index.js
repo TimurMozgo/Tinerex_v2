@@ -525,7 +525,7 @@ async function webhook(update,env) {
 
 export default {
   async scheduled(event,env,ctx) {
-    ctx.waitUntil(runD1Reports(env,appsScript).catch(()=>console.warn('D1 report delivery pending; will retry')));
+    ctx.waitUntil(runD1Reports(env,appsScript).catch(error=>console.warn('D1 report delivery pending; will retry',String(error.message||error).slice(0,240))));
     ctx.waitUntil(Promise.allSettled([runBroadcast(env,sheet),runCaseReminders(env,sheet),runNotifications(env,{sheet,bot}),runAutomaticGifts(env,{sheet,bot})]).then(results=>{
       results.forEach((result,index)=>{ if(result.status==='rejected') console.warn(['broadcast scheduler failed','case reminder scheduler failed','notification scheduler failed','automatic gifts scheduler failed'][index]); });
     }));
@@ -592,3 +592,4 @@ export default {
     }
   }
 };
+
