@@ -29,15 +29,16 @@
   <link rel="stylesheet" href="/styles.css?v=20261224-sections2">
   <link rel="stylesheet" href="/profile.css?v=20261224-resume2">
   <link rel="stylesheet" href="/checkout.css?v=20261224-resume2">
-  <link rel="stylesheet" href="/storefront.css?v=20261224-resume2">
+  <link rel="stylesheet" href="/storefront.css?v=20261224-d1">
   <link rel="stylesheet" href="/case-sheet.css?v=20261224-case-sheet2">
-  <link rel="stylesheet" href="/overlays.css?v=20261224-polish2">
+  <link rel="stylesheet" href="/overlays.css?v=20261224-d1">
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="/case-audio.js" defer></script>
   <script src="/draft-cancellations.js?v=20261222-rewards2" defer></script>
   <script src="/case-prize-icons.js?v=20261207a" defer></script>
-  <script src="/confirmation-dialog.js?v=20261224-polish2" defer></script>
-  <script src="/app.js?v=20261224-polish2" defer></script>
+  <script src="/confirmation-dialog.js?v=20261224-d1" defer></script>
+  <script src="/haptics.js?v=20261224-d1" defer></script>
+  <script src="/app.js?v=20261224-d1" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -225,9 +226,10 @@
     <div class="tour-tip">
       <div class="tour-heading"><h2 id="tour-title"></h2><small id="tour-step"></small></div>
       <p id="tour-text"><span id="tour-transcript"></span><span id="tour-typed" aria-hidden="true"></span></p>
-      <div class="tour-actions"><button id="tour-skip" type="button">Пропустить обучение</button><button id="tour-next" type="button" autofocus>Далее</button></div>
+      <div class="tour-actions"><button id="tour-back" type="button">Назад</button><button id="tour-skip" type="button">Закрыть</button><button id="tour-next" type="button" autofocus>Продолжить</button></div>
     </div>
   </dialog>
   <div id="inventory-action-sheet" class="sheet-layer hidden" role="dialog" aria-modal="true" aria-labelledby="inventory-action-title"><button id="inventory-action-backdrop" class="sheet-backdrop" type="button" aria-label="Закрыть"></button><div class="sheet-panel inventory-action-panel"><div class="sheet-grip" aria-hidden="true"></div><div class="sheet-heading"><h2 id="inventory-action-title"></h2><button id="inventory-action-close" type="button" aria-label="Закрыть">×</button></div><img id="inventory-action-image" class="inventory-action-image" alt=""><p id="inventory-action-copy"></p><strong id="inventory-action-value"></strong><p id="inventory-action-error" role="alert" hidden></p><div class="inventory-confirm-actions"><button id="inventory-action-confirm" class="primary" type="button"></button><button id="inventory-action-cancel" class="text-button" type="button">Оставить в инвентаре</button></div></div></div>
 </body>
 </html>
+
