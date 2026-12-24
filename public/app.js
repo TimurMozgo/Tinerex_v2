@@ -256,7 +256,7 @@ function updateStarsQuote() {
   }
 }
 function showTab(name, { preview = false } = {}) {
-  if (name === 'box' && !state?.boxEnabled) return notice('Бокс скоро вернётся. Пока он недоступен.');
+  if (name === 'box' && !state?.boxEnabled) return notice('Кейсы скоро вернутся. Пока они недоступны.');
   document.body.classList.toggle('checkout', name === 'exchange' && $('home-view').classList.contains('hidden'));
   document.body.classList.toggle('profile-page', name === 'account');
   closeAccountSheet();
@@ -320,9 +320,9 @@ function setupPagesAdmin() {
   if (!pagesMode) return;
   for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
     const title=section.querySelector('h2')?.textContent;
-    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT','Кешбэк','Отправка подарков','Цены боксов в Tinerex','Призы боксов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
+    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT','Кешбэк','Отправка подарков','Цены кейсов в REX','Призы кейсов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
   }
-  $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и боксами. Решения по заказам принимайте в боте.';
+  $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и кейсами. Решения по заказам принимайте в боте.';
   $('admin-panel').querySelector('span').textContent='Панель администратора ↗';
 }
 function updateNetwork() {
@@ -416,7 +416,7 @@ function showSuccess(order, warning = '') {
 function fillRewardCoins() {
   const host=$('reward-coins'); host.replaceChildren();
   for (let i=0;i<30;i++) {
-    const coin=document.createElement('span'); coin.className='reward-coin'; coin.textContent='T';
+    const coin=document.createElement('span'); coin.className='reward-coin'; coin.textContent='R';
     coin.style.setProperty('--coin-x',`${(i*37+11)%100}%`);
     coin.style.setProperty('--coin-delay',`${(i%10)*0.11}s`);
     coin.style.setProperty('--coin-duration',`${1.45+(i%5)*0.14}s`);
@@ -428,7 +428,7 @@ function showNextReward() {
   if(maybeShowResumeOrder()) return;
   if (rewardActive || !rewardQueue.length || document.hidden || $('app-splash') || $('tab-tour').open || !$('status-view').classList.contains('hidden') || !$('box-player').classList.contains('hidden')) return;
   rewardActive=rewardQueue.shift();
-  $('reward-amount').textContent=`+${fmtTinerex(rewardActive.cashback_florcoin_tenths/10)} Tinerex`;
+  $('reward-amount').textContent=`+${fmtTinerex(rewardActive.cashback_florcoin_tenths/10)} REX`;
   fillRewardCoins(); showOverlay($('reward-modal')); $('reward-close').focus();
 }
 function queueRewards(rows) {
@@ -550,7 +550,7 @@ async function refresh(path = '/bootstrap', options) {
   $('tab-box').setAttribute('aria-disabled', String(!state.boxEnabled));
   $('tab-box').setAttribute('aria-label', state.boxEnabled ? 'Удача' : 'Удача — скоро');
   $('tab-box').querySelector('.box-nav-soon').classList.toggle('hidden',state.boxEnabled);
-  $('reward-box').firstChild.textContent = state.boxEnabled ? 'К боксам ' : 'В кабинет ';
+  $('reward-box').firstChild.textContent = state.boxEnabled ? 'К удаче ' : 'В кабинет ';
   renderCase(state.case);
   renderHistory(state.orders);
   queueRewards(state.rewardPending);
@@ -623,7 +623,7 @@ async function refreshGiftAdmin(force=false) {
   giftAdminLoading=true;
   try {
     const data=await api('/admin/gift-accounting');
-    $('gift-admin-summary').textContent='Кешбэк за покупки — в Tinerex. Вывод подарков выполняется автоматически после подтверждения клиента.';
+    $('gift-admin-summary').textContent='Кешбэк за покупки — в REX. Вывод подарков выполняется автоматически после подтверждения клиента.';
     const host=$('admin-gift-orders');host.replaceChildren();
     if(!data.orders.length && !data.claims?.length) host.textContent='Подарков на отправку нет.';
     for(const claim of data.claims || []) {
@@ -702,7 +702,7 @@ function updateDailyCountdown() {
   const data = state.case;
   const label=$('case-countdown-label'), value=$('case-countdown-value');
   const seconds = Math.max(0, Math.ceil((data.next_free_at - Date.now() - caseClockOffsetMs) / 1000));
-  if (!seconds) { label.textContent='Бесплатный бокс'; value.textContent='Можно открыть сейчас'; $('open-box').disabled=boxRequestPending || state.caseDeferred || !casePrizePools?.daily; $('box-next').textContent=''; return; }
+  if (!seconds) { label.textContent='Бесплатный кейс'; value.textContent='Можно открыть сейчас'; $('open-box').disabled=boxRequestPending || state.caseDeferred || !casePrizePools?.daily; $('box-next').textContent=''; return; }
   if (data.bonus_opens > 0) { label.textContent='Бонусное открытие доступно'; } else { label.textContent='До бесплатного открытия'; }
   const hours = String(Math.floor(seconds / 3600)).padStart(2, '0');
   const minutes = String(Math.floor(seconds % 3600 / 60)).padStart(2, '0');
@@ -930,7 +930,7 @@ function renderAdminCasePrizes(pools) {
       const save = adminButton('Сохранить призы',async()=>{
         const prizes = [...card.querySelectorAll('.admin-prize-row')].map(row=>Object.fromEntries([...row.children].map(input=>[input.dataset.field,input.value])));
         save.disabled=true;
-        try { const data=await api(`/admin/case-prizes/${id}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prizes})}); delete card.dataset.dirty; renderAdminCasePrizes(data.pools); notice(`Призы бокса «${name}» сохранены.`); }
+        try { const data=await api(`/admin/case-prizes/${id}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prizes})}); delete card.dataset.dirty; renderAdminCasePrizes(data.pools); notice(`Призы кейса «${name}» сохранены.`); }
         catch(error) { notice(error.message,true); }
         finally { save.disabled=false; }
       });
@@ -991,7 +991,7 @@ async function refreshAdmin() {
   renderAdminCasePrizes(data.casePrizePools);
   $('admin-orders-section').querySelector('summary').textContent = `Заявки (${data.orders.length})`;
   $('admin-case-withdrawals-section').querySelector('summary').textContent = `Вывод бонусов (${data.caseWithdrawals.length})`;
-  $('admin-prizes-section').querySelector('summary').textContent = `Призы бокса (${data.prizes.length})`;
+  $('admin-prizes-section').querySelector('summary').textContent = `Призы кейса (${data.prizes.length})`;
   const orders = $('admin-orders'); orders.replaceChildren();
   if (!data.orders.length) orders.textContent = 'Активных заявок нет.';
   for (const order of data.orders) {
@@ -1065,10 +1065,11 @@ async function searchAdminOrder() {
   } catch(error) { $('admin-order-search-result').replaceChildren(); notice(error.message,true); }
   finally { button.disabled=false; }
 }
+const confirmAction = window.createConfirmationDialog($('action-confirm'));
 async function adminOrderAction(order, action) {
   const delivered = order.asset === 'STARS' ? `купили ${order.crypto_amount} Stars для ${order.recipient}` : `отправили ${order.crypto_amount} ${order.asset} в сети ${order.network || 'не указана'} на ${order.recipient}`;
   const message = action === 'complete' ? `Подтвердите, что оплата #${order.id} поступила на карту и вы уже ${delivered}. Статус клиента станет «Выполнена».` : `Отклонить заявку #${order.id}? Статус клиента станет «Отклонена».`;
-  if (!window.confirm(message)) return;
+  if (!await confirmAction(message)) return;
   const activeCard = [...$('admin-orders').children].find(card => card.dataset.orderId === String(order.id));
   if (activeCard) for (const button of activeCard.querySelectorAll('button')) button.disabled = true;
   try {
@@ -1083,13 +1084,13 @@ async function adminOrderAction(order, action) {
   }
 }
 async function adminPrizeAction(prize) {
-  if (!window.confirm(`Подтвердите, что вы отправили ${prize.prize_amount} ${prize.prize_asset} на ${prize.payout_address}.`)) return;
+  if (!await confirmAction(`Подтвердите, что вы отправили ${prize.prize_amount} ${prize.prize_asset} на ${prize.payout_address}.`)) return;
   try { await api(`/admin/cases/${prize.id}/deliver`, {method:'POST'}); notice('Приз отмечен как отправленный.'); await refreshAdmin(); }
   catch(error) { notice(error.message,true); }
 }
 async function adminCaseWithdrawalAction(item,action) {
   const question = action === 'delivered' ? `Подтвердите отправку ${prizeAmount(item.amount)} ${item.asset} на ${item.payout_address}.` : `Отклонить вывод #${item.id}? Сумма вернётся на бонусный баланс клиента.`;
-  if (!window.confirm(question)) return;
+  if (!await confirmAction(question)) return;
   try { await api(`/admin/case-withdrawals/${item.id}/${action}`,{method:'POST'}); notice(action === 'delivered' ? 'Вывод отмечен как отправленный.' : 'Вывод отклонён, баланс возвращён.'); await refreshAdmin(); await refreshCase(); }
   catch(error) { notice(error.message,true); }
 }
@@ -1296,7 +1297,7 @@ $('save-case-costs').addEventListener('click', async () => {
     const costs = Object.fromEntries(paidBoxIds.map(id => [id, Number($(`admin-cost-${id}`).value)]));
     const result = await api('/admin/case-costs', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(costs) });
     for (const id of paidBoxIds) delete $(`admin-cost-${id}`).dataset.dirty;
-    state.case.case_costs_tenths = result.costs; renderCase(state.case); notice('Цены боксов сохранены.');
+    state.case.case_costs_tenths = result.costs; renderCase(state.case); notice('Цены кейсов сохранены.');
   } catch (error) { notice(error.message, true); } finally { button.disabled = false; }
 });
 for (const id of paidBoxIds) $(`admin-cost-${id}`).addEventListener('input', () => { $(`admin-cost-${id}`).dataset.dirty = 'true'; });
@@ -1350,7 +1351,7 @@ $('open-box').addEventListener('click', async () => {
   boxActiveId=selectedBoxId; boxAnimationFinished=false; boxOpening=null;
   $('box-reveal').classList.add('hidden'); $('box-result').classList.add('hidden'); $('box-result').classList.remove('is-open');
   $('box-player').classList.remove('has-result','is-preparing');
-  $('box-progress').textContent='Открываем бокс…'; $('box-progress').hidden=false;
+  $('box-progress').textContent='Открываем кейс…'; $('box-progress').hidden=false;
   closeCaseSheet(); showOverlay($('box-player'));
   if (lowPowerMode || boxSceneFailed) playBoxFallback();
   else if (boxSceneReady) startBoxSceneIfReady();
@@ -1362,7 +1363,7 @@ $('open-box').addEventListener('click', async () => {
     const isGift=Boolean(result.opening.gift_id);
     $('box-prize').textContent=isGift?`Ваш подарок — ${result.opening.gift_name}!`:`Вы получили ${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`;
     $('box-reveal-prize').textContent=isGift?result.opening.gift_name:`${prizeAmount(result.opening.prize_amount)} ${result.opening.prize_asset}`;
-    $('box-prize-description').textContent=isGift?'Подарок сохранён в инвентаре. Продайте его за Tinerex или выведите в Telegram.':'Приз добавлен в ваш бонусный баланс.';
+    $('box-prize-description').textContent=isGift?'Подарок сохранён в инвентаре. Продайте его за REX или выведите в Telegram.':'Приз добавлен в ваш бонусный баланс.';
     $('box-account').textContent=isGift?'В инвентарь':'Посмотреть баланс';
     setBoxRevealPrize(result.opening.prize_asset,result.opening.gift_id);
     $('box-credited').classList.remove('hidden'); $('box-legacy-claim').classList.add('hidden');
@@ -1471,11 +1472,13 @@ function startTabTour({ replay = false } = {}) {
   }
   const returnScroll = window.scrollY;
   const steps = [
-    { tab: 'exchange', title: 'Главная', text: 'Выберите звёзды или криптовалюту. Можно ввести сумму в гривнах или сразу указать, сколько хотите купить.' },
-    ...(state.boxEnabled ? [{ tab: 'box', title: 'Удача', text: 'Открывайте «Сияние» бесплатно раз в 24 часа. Нажмите на бокс, чтобы посмотреть, какие монеты внутри.' }] : []),
-    { tab: 'account', title: 'Кабинет', text: 'Откройте «Историю», чтобы проверить статус заявки. В разделе «Выигрыши» собраны призы из ваших боксов.' },
-    { tab: 'account', target: '.cashback-card', title: 'Tinerex за покупки', text: 'После выполнения покупки звёзд или криптовалюты вы получаете 2% кешбэка в Tinerex. Покупка на 100 ₴ даёт 20 Tinerex. Тратьте их на кейсы; прежние монеты остаются на балансе.' },
-    { tab: 'account', target: '[data-account-sheet="referrals"]', title: 'Приглашайте друзей', text: 'Откройте «Рефералы» и поделитесь своей ссылкой. За каждых трёх новых пользователей, которые впервые откроют TinerEX по вашей ссылке, вы получите одно дополнительное открытие «Сияния». Следите за счётчиком в этом разделе. Бонус не сбрасывает ежедневный таймер.' }
+    { tab: 'exchange', title: 'Главная', text: 'Выберите Telegram Stars или криптовалюту. Укажите получателя и сумму, проверьте заявку, затем оплатите и прикрепите чек. Статус покупки появится в профиле.' },
+    ...(state.boxEnabled ? [{ tab: 'box', title: 'Удача', text: '«Сияние» доступно бесплатно раз в 24 часа. Нажмите на кейс, чтобы посмотреть возможные награды и стоимость открытия. Платные кейсы открываются за REX.' }] : []),
+    { tab: 'account', target: '.cashback-card', title: 'Ваш баланс REX', text: 'REX — бонусные монеты приложения. Они начисляются после выполнения покупки. Баланс находится в разделе «Мой профиль», а потратить монеты можно на кейсы в «Удаче».' },
+    { tab: 'account', target: '[data-account-sheet="inventory"]', title: 'Ваши подарки', text: 'Выигранные подарки хранятся в «Инвентаре». Подарок можно продать за указанное количество REX или запросить отправку в Telegram. Если подарок в очереди, его статус появится на карточке.' },
+    { tab: 'account', target: '[data-account-sheet="history"]', title: 'История заявок', text: 'Здесь находятся ваши покупки и их статусы. К неоплаченной заявке можно вернуться. Выпавшие награды ищите отдельно в «Истории моих выигрышей».' },
+    { tab: 'account', target: '[data-account-sheet="referrals"]', title: 'Приглашайте друзей', text: 'Поделитесь ссылкой из раздела «Рефералы». За каждых трёх новых пользователей, впервые открывших приложение по вашей ссылке, вы получите дополнительное открытие «Сияния». Покупка не требуется, ежедневный таймер сохраняется.' },
+    { tab: 'account', target: '#profile-support', title: 'Мы рядом', text: 'Если нужна помощь, откройте «Поддержку» и укажите номер заявки. Обучение можно повторить в любое время через кнопку «Обучение» в профиле.' }
   ];
   let index = -1;
   let closing = false;
@@ -1539,7 +1542,7 @@ function startTabTour({ replay = false } = {}) {
       else window.scrollTo(0, 0);
     }
     $('tour-title').textContent = confirmingSkip ? 'Вы уверены, что хотите пропустить обучение?' : step?.title || 'Добро пожаловать в TinerEX!';
-    typeText(confirmingSkip ? '' : step?.text || 'Давайте освоимся. Покажем, как оформить покупку, получить кешбэк и пригласить друга.');
+    typeText(confirmingSkip ? '' : step?.text || 'Добро пожаловать в версию 2.0. Покажем, как оформить покупку, пользоваться REX, находить подарки и следить за заявками.');
     $('tour-text').hidden = confirmingSkip;
     $('tour-step').hidden = welcome || confirmingSkip;
     $('tour-spot').disabled = confirmingSkip;

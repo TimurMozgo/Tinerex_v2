@@ -33,6 +33,8 @@ await copyFile(path.join(source, 'profile.css'), path.join(output, 'profile.css'
 await copyFile(path.join(source, 'checkout.css'), path.join(output, 'checkout.css'));
 await copyFile(path.join(source, 'storefront.css'), path.join(output, 'storefront.css'));
 await copyFile(path.join(source, 'case-sheet.css'), path.join(output, 'case-sheet.css'));
+await copyFile(path.join(source, 'overlays.css'), path.join(output, 'overlays.css'));
+await copyFile(path.join(source, 'confirmation-dialog.js'), path.join(output, 'confirmation-dialog.js'));
 await copyFile(path.join(source, 'app.js'), path.join(output, 'app.js'));
 await copyFile(path.join(source, 'draft-cancellations.js'), path.join(output, 'draft-cancellations.js'));
 await copyFile(path.join(source, 'case-audio.js'), path.join(output, 'case-audio.js'));

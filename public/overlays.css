@@ -1,0 +1,86 @@
+/* UI 2.0 shared surfaces; existing action IDs and overlay transitions are retained. */
+html[data-theme=dark] {
+  --bg:#08070e; --surface:#100b18; --panel:#1a1224; --card:#130e1c;
+  --text:#faf5ff; --ink:#faf5ff; --muted:#bbacc9; --soft-ink:#bbacc9;
+  --border:#51405f; --edge:#51405f; --order-field:#1a1224;
+}
+html[data-theme] body :is(.success-card,.reward-card,.tour-tip,#action-confirm,.box-result) {
+  border:1px solid #805697; background:radial-gradient(ellipse at 90% 0,#52216855,transparent 65%),linear-gradient(145deg,#170e23,#0b0812 75%);
+  color:#faf5ff; box-shadow:inset 0 1px #e3bbff20,0 20px 65px #0009; border-radius:26px;
+}
+html[data-theme] body :is(.success-backdrop,.reward-backdrop,.sheet-backdrop) { background:#06030bd9; backdrop-filter:blur(5px); }
+html[data-theme] body :is(.success-card,.reward-card,.box-result,#action-confirm) :is(.primary,[data-confirm-accept]),
+html[data-theme] body #tour-next { min-height:48px; border:1px solid #ae80ff; border-radius:14px; background:linear-gradient(165deg,#925fff,#5124ef); color:#fff; box-shadow:inset 0 1px #d2b0ff55; font-size:15px; font-weight:750; }
+html[data-theme] body :is(.success-card,.reward-card,.box-result,#action-confirm) :is(.secondary,[data-confirm-cancel]) { min-height:46px; border:1px solid #78558e; border-radius:14px; background:#24152f; color:#f4e7ff; box-shadow:none; font-size:14px; }
+html[data-theme] body :is(.success-card,.reward-card,.tour-tip,#action-confirm,.box-result) button:focus-visible { outline:2px solid #e9c6ff; outline-offset:3px; }
+html[data-theme] body :is(.reward-close,#admin-receipt-close,.box-close,.box-sound) { border:1px solid #78558e; background:#21152f; color:#f8ecff; box-shadow:none; }
+html[data-theme] body :is(.success-card,.reward-card) { padding:30px 22px 24px; max-height:calc(100dvh - 32px); overflow-y:auto; }
+html[data-theme] body :is(.success-card,.reward-card) h2 { color:#fff; font-size:28px; line-height:1.15; letter-spacing:-.6px; text-wrap:balance; }
+html[data-theme] body :is(.success-card,.reward-card) p { color:#c6b4d5; line-height:1.55; }
+html[data-theme] body #status-view { --status-accent:#e4be78; }
+html[data-theme] body #status-view[data-status=completed] { --status-accent:#85e2b4; }
+html[data-theme] body #status-view[data-status=rejected] { --status-accent:#ff9eaf; }
+html[data-theme] body #status-view .success-check { width:76px; height:76px; margin:0 auto 20px; color:var(--status-accent); background:#302039; box-shadow:0 0 24px #9a49cd22; }
+html[data-theme] body #status-view .success-check svg { width:56px; height:56px; }
+html[data-theme] body #status-view .success-number { margin:24px 0 18px; border:1px solid #59406d; border-radius:18px; padding:18px; background:#0c0814; }
+html[data-theme] body #status-view .success-number :is(span,small) { color:#bc9fd1; }
+html[data-theme] body #status-view .success-number strong { color:var(--status-accent); font-size:30px; letter-spacing:1px; overflow-wrap:anywhere; }
+html[data-theme] body #status-items { color:#e7d6f1; overflow-wrap:anywhere; }
+html[data-theme] body #status-view .success-card #status-home { background:linear-gradient(165deg,#925fff,#5124ef); border:1px solid #ae80ff; border-radius:14px; color:#fff; }
+html[data-theme] body #reward-modal .reward-medallion { width:98px; height:98px; margin:10px auto 22px; border:4px double #ffe8ab; color:#805022; background:radial-gradient(circle at 28% 24%,#fff3d2,#e5ad69 55%,#8a502e); box-shadow:inset 0 0 0 5px #97582d55,0 0 36px #c36bee33; font-size:64px; }
+html[data-theme] body #reward-modal .reward-kicker { color:#d4a9ef; letter-spacing:1.7px; }
+html[data-theme] body #reward-modal #reward-amount { margin:16px 0 14px; color:#f8d69c; font-size:36px; text-shadow:none; overflow-wrap:anywhere; }
+html[data-theme] body #reward-modal .reward-copy { color:#c6b4d5; font-size:14px; }
+html[data-theme] body #tab-tour .tour-tip { padding:22px 20px 18px; width:min(350px,calc(100% - 24px)); border-radius:24px; }
+html[data-theme] body #tab-tour .tour-heading { align-items:flex-start; }
+html[data-theme] body #tour-title { color:#fff; font-size:23px; line-height:1.2; letter-spacing:-.4px; text-wrap:balance; }
+html[data-theme] body #tour-step { flex:none; padding:4px 8px; border:1px solid #674280; border-radius:999px; background:#291637; color:#d8b2f3; font-size:11px; white-space:nowrap; }
+html[data-theme] body #tab-tour .tour-tip p { margin:16px 0 22px; color:#cbb9da; font-size:14px; line-height:1.6; }
+html[data-theme] body #tab-tour .tour-actions { gap:12px; align-items:stretch; }
+html[data-theme] body #tour-skip { color:#cbb7dc; font-size:12px; line-height:1.35; padding:8px 4px; }
+html[data-theme] body #tour-next { padding:10px 18px; flex:none; }
+html[data-theme] body #tab-tour.welcome { background:#06030bd9; }
+html[data-theme] body #tab-tour.welcome .tour-actions { gap:8px; }
+html[data-theme] body #tab-tour .confirm-skip .tour-actions { gap:10px; }
+html[data-theme] body #tour-spot { border-color:#d8abff; box-shadow:0 0 14px #a86cec55,inset 0 0 8px #a86cec33,0 0 0 200vmax #06030bd9; }
+html[data-theme] body #inventory-action-sheet .sheet-panel { background:radial-gradient(ellipse at 90% 0,#52216855,transparent 65%),#100b18; border-color:#805697; }
+html[data-theme] body #inventory-action-sheet.is-withdraw .sheet-panel { border:1px solid #805697; border-radius:24px; }
+html[data-theme] body #inventory-action-sheet .inventory-action-image { width:124px; height:124px; margin:20px auto; }
+html[data-theme] body #inventory-action-sheet #inventory-action-value { color:#f5d598; margin:18px 0; }
+html[data-theme] body #inventory-action-sheet #inventory-action-confirm,
+html[data-theme] body #account-sheet #case-withdraw-submit { min-height:48px; border:1px solid #ae80ff; border-radius:14px; background:linear-gradient(165deg,#925fff,#5124ef); color:#fff; box-shadow:inset 0 1px #d2b0ff55; }
+html[data-theme] body #inventory-action-sheet #inventory-action-cancel,
+html[data-theme] body #account-sheet #case-withdraw-cancel { min-height:46px; border:1px solid #78558e; border-radius:14px; background:#24152f; color:#f4e7ff; padding:12px; }
+html[data-theme] body #account-sheet #case-withdraw-form { margin:20px 0; padding:18px; border:1px solid #634478; border-radius:20px; background:#160e20; }
+html[data-theme] body #account-sheet #case-withdraw-title { color:#f2e1fc; line-height:1.4; }
+html[data-theme] body #box-player { background:#08070e; }
+html[data-theme] body #box-result { padding:24px 20px; }
+html[data-theme] body #box-result strong { color:#f2d198; font-size:25px; }
+html[data-theme] body #box-result :is(span,label) { color:#c6b4d5; line-height:1.55; font-size:14px; }
+html[data-theme] body #box-result .input-wrap { background:#1a1224; border-color:#684979; }
+html[data-theme] body #box-result input { color:#fff; }
+html[data-theme] body #admin-receipt-view { background:#08070ef2; }
+html[data-theme] body #notice { border:1px solid #87619c; border-radius:16px; background:linear-gradient(135deg,#281435,#110c1a); color:#f1e4fb; font-size:14px; line-height:1.5; padding:15px 18px; }
+html[data-theme] body #notice.error { border-color:#b26179; background:linear-gradient(135deg,#311324,#130b16); color:#ffd6df; }
+html[data-theme] body #action-confirm { inset:0; margin:auto; width:calc(100% - 24px); max-width:420px; max-height:calc(100dvh - 32px); height:fit-content; padding:26px 22px; }
+html[data-theme] body #action-confirm::backdrop { background:#06030bd9; backdrop-filter:blur(5px); }
+html[data-theme] body #action-confirm h2 { margin:0 0 18px; color:#fff; font-size:25px; line-height:1.2; }
+html[data-theme] body #action-confirm p { color:#cbb9da; font-size:15px; line-height:1.6; overflow-wrap:anywhere; white-space:pre-line; }
+html[data-theme] body #action-confirm .confirm-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:24px; }
+html[data-theme] body #action-confirm button { margin:0; padding:12px 8px; font-weight:750; }
+html[data-theme] body #admin-tab { --text:#faf5ff; --muted:#bbacc9; --panel:#1a1224; --card:#130e1c; --border:#51405f; }
+html[data-theme] body #admin-tab :is(.glass,.admin-group,.admin-order,.admin-prize,.admin-recent) { background:#100b18; color:#f5eafa; border-color:#594269; }
+html[data-theme] body #admin-tab :is(.secondary,.back-link,.mini-link) { background:#24152f; color:#e3c8f6; border-color:#765289; }
+html[data-theme] body .maintenance-screen { --maintenance-icon-fill:#311343; background:radial-gradient(ellipse at 50% 40%,#43166055,transparent 65%),#08070e; color:#fbf5ff; }
+html[data-theme] body .maintenance-screen p { color:#bfaace; }
+html[data-theme] body .maintenance-screen button { background:#24152f; border-color:#805697; color:#f4e6ff; }
+@media(max-width:360px) {
+  html[data-theme] body :is(.success-card,.reward-card,#action-confirm) { padding-inline:18px; }
+  html[data-theme] body #tab-tour .tour-tip { padding:20px 16px 16px; }
+  html[data-theme] body #tour-title { font-size:21px; }
+  html[data-theme] body #action-confirm .confirm-actions { gap:8px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme] body :is(.reward-coins,.reward-medallion,#reward-amount) { animation:none!important; }
+  html[data-theme] body .reward-coins { display:none; }
+}

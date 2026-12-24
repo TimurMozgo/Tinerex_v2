@@ -159,7 +159,7 @@ function pagesBalance_(id) {
   const earned=pagesAllOrderRows_().filter(r=>String(r[2])===String(id) && r[11]==='completed').reduce((sum,r)=>sum+Number(r[16]||0),0);
   const cashInitialized=row[15]!=='' && row[15]!=null;
   let available=Math.round(Number(row[5]||0)*10)+referrals-(initialized?Number(row[10]):0)-(initialized?spent-Number(row[11]):0)+(cashInitialized?earned-Number(row[15]):0)+sales-Number(row[16]||0);
-  if(!Number.isSafeInteger(available)) throw new Error('Проверьте баланс Tinerex в столбце F.');
+  if(!Number.isSafeInteger(available)) throw new Error('Проверьте баланс REX в столбце F.');
   available=Math.max(0,available);
   if(!initialized || !cashInitialized || Number(row[5])!==available/10 || Number(row[10])!==referrals || Number(row[11])!==spent || Number(row[15])!==earned || Number(row[16]||0)!==sales) {
     row[5]=available/10;row[10]=referrals;row[11]=spent;row[15]=earned;row[16]=sales;
@@ -308,7 +308,7 @@ function giftAction_(action,p) {
     pagesEvent_(p.code,target,p.adminId,reason);
     return {already:false,opening:boxOpening_(row),user_id:String(row[1])};
   });
-  if(action==='gift_accounting') throw new Error('Кешбэк в гривнах отключён. За выполненные покупки начисляется 2% в Tinerex.');
+  if(action==='gift_accounting') throw new Error('Кешбэк в гривнах отключён. За выполненные покупки начисляется 2% в REX.');
   throw new Error('unknown gift action');
 }
 
@@ -540,7 +540,7 @@ function pagesAction_(action,p) {
       else throw new Error('Бесплатный бокс ещё не доступен.');
     } else {
       cost=settings.costs[p.boxId];
-      if (!Number.isSafeInteger(cost) || cost<=0 || status.florcoin_balance_tenths<cost) throw new Error('Недостаточно Tinerex для этого бокса.');
+      if (!Number.isSafeInteger(cost) || cost<=0 || status.florcoin_balance_tenths<cost) throw new Error('Недостаточно REX для этого кейса.');
     }
     const pool=settings.pools[p.boxId];let pick=p.roll;
     const prize=pool.find(item=>(pick-=item.weight)<0);
