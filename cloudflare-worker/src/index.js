@@ -7,6 +7,7 @@ import {runCaseReminders} from './case-reminders.js';
 import {fragmentStarsRate,fragmentQuoteStars,fragmentQuoteUah} from './fragment-stars.js';
 import {randomBelow,runGiftNotifications} from './surprise-gifts.js';
 import {broadcastApi,runBroadcast,broadcastWebhook} from './broadcast.js';
+import {d1Enabled,d1Action,runD1Reports} from './d1-store.js';
 const encoder = new TextEncoder();
 const validAssets = new Set(['USDT','DOGS','GRAM','TRUMP','DASH']);
 const fixedNetwork = {DOGS:'TON',GRAM:'TON',TRUMP:'SOL',DASH:'DASH'};
@@ -51,6 +52,12 @@ function requireConfig(env) {
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(env.APPS_SCRIPT_URL)) throw new Error('Адрес Apps Script некорректен.');
 }
 async function sheet(env,action,payload) {
+  if(d1Enabled(env))return d1Action(env,action,payload);
+  return appsScript(env,action,payload);
+}
+async function appsScript(env,action,payload) {
+  const started=Date.now();
+  try {
   const signed=JSON.stringify({issuedAt:Date.now(),action,payload}).replace(/[\u007f-\uffff]/g,char=>'\\u'+char.charCodeAt(0).toString(16).padStart(4,'0'));
   const signature=base64url(await hmac(env.APPS_SCRIPT_SECRET,signed));
   const response=await fetch(env.APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({signed,signature}),redirect:'follow',signal:AbortSignal.timeout(action==='stars_topup_check'?6000:25000)});
@@ -58,6 +65,7 @@ async function sheet(env,action,payload) {
   const result=await response.json();
   if (!result.ok) {if(result.error==='MAINTENANCE')throw maintenanceError();throw new Error(result.error || 'Не удалось записать данные в таблицу.');}
   return result.data;
+  } finally { console.log(JSON.stringify({event:"apps_script_timing",action,durationMs:Date.now()-started})); }
 }
 async function bot(env,method,body) {
   const response=await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,{method:'POST',body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{'Content-Type':'application/json'},signal:AbortSignal.timeout(method==='answerPreCheckoutQuery'?3000:20000)});
@@ -517,6 +525,7 @@ async function webhook(update,env) {
 
 export default {
   async scheduled(event,env,ctx) {
+    ctx.waitUntil(runD1Reports(env,appsScript).catch(()=>console.warn('D1 report delivery pending; will retry')));
     ctx.waitUntil(Promise.allSettled([runBroadcast(env,sheet),runCaseReminders(env,sheet),runNotifications(env,{sheet,bot}),runAutomaticGifts(env,{sheet,bot})]).then(results=>{
       results.forEach((result,index)=>{ if(result.status==='rejected') console.warn(['broadcast scheduler failed','case reminder scheduler failed','notification scheduler failed','automatic gifts scheduler failed'][index]); });
     }));
