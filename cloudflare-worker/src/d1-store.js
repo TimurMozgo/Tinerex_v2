@@ -61,7 +61,7 @@ export async function runD1Reports(env,send) {
   if(!d1Enabled(env))return;
   if(!env.DB)throw unavailable('Хранилище D1 не подключено.');
   const meta=await env.DB.prepare(metaSQL).first();checkMeta(meta);
-  const pending=await env.DB.prepare('SELECT id,revision,collection,position,data FROM d1_reports WHERE delivered_at IS NULL ORDER BY id LIMIT 40').all();
+  const pending=await env.DB.prepare('SELECT id,revision,collection,position,data FROM d1_reports WHERE delivered_at IS NULL ORDER BY id LIMIT 10').all();
   const items=[];
   for(const row of pending.results) {
     const next={...row,data:JSON.parse(row.data)};
@@ -74,3 +74,4 @@ export async function runD1Reports(env,send) {
   if(receipt?.snapshotId!==meta.snapshot_id||!Array.isArray(receipt.ids)||receipt.ids.length!==items.length||items.some((row,i)=>receipt.ids[i]!==row.id))throw new Error('Invalid report acknowledgement');
   await env.DB.batch(items.map(row=>env.DB.prepare('UPDATE d1_reports SET delivered_at=? WHERE id=? AND delivered_at IS NULL').bind(new Date().toISOString(),row.id)));
 }
+
