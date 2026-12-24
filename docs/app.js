@@ -99,7 +99,7 @@ function setBoxRevealPrize(asset,giftId) { const image=$('box-reveal-coin-image'
 const prizeDate = value => { const date=new Date(value); if (!value || Number.isNaN(date.getTime())) return null; const parts=Object.fromEntries(new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(date).map(part=>[part.type,part.value])); return `${parts.day}.${parts.month}.${parts.year} (${parts.hour}:${parts.minute})`; };
 function parseUah(raw) { const cleaned = raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,2})?$/.test(cleaned)) return null; const value = Number(cleaned.replace(',','.')); return Number.isFinite(value) && value > 0 && value <= 10000000 ? value : null; }
 function parseCoins(raw) { const cleaned=raw.trim().replace(/[\s\u00a0\u202f]/g,''); if (!/^\d+(?:[.,]\d{0,8})?$/.test(cleaned)) return null; const value=Number(cleaned.replace(',','.')); return Number.isFinite(value) && value>0 && value<=10000000000 ? value : null; }
-function notice(message, error = false) { if(maintenanceActive)return; const el = $('notice'); el.textContent = message; el.classList.toggle('error', error); showOverlay(el); clearTimeout(el.noticeTimer); el.noticeTimer=setTimeout(()=>hideOverlay(el),4600); }
+function notice(message, error = false) { if(maintenanceActive)return; window.tinerHaptic?.(error?'error':'success'); const el = $('notice'); el.textContent = message; el.classList.toggle('error', error); showOverlay(el); clearTimeout(el.noticeTimer); el.noticeTimer=setTimeout(()=>hideOverlay(el),4600); }
 function showOverlay(element) {
   clearTimeout(element.hideTimer);
   if (element.openFrame) cancelAnimationFrame(element.openFrame);
@@ -1478,7 +1478,7 @@ function startTabTour({ replay = false } = {}) {
     { tab: 'account', target: '[data-account-sheet="inventory"]', title: 'Ваши подарки', text: 'Выигранные подарки хранятся в «Инвентаре». Подарок можно продать за указанное количество REX или запросить отправку в Telegram. Если подарок в очереди, его статус появится на карточке.' },
     { tab: 'account', target: '[data-account-sheet="history"]', title: 'История заявок', text: 'Здесь находятся ваши покупки и их статусы. К неоплаченной заявке можно вернуться. Выпавшие награды ищите отдельно в «Истории моих выигрышей».' },
     { tab: 'account', target: '[data-account-sheet="referrals"]', title: 'Приглашайте друзей', text: 'Поделитесь ссылкой из раздела «Рефералы». За каждых трёх новых пользователей, впервые открывших приложение по вашей ссылке, вы получите дополнительное открытие «Сияния». Покупка не требуется, ежедневный таймер сохраняется.' },
-    { tab: 'account', target: '#profile-support', title: 'Мы рядом', text: 'Если нужна помощь, откройте «Поддержку» и укажите номер заявки. Обучение можно повторить в любое время через кнопку «Обучение» в профиле.' }
+    { tab: 'account', target: '#profile-support', title: 'Мы рядом', text: 'Если нужна помощь, откройте «Поддержку» и опишите свою проблему. Обучение можно повторить в любое время через кнопку «Обучение» в профиле.' }
   ];
   let index = -1;
   let closing = false;
@@ -1486,12 +1486,14 @@ function startTabTour({ replay = false } = {}) {
   let confirmingSkip = false;
   const tip = tourDialog.querySelector('.tour-tip');
   let typingFrame = 0;
+  let trackingFrame = 0;
+  let lastHighlight = '';
   let entranceAnimation;
   function typeText(message) {
     cancelAnimationFrame(typingFrame);
     $('tour-transcript').textContent = message;
     const typed = $('tour-typed');
-    if (!message || reducedMotion.matches) {
+    if (!message) {
       typed.textContent = message;
       return;
     }
@@ -1499,7 +1501,7 @@ function startTabTour({ replay = false } = {}) {
     const output = document.createTextNode('');
     typed.replaceChildren(output);
     const start = performance.now();
-    const interval = 32;
+    const interval = 24;
     let shown = 0;
     function tick(now) {
       const count = Math.min(letters.length, 1 + Math.floor(Math.max(0, now - start) / interval));
@@ -1509,21 +1511,42 @@ function startTabTour({ replay = false } = {}) {
     }
     typingFrame = requestAnimationFrame(tick);
   }
+  function trackHighlight() {
+    const step=steps[index];
+    if(step && !confirmingSkip) {
+      const target=step.target?document.querySelector(step.target):$('tab-'+step.tab).firstElementChild;
+      const rect=target.getBoundingClientRect(),spot=$('tour-spot');
+      const geometry=[index,rect.left,rect.top,rect.width,rect.height].join(':');
+      if(geometry!==lastHighlight){Object.assign(spot.style,{left:(rect.left-4)+'px',top:(rect.top-4)+'px',width:(rect.width+8)+'px',height:(rect.height+8)+'px',borderRadius:step.target?getComputedStyle(target).borderRadius:'50%'});lastHighlight=geometry;}
+    }
+    if(!closing)trackingFrame=requestAnimationFrame(trackHighlight);
+  }
   function position() {
     const step = steps[index];
     const width = tourDialog.clientWidth, height = tourDialog.clientHeight;
+    tip.style.maxHeight = Math.max(120, height - 32) + 'px';
     let center = width / 2, top = (height - tip.offsetHeight) / 2;
-    if (step) {
+    if (step && !confirmingSkip) {
       const target = step.target ? document.querySelector(step.target) : $('tab-' + step.tab).firstElementChild;
-      const rect = target.getBoundingClientRect();
-      center = rect.left + rect.width / 2;
-      tourDialog.style.setProperty('--tour-x', center + 'px');
+      let rect = target.getBoundingClientRect();
+      if(step.target) {
+        // Reserve separate regions for the highlighted card and the tip. The invisible
+        // transcript reserves the final text height before the typewriter starts.
+        tip.style.maxHeight = Math.max(150, height - rect.height - 52) + 'px';
+        top = height - tip.offsetHeight - 16;
+        const desiredTop = Math.max(12, (top - 20 - rect.height) / 2);
+        window.scrollBy({top:rect.top-desiredTop,behavior:'instant'});
+        rect = target.getBoundingClientRect();
+      } else {
+        tip.style.maxHeight = Math.max(150, rect.top - 32) + 'px';
+        top = rect.top - 16 - tip.offsetHeight;
+      }
+      const targetCenter = rect.left + rect.width / 2;
+      tourDialog.style.setProperty('--tour-x', targetCenter + 'px');
       tourDialog.style.setProperty('--tour-y', (rect.top + rect.height / 2) + 'px');
       tourDialog.style.setProperty('--tour-width', (rect.width + 8) + 'px');
       tourDialog.style.setProperty('--tour-height', (rect.height + 8) + 'px');
       tourDialog.style.setProperty('--tour-radius', step.target ? '19px' : '50%');
-      top = rect.top - 18 - tip.offsetHeight;
-      if (top < 12) top = rect.bottom + 18;
     }
     const left = Math.max(12, Math.min(center - tip.offsetWidth / 2, width - tip.offsetWidth - 12));
     tourDialog.style.setProperty('--tip-left', left + 'px');
@@ -1533,6 +1556,7 @@ function startTabTour({ replay = false } = {}) {
     const step = steps[index];
     const welcome = !step;
     tourDialog.classList.toggle('welcome', welcome);
+    tourDialog.classList.toggle('confirming', confirmingSkip);
     if (step) {
       const tab = $(step.tab + '-tab');
       const changingTab = tab.classList.contains('hidden');
@@ -1546,10 +1570,14 @@ function startTabTour({ replay = false } = {}) {
     $('tour-text').hidden = confirmingSkip;
     $('tour-step').hidden = welcome || confirmingSkip;
     $('tour-spot').disabled = confirmingSkip;
+    $('tour-spot').hidden = confirmingSkip;
     tip.classList.toggle('confirm-skip', confirmingSkip);
     $('tour-step').textContent = (index + 1) + ' / ' + steps.length;
-    $('tour-skip').textContent = confirmingSkip ? 'Да, уверен' : 'Пропустить обучение';
-    $('tour-next').textContent = confirmingSkip ? 'Нет, продолжить обучение' : welcome ? 'Начать обучение' : index === steps.length - 1 ? 'Готово' : 'Далее';
+    $('tour-back').hidden = confirmingSkip;
+    $('tour-back').disabled = welcome;
+    $('tour-skip').textContent = confirmingSkip ? 'Да, уверен(а)' : 'Закрыть';
+    $('tour-next').textContent = confirmingSkip ? 'Нет, продолжить обучение' : welcome ? 'Начать' : index === steps.length - 1 ? 'Готово' : 'Продолжить';
+    $('tour-text').scrollTop = 0;
     position();
   }
   async function transition(change) {
@@ -1570,6 +1598,7 @@ function startTabTour({ replay = false } = {}) {
     if (closing || switching) return;
     closing = true;
     cancelAnimationFrame(typingFrame);
+    cancelAnimationFrame(trackingFrame);
     try { localStorage.setItem(key, '1'); } catch {}
     try { tourCloud?.setItem(tourFlag, '1', () => {}); } catch {}
     tourDialog.classList.add('leaving');
@@ -1601,6 +1630,7 @@ function startTabTour({ replay = false } = {}) {
     });
   }
   $('tour-next').onclick = $('tour-spot').onclick = next;
+  $('tour-back').onclick = () => {if(index>=0 && !confirmingSkip)transition(()=>{index--;});};
   $('tour-skip').onclick = () => confirmingSkip ? finish() : confirmSkip(true);
   tourDialog.oncancel = event => { event.preventDefault(); confirmSkip(!confirmingSkip); };
   document.body.classList.add('tour-open');
@@ -1608,6 +1638,7 @@ function startTabTour({ replay = false } = {}) {
   if (replay) showFlow('home');
   tourDialog.showModal();
   render();
+  trackHighlight();
   window.addEventListener('resize', position);
 }
 $('replay-tour').addEventListener('click', () => startTabTour({ replay: true }));

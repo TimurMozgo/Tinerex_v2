@@ -84,3 +84,21 @@ html[data-theme] body .maintenance-screen button { background:#24152f; border-co
   html[data-theme] body :is(.reward-coins,.reward-medallion,#reward-amount) { animation:none!important; }
   html[data-theme] body .reward-coins { display:none; }
 }
+
+/* Keep the highlighted card clear on short Telegram viewports. */
+body.tour-open::after { content:""; display:block; height:100dvh; pointer-events:none; }
+html[data-theme] body #tab-tour .tour-tip { box-sizing:border-box; width:min(420px,calc(100% - 24px)); display:flex; flex-direction:column; overflow:hidden; transition:none; padding:20px 18px 18px; }
+html[data-theme] body #tab-tour .tour-heading { flex-shrink:0; }
+html[data-theme] body #tab-tour #tour-text { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; margin:14px 0 18px; }
+html[data-theme] body #tab-tour #tour-transcript { opacity:0; }
+html[data-theme] body #tab-tour #tour-typed { opacity:1; }
+html[data-theme] body #tab-tour .tour-actions { display:grid; grid-template-columns:1fr 1fr 1.15fr; gap:8px; flex-shrink:0; position:static; padding:0; background:transparent; }
+html[data-theme] body #tab-tour .tour-actions button { min-width:0; min-height:52px; padding:10px 5px; border-radius:16px; font-size:13px; font-weight:750; line-height:1.25; background:linear-gradient(150deg,#25202d,#100d17); }
+html[data-theme] body #tab-tour :is(#tour-next,#tour-back) { border:1px solid #e9c16b; color:#f5cf7d; box-shadow:inset 0 0 10px #efc96c12,0 0 12px #dfb45626; }
+html[data-theme] body #tab-tour #tour-skip { border:1px solid #ff4668; color:#ff5875; box-shadow:inset 0 0 10px #ff466812,0 0 12px #ff466826; }
+html[data-theme] body #tab-tour #tour-back:disabled { opacity:.35; box-shadow:none; }
+html[data-theme] body #tab-tour .confirm-skip .tour-actions { grid-template-columns:1fr; margin-top:20px; gap:12px; }
+html[data-theme] body #tab-tour .confirm-skip .tour-actions button { min-height:58px; font-size:16px; padding:12px; }
+html[data-theme] body #tab-tour .tour-actions [hidden] { display:none; }
+html[data-theme] body #tab-tour.confirming { background:#06030bd9; }
+html[data-theme] body #tour-spot { padding:0; margin:0; min-width:0; min-height:0; max-width:none; max-height:none; box-sizing:border-box; transform:none; transition:none; }
