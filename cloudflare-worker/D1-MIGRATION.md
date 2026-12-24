@@ -24,9 +24,10 @@ Run `npm run test:d1`, `npm test`, `npm run check`, and `node scripts/check-rele
 
 ## Reports and ongoing operations
 
-The scheduled job delivers up to 40 pending row patches per tick through the existing signed transport. It sends no request-time Sheets writes. Receipts must acknowledge the exact batch; failure leaves durable pending rows for retry. Apps Script writes separate `D1 TinerEX …` report tabs; version numbers reject duplicate/older deliveries. Original tabs stay archived. Report columns are a version column plus original fields; row 2 contains the original headers. **Editing reports does not edit working balances/settings.** Use the existing admin operations, or a separately audited D1 operation where no admin endpoint exists.
+The scheduled job delivers up to 10 pending row patches per tick through the existing signed transport. It sends no request-time Sheets writes. Receipts must acknowledge the exact batch; failure leaves durable pending rows for retry. Apps Script writes separate `D1 TinerEX …` report tabs; version numbers reject duplicate/older deliveries. Original tabs stay archived. Report columns are a version column plus original fields; row 2 contains the original headers. **Editing reports does not edit working balances/settings.** Use the existing admin operations, or a separately audited D1 operation where no admin endpoint exists.
 
 Monitor pending report count/oldest age, D1 errors and revision retries before release. Initial reports may take many minutes for large exports; report latency must not be confused with missing operational data. Retain the export and outbox until parity is verified. Report delivery never triggers payments or gift sends.
 
 After business-rule changes regenerate the engine, test it, and deliberately update the verified source hash as part of a reviewed migration. A mismatch fails closed rather than silently running an unverified ruleset.
+
 
