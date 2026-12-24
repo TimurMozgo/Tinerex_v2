@@ -361,12 +361,14 @@ const draftCancellations=window.createDraftCancellationQueue({
 function maybeShowResumeOrder() {
   const dialog=$('resume-order');
   if(dialog.open) return true;
-  if(resumePromptDone || resumeCandidates===null || document.hidden || $('app-splash') || $('tab-tour').open || $('settings-dialog').open || rewardActive || !$('box-player').classList.contains('hidden') || !$('status-view').classList.contains('hidden')) return false;
+  if(resumePromptDone || resumeCandidates===null || document.hidden || $('app-splash') || $('tab-tour').open || rewardActive || !$('box-player').classList.contains('hidden') || !$('status-view').classList.contains('hidden')) return false;
   resumePromptDone=true;
   if(activeOrder) return false;
   resumeOrder=resumeCandidates.find(candidate=>state.orders?.some(order=>String(order.id)===String(candidate.id) && order.status==='pending_payment'));
   if(!resumeOrder) return false;
-  $('resume-order-details').textContent=`№ ${resumeOrder.public_code || resumeOrder.id} · ${resumeOrder.asset==='STARS' ? Number(resumeOrder.crypto_amount).toLocaleString('ru-RU')+' Stars' : fmtCrypto(resumeOrder.crypto_amount)+' '+resumeOrder.asset} · ${fmt(resumeOrder.uah_amount)} UAH`;
+  $('resume-order-code').textContent=resumeOrder.public_code || resumeOrder.id;
+  $('resume-order-asset').textContent=resumeOrder.asset==='STARS' ? Number(resumeOrder.crypto_amount).toLocaleString('ru-RU')+' Stars' : fmtCrypto(resumeOrder.crypto_amount)+' '+resumeOrder.asset;
+  $('resume-order-amount').textContent=`${fmt(resumeOrder.uah_amount)} UAH`;
   dialog.showModal();
   showOverlay(dialog);
   $('resume-continue').focus({preventScroll:true});
@@ -542,7 +544,6 @@ async function refresh(path = '/bootstrap', options) {
   $('ref-link').textContent = state.botUsername ? `https://t.me/${state.botUsername}?start=ref_${state.user.tg_id}` : 'BOT_USERNAME не настроен';
   $('copy-ref').disabled = !state.botUsername;
   $('share-ref').disabled = !state.botUsername;
-  $('support-handle').textContent = `@${state.supportUsername || 'TinerexSupportBot'}`;
   $('admin-panel').classList.toggle('hidden', !state.isAdmin);
   $('daily-banner').hidden = !state.boxEnabled;
   $('tab-box').disabled = !state.boxEnabled;
@@ -1124,9 +1125,6 @@ function openSupport() {
   if (tg?.openTelegramLink) tg.openTelegramLink(url);
   else window.open(url, '_blank', 'noopener,noreferrer');
 }
-const settingsDialog = $('settings-dialog');
-$('open-settings').addEventListener('click', () => settingsDialog.showModal());
-$('support-link').addEventListener('click', openSupport);
 $('profile-support').addEventListener('click', openSupport);
 $('status-support').addEventListener('click', openSupport);
 $('admin-back').addEventListener('click', () => showTab('account'));
