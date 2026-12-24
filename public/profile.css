@@ -1,0 +1,325 @@
+/* Approved profile 2.0. Scope the palette to this page; retain the existing tabbar. */
+/* Profile sheets use their own palette without changing the page or navigation. */
+html[data-theme] body :is(#account-sheet, #inventory-action-sheet) {
+  --surface: #13101e; --ink: #f7f4fc; --soft-ink: #b9b1cb; --edge: #4b405d;
+  --account-soft: #191523; --account-accent: #cfadff; --account-button: #241c36;
+  --text: #f7f4fc; --muted: #b9b1cb;
+  color-scheme: dark;
+}
+html[data-theme] body :is(#account-sheet, #inventory-action-sheet) .sheet-panel {
+  padding: 10px 18px calc(24px + env(safe-area-inset-bottom));
+  border: 1px solid #74558f; border-bottom: 0; border-radius: 28px 28px 0 0;
+  background: radial-gradient(ellipse 100% 240px at 40% 0, #39124b70, transparent 90%), #09080f;
+  color: #f7f4fc; box-shadow: 0 -10px 50px #0009; max-height: 90dvh;
+}
+html[data-theme] body #account-sheet .sheet-heading { margin: 22px 0 24px; align-items: flex-start; gap: 16px; }
+html[data-theme] body :is(#account-sheet, #inventory-action-sheet) .sheet-heading h2 { color: #faf6ff; font-size: 23px; font-weight: 800; line-height: 1.2; margin: 0; letter-spacing: -.5px; }
+html[data-theme] body :is(#account-sheet, #inventory-action-sheet) .sheet-heading button { flex: none; width: 36px; height: 36px; border: 1px solid #625271; border-radius: 50%; background: #21192e; color: #f6eaff; }
+html[data-theme] body :is(#account-sheet, #inventory-action-sheet) .sheet-grip { width: 44px; height: 5px; background: #ae80d1; opacity: .7; }
+html[data-theme] body #account-sheet :is(.sheet-content, .account-sheet-pane, .bonus-wallet, #referral-card, .box-history-panel) { background: transparent; border: 0; padding: 0; color: #f7f4fc; box-shadow: none; }
+html[data-theme] body #account-sheet :is(.muted, label) { color: #b9b1cb; line-height: 1.5; }
+html[data-theme] body #account-sheet :is(.section-heading, .history-head h2, #box-history-title) { display: none; }
+html[data-theme] body #account-sheet button:focus-visible { outline: 2px solid #cfadff; outline-offset: 3px; }
+html[data-theme] body #account-sheet :is(.primary, .inventory-withdraw, #share-ref) { border: 1px solid #679dff; border-radius: 12px; background: linear-gradient(#259dff, #1954e9); color: #fff; box-shadow: inset 0 1px #ffffff38; min-height: 44px; }
+html[data-theme] body #account-sheet .inventory-heading { flex-direction: column-reverse; gap: 12px; margin: 0 0 20px; }
+html[data-theme] body #account-sheet .inventory-heading p { color: #bbb2cc; font-size: 13px; margin: 0; }
+html[data-theme] body #account-sheet .inventory-count { align-self: flex-end; border-radius: 999px; background: #6c29934a; border: 1px solid #724198; color: #e9c4ff; padding: 5px 12px; }
+html[data-theme] body #account-sheet .inventory-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; align-items: stretch; }
+html[data-theme] body #account-sheet .inventory-card {
+  display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0;
+  padding: 12px 10px; border: 1px solid #564368; border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 20%, #55227836, transparent 65%), linear-gradient(135deg,#191424,#0d0b15);
+  color: #fff; box-shadow: inset 0 1px #ffffff10;
+}
+html[data-theme] body #account-sheet .inventory-card.is-pending>:not(.inventory-pending) { opacity: 1; }
+html[data-theme] body #account-sheet .inventory-art { width: 100%; height: auto; aspect-ratio: 1.1; display: grid; place-items: center; background: none; }
+html[data-theme] body #account-sheet .inventory-art img { width: min(100%,128px); height: auto; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 7px 15px #7d279933); }
+html[data-theme] body #account-sheet .inventory-card h3 { color: #fff; font-size: 17px; line-height: 1.25; margin: 10px 0; text-align: center; }
+html[data-theme] body #account-sheet .inventory-pending { position: static; inset: auto; width: 100%; padding: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; background: none; text-align: center; }
+html[data-theme] body #account-sheet .inventory-pending strong { color: #eee4fa; font-size: 12px; line-height: 1.4; }
+html[data-theme] body #account-sheet .inventory-pending p { margin: 0; color: #b9b1cb; font-size: 11px; line-height: 1.5; }
+html[data-theme] body #account-sheet .section-status { display: inline-flex; align-items: center; align-self: center; max-width: 100%; border-radius: 999px; padding: 5px 9px; font-size: 11px; font-weight: 700; line-height: 1.3; background: #382447; color: #e4c4ff; }
+html[data-theme] body #account-sheet .status-credited { background: #1c663e50; color: #a4f1ba; }
+html[data-theme] body #account-sheet .status-queued { background: #85601b45; color: #f3cc6d; }
+html[data-theme] body #account-sheet .status-sent { background: #1f559b50; color: #9bcaff; }
+html[data-theme] body #account-sheet .status-rejected { background: #7b2b4145; color: #ffb4ca; }
+html[data-theme] body #account-sheet .inventory-card-actions { display: grid; width: 100%; gap: 8px; margin-top: auto; padding-top: 16px; }
+html[data-theme] body #account-sheet .inventory-card-actions button { min-width: 0; width: 100%; min-height: 42px; padding: 7px 4px; border-radius: 11px; font-size: 11px; font-weight: 750; line-height: 1.3; }
+html[data-theme] body #account-sheet .inventory-sell { border: 1px solid #74e7b2; background: transparent; color: #e7fff3; }
+html[data-theme] body #account-sheet .inventory-grid.is-empty { display: flex; padding: 32px 18px; color: #b9b1cb; border: 1px dashed #51405f; }
+html[data-theme] body #account-sheet .inventory-grid.is-empty strong { color: #f9f3ff; }
+html[data-theme] body #account-sheet #box-history { display: grid; gap: 12px; padding: 0; color: #b9b1cb; }
+html[data-theme] body #account-sheet .history-item { padding: 16px; margin: 0 0 12px; background: linear-gradient(125deg,#21192e,#100d18); border: 1px solid #4f4161; border-radius: 18px; color: #f6f1ff; box-shadow: none; }
+html[data-theme] body #account-sheet #box-history .history-item { display: flex; align-items: center; gap: 14px; margin: 0; }
+html[data-theme] body #account-sheet .winning-icon { width: 50px; height: 50px; padding: 5px; object-fit: contain; border-radius: 14px; background: #692b8830; flex: none; }
+html[data-theme] body #account-sheet .winning-copy { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; gap: 7px; }
+html[data-theme] body #account-sheet .winning-copy strong { font-size: 18px; overflow-wrap: anywhere; color: #faf5ff; }
+html[data-theme] body #account-sheet .winning-copy small { font-size: 11px; color: #bcb0cd; line-height: 1.4; }
+html[data-theme] body #account-sheet .winning-copy .section-status { align-self: flex-start; }
+html[data-theme] body #account-sheet .referral-hero { position: relative; display: flex; align-items: center; min-height: 145px; overflow: hidden; padding: 20px 16px; border: 1px solid #9a53c7; border-radius: 20px; background: radial-gradient(at 100% 100%,#8547c677,transparent 70%),linear-gradient(125deg,#37154c,#190d2d); }
+html[data-theme] body #account-sheet .referral-hero>div { width: 70%; z-index: 1; }
+html[data-theme] body #account-sheet .referral-hero h3 { font-size: 23px; color: #fff; margin: 0; line-height: 1.15; letter-spacing: -.5px; }
+html[data-theme] body #account-sheet .referral-hero p { font-size: 12px; color: #e0c9ee; margin: 12px 0 0; }
+html[data-theme] body #account-sheet .referral-hero img { position: absolute; width: 110px; height: 110px; object-fit: contain; right: -12px; bottom: 8px; transform: rotate(12deg); filter: drop-shadow(0 8px 18px #a850db66); }
+html[data-theme] body #account-sheet :is(.stats>div,.referral-progress,.ref-link,.referral-person) { background: linear-gradient(135deg,#22192f,#120f1c); border: 1px solid #4d405f; color: #f6efff; box-shadow: none; }
+html[data-theme] body #account-sheet .stats { margin: 16px 0; gap: 12px; }
+html[data-theme] body #account-sheet .stats>div { padding: 16px; border-radius: 16px; }
+html[data-theme] body #account-sheet .stats strong { color: #f7f0ff; font-size: 28px; }
+html[data-theme] body #account-sheet .stats span { color: #c2b6d1; font-size: 11px; }
+html[data-theme] body #account-sheet .referral-progress { padding: 18px; margin: 0 0 20px; }
+html[data-theme] body #account-sheet .referral-progress strong { color: #f5ebff; }
+html[data-theme] body #account-sheet .referral-progress :is(span,small) { color: #b9b1cb; }
+html[data-theme] body #account-sheet .referral-progress progress { height: 9px; background: #32243f; }
+html[data-theme] body #account-sheet .referral-progress progress::-webkit-progress-value { background: linear-gradient(90deg,#665af3,#d185ff); }
+html[data-theme] body #account-sheet .referral-progress progress::-moz-progress-bar { background: #a476f5; }
+html[data-theme] body #account-sheet .ref-link { padding: 13px; border-radius: 12px; }
+html[data-theme] body #account-sheet .ref-link span { color: #eee0ff; font-size: 12px; }
+html[data-theme] body #account-sheet .ref-actions { gap: 10px; margin-top: 12px; }
+html[data-theme] body #account-sheet #copy-ref { border: 1px solid #ae78d3; border-radius: 12px; background: #1a1027; color: #edcaff; min-height: 44px; }
+html[data-theme] body #account-sheet .referral-list-head { color: #f7efff; margin: 26px 0 12px; }
+html[data-theme] body #account-sheet .referral-person { padding: 12px; border-radius: 15px; gap: 10px; }
+html[data-theme] body #account-sheet .referral-person-info strong { color: #f7efff; font-size: 13px; }
+html[data-theme] body #account-sheet .referral-person-info small { color: #b9b1cb; font-size: 11px; }
+html[data-theme] body #account-sheet .referral-avatar { background: linear-gradient(135deg,#aa68df,#44307e); color: #fff; }
+html[data-theme] body #account-sheet .referral-badge { background: #382b4a; color: #ddcbe9; font-size: 9px; }
+html[data-theme] body #account-sheet .history-head { display: flex; justify-content: flex-end; margin: 0 0 20px; }
+html[data-theme] body #account-sheet #refresh { border: 1px solid #74558f; border-radius: 11px; padding: 9px 14px; color: #dfc9ee; background: #20152f; min-height: 42px; }
+html[data-theme] body #account-sheet .history-bottom { color: #c0b2d1; flex-wrap: wrap; line-height: 1.5; }
+html[data-theme] body #account-sheet .history-top { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+html[data-theme] body #account-sheet .orders-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 30px 12px 50px; }
+html[data-theme] body #account-sheet .orders-empty-art { display: block; width: 140px; height: 160px; margin: 8px 0 34px; color: #ddc2ff; transform: rotate(12deg); filter: drop-shadow(0 0 20px #aa55f85c); }
+html[data-theme] body #account-sheet .orders-empty-art svg { width: 100%; height: 100%; }
+html[data-theme] body #account-sheet .orders-empty h3 { color: #fff; margin: 0; font-size: 23px; }
+html[data-theme] body #account-sheet .orders-empty p { color: #c3b6d2; max-width: 240px; font-size: 14px; line-height: 1.6; }
+html[data-theme] body #account-sheet .orders-empty .primary { max-width: 230px; margin-top: 18px; }
+html[data-theme] body #account-sheet .prize-balance { padding: 18px; margin-top: 14px; background: linear-gradient(135deg,#21192c,#100d18); border: 1px solid #544365; border-radius: 20px; box-shadow: none; }
+html[data-theme] body #account-sheet .prize-niko { --prize-color: #ca9cff; }
+html[data-theme] body #account-sheet .prize-dogs { --prize-color: #72dafa; }
+html[data-theme] body #account-sheet .prize-gram { --prize-color: #f9cd6e; }
+html[data-theme] body #account-sheet .prize-balance-top { gap: 10px; }
+html[data-theme] body #account-sheet .prize-balance-top strong { color: #f8f1ff; font-size: 16px; margin-right: auto; }
+html[data-theme] body #account-sheet .prize-balance-top b { color: #fff; font-size: 25px; overflow-wrap: anywhere; min-width: 0; }
+html[data-theme] body #account-sheet .prize-asset-icon { width: 34px; height: 34px; border-radius: 10px; padding: 4px; object-fit: contain; background: #65417f38; flex: none; }
+html[data-theme] body #account-sheet .prize-meter { height: 9px; background: #372a46; margin: 18px 0; }
+html[data-theme] body #account-sheet .prize-meter i { background: var(--prize-color); box-shadow: none; }
+html[data-theme] body #account-sheet .prize-balance-foot span { color: #c5b6d4; font-size: 11px; }
+html[data-theme] body #account-sheet .prize-balance-foot button { min-height: 40px; border: 1px solid #7188e8; background: #2851b1; color: #fff; border-radius: 10px; }
+html[data-theme] body #account-sheet .prize-balance-foot button:disabled { opacity: 1; background: #231a30; border-color: #51425f; color: #a99bb9; }
+html[data-theme] body #account-sheet .input-wrap { background: #191322; border-color: #614d77; }
+html[data-theme] body #account-sheet .input-wrap input { color: #f7f0ff; }
+html[data-theme] body #inventory-action-sheet :is(#inventory-action-copy,#inventory-action-value) { color: #e7d7f5; }
+html[data-theme] body #inventory-action-sheet #inventory-action-confirm { background: linear-gradient(#269dff,#1954e9); color: #fff; }
+html[data-theme] body #inventory-action-sheet #inventory-action-cancel { background: #23182f; border-color: #665375; color: #ecdcf9; }
+@media (max-width: 360px) {
+  html[data-theme] body #account-sheet .sheet-panel { padding-inline: 12px; }
+  html[data-theme] body #account-sheet .inventory-grid { gap: 9px; }
+  html[data-theme] body #account-sheet .inventory-card { padding: 10px 8px; }
+  html[data-theme] body #account-sheet .section-status { padding-inline: 7px; font-size: 10px; }
+  html[data-theme] body #account-sheet .sheet-heading h2 { font-size: 21px; }
+}
+.profile-version { display: none; }
+html[data-theme] body.profile-page {
+  background: #07070c;
+  color: #f7f5fc;
+}
+html[data-theme] body.profile-page .shell {
+  background: radial-gradient(ellipse 85% 320px at 18% 160px, #36104480, transparent 82%), #07070c;
+  padding-inline: clamp(12px, 3vw, 16px);
+  padding-bottom: calc(125px + env(safe-area-inset-bottom));
+}
+html[data-theme] body.profile-page .shell::before { display: none; }
+html[data-theme] body.profile-page .topbar {
+  height: 80px;
+  gap: 10px;
+  padding-top: 8px;
+}
+html[data-theme] body.profile-page .topbar::after { display: none; }
+html[data-theme] body.profile-page .store-brand { color: #fff; font-size: clamp(30px, 8.3vw, 38px); }
+html[data-theme] body.profile-page .store-brand b { color: #079dff; }
+html[data-theme] body.profile-page .profile-version {
+  display: block;
+  border: 1px solid #a2a0b3;
+  border-radius: 8px;
+  color: #edeaf5;
+  font: italic 800 14px/1.2 system-ui, sans-serif;
+  padding: 2px 7px;
+  transform: skew(-8deg);
+}
+html[data-theme] body.profile-page #open-settings {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border-color: #565166;
+  color: #e7e3ef;
+  background: linear-gradient(145deg, #302b3e, #17151e);
+  box-shadow: inset 0 1px 0 #ffffff12;
+}
+html[data-theme] body.profile-page #account-tab .page-title { margin: 22px 6px 24px; padding: 0; }
+html[data-theme] body.profile-page #account-tab .page-title h1 {
+  margin: 0;
+  color: #faf8ff;
+  font: 850 clamp(28px, 7.5vw, 34px)/1.18 system-ui, sans-serif;
+  letter-spacing: -.8px;
+}
+html[data-theme] body.profile-page #account-tab .profile {
+  gap: 16px;
+  margin: 0 8px 66px;
+  padding: 0;
+  min-height: 80px;
+}
+html[data-theme] body.profile-page #account-tab .avatar {
+  width: 78px;
+  height: 78px;
+  border: 2px solid #dac9fc;
+  background: conic-gradient(from 35deg, #211039, #9437e0, #231156, #7162ff, #211039);
+  box-shadow: 0 0 0 3px #100b1d, 0 0 0 4px #77658f, 0 8px 28px #6f28bb33;
+  color: #fff;
+  font-size: 30px;
+}
+html[data-theme] body.profile-page #account-tab .profile-copy h2 {
+  margin: 0 0 4px;
+  font-size: clamp(20px, 5.5vw, 26px);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -.4px;
+  color: #faf8ff;
+}
+html[data-theme] body.profile-page #account-tab .profile-copy p { color: #bfb3d2; font-size: 15px; line-height: 1.4; }
+html[data-theme] body.profile-page #account-tab .cashback-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  flex-direction: column;
+  min-height: 124px;
+  margin: 0 0 24px;
+  padding: 20px 22px;
+  overflow: visible;
+  border: 1px solid #9a5be0;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 12% 0, #6440958a, transparent 65%), linear-gradient(125deg, #231937, #100b22 65%, #331350);
+  box-shadow: inset 0 1px 0 #f3dcff88, inset 0 -2px 0 #6772fa, 0 6px 25px #00000026;
+}
+html[data-theme] body.profile-page #account-tab .cashback-card::after { display: none; }
+html[data-theme] body.profile-page #account-tab .profile-balance-copy { position: relative; z-index: 2; max-width: 67%; }
+html[data-theme] body.profile-page #account-tab .cashback-card h2 {
+  margin: 0 0 7px;
+  max-width: none;
+  color: #f4ecff;
+  font-size: 17px;
+  font-weight: 750;
+}
+html[data-theme] body.profile-page #account-tab .cashback-card #cashback-balance {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0;
+  max-width: none;
+  color: #fff;
+  font: 850 clamp(32px, 10vw, 48px)/1.05 system-ui, sans-serif;
+  letter-spacing: -1.5px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 12px #130720;
+}
+html[data-theme] body.profile-page #profile-balance-value { overflow-wrap: anywhere; min-width: 0; }
+html[data-theme] body.profile-page .profile-balance-unit { font-size: 20px; letter-spacing: -.4px; }
+html[data-theme] body.profile-page .profile-balance-art {
+  position: absolute;
+  z-index: 1;
+  right: -3px;
+  bottom: 0;
+  width: 100%;
+  height: calc(100% + 27px);
+  object-fit: contain;
+  object-position: right bottom;
+  pointer-events: none;
+}
+html[data-theme] body.profile-page #account-tab .account-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+html[data-theme] body.profile-page #account-tab button.account-action {
+  --icon: #d59af7;
+  --icon-bg: #663a834d;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+  order: 0;
+  min-width: 0;
+  min-height: 136px;
+  height: auto;
+  padding: 15px;
+  border: 1px solid #444055;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #202130, #11111e 85%);
+  color: #faf8ff;
+  box-shadow: inset 0 1px 0 #ffffff16;
+  text-align: left;
+  transition: border-color .15s ease, transform .15s ease;
+}
+html[data-theme] body.profile-page #account-tab button.account-action::after { display: none; }
+html[data-theme] body.profile-page #account-tab button.account-action .profile-action-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--icon-bg);
+  color: var(--icon);
+}
+html[data-theme] body.profile-page #account-tab button.account-action svg { width: 25px; height: 25px; color: inherit; }
+html[data-theme] body.profile-page #account-tab button.account-action .profile-action-copy { display: block; min-width: 0; }
+html[data-theme] body.profile-page #account-tab button.account-action strong {
+  display: block;
+  font-size: clamp(15px, 4.1vw, 18px);
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -.25px;
+  color: #faf8ff;
+  overflow-wrap: anywhere;
+}
+html[data-theme] body.profile-page #account-tab button.account-action .profile-action-description {
+  display: block;
+  margin-top: 5px;
+  color: #b2aec5;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+html[data-theme] body.profile-page #account-tab button.account-action[data-account-sheet=winnings] { --icon: #ffd06c; --icon-bg: #81602759; }
+html[data-theme] body.profile-page #account-tab button.account-action[data-account-sheet=referrals] { --icon: #c795ff; --icon-bg: #563a885c; }
+html[data-theme] body.profile-page #account-tab button.account-action[data-account-sheet=history] { --icon: #85b9ff; --icon-bg: #294f8659; }
+html[data-theme] body.profile-page #account-tab button.account-action[data-account-sheet=bonuses] { --icon: #5ce9ad; --icon-bg: #21634d59; }
+html[data-theme] body.profile-page #account-tab #replay-tour { --icon: #41e1ed; --icon-bg: #19657559; }
+html[data-theme] body.profile-page #account-tab button#profile-support {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  min-height: 86px;
+}
+html[data-theme] body.profile-page #account-tab .account-action:hover { border-color: #7d6d9d; }
+html[data-theme] body.profile-page #account-tab .account-action:active { transform: scale(.985); }
+html[data-theme] body.profile-page #account-tab .account-action:focus-visible { outline: 2px solid #bf9eff; outline-offset: 3px; }
+html[data-theme] body.profile-page #account-tab #admin-panel {
+  margin-top: 18px;
+  background: #181622;
+  border-color: #444055;
+  color: #f4edff;
+}
+@media (max-width: 360px) {
+  html[data-theme] body.profile-page #account-tab button.account-action { padding: 13px 11px; }
+  html[data-theme] body.profile-page #account-tab .account-actions { gap: 10px; }
+  html[data-theme] body.profile-page #account-tab .cashback-card { padding-inline: 16px; }
+  html[data-theme] body.profile-page .profile-balance-unit { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] body.profile-page #account-tab .account-action { transition: none; }
+}

@@ -1,0 +1,55 @@
+/* Case contents 2.0: presentation only, original case and gift assets. */
+html[data-theme] body #case-sheet { --case-accent:#d5bcf1; --case-glow:#726184; --case-art:url('./assets/storefront/daily.jpg'); --surface:#100b19; --ink:#faf4ff; --soft-ink:#c9b4dd; --edge:#715283; }
+html[data-theme] body #case-sheet[data-case=spark] { --case-accent:#73beff; --case-glow:#214e90; --case-art:url('./assets/storefront/spark.jpg'); }
+html[data-theme] body #case-sheet[data-case=pulse] { --case-accent:#cd8aff; --case-glow:#693197; --case-art:url('./assets/storefront/pulse.jpg'); }
+html[data-theme] body #case-sheet[data-case=legend] { --case-accent:#e3b573; --case-glow:#774a72; --case-art:url('./assets/storefront/eclipse.jpg'); }
+html[data-theme] body #case-sheet[data-case=crown] { --case-accent:#f0c369; --case-glow:#8c611c; --case-art:url('./assets/storefront/legend.jpg'); }
+html[data-theme] body #case-sheet .sheet-backdrop { background:#04020bb8; backdrop-filter:blur(5px); }
+html[data-theme] body #case-sheet .case-sheet-panel { position:relative; width:min(100%,480px); max-height:calc(100dvh - 24px); padding:12px 18px 0; overflow:hidden; border:1px solid color-mix(in srgb,var(--case-accent) 65%,#6d368b); border-radius:28px 28px 0 0; background:radial-gradient(ellipse at 80% 0,color-mix(in srgb,var(--case-glow) 30%,transparent),transparent 42%),#0b0712; color:#f7efff; box-shadow:inset 0 1px #e3a4ff44,0 -10px 45px #0006; color-scheme:dark; }
+html[data-theme] body #case-sheet .sheet-grip { width:46px; height:5px; margin:0 auto 10px; border-radius:999px; background:#9271ad; }
+html[data-theme] body #case-sheet #case-sheet-close { position:absolute; z-index:3; top:29px; right:14px; display:grid; place-items:center; width:38px; height:38px; padding:0; border:1px solid #9a77b3; border-radius:50%; background:linear-gradient(135deg,#3b254c,#181020); color:#f5e7ff; font-size:27px; line-height:1; }
+html[data-theme] body #case-sheet .case-sheet-scroll { flex:1 1 auto; min-height:0; padding:0 4px 18px 0; scroll-padding:12px 0 18px; scrollbar-width:thin; scrollbar-color:#8764a8 #20152d; }
+html[data-theme] body #case-sheet .case-sheet-scroll::-webkit-scrollbar { width:4px; }
+html[data-theme] body #case-sheet .case-sheet-scroll::-webkit-scrollbar-thumb { background:#8764a8; border-radius:4px; }
+html[data-theme] body #case-sheet .case-sheet-hero { position:relative; isolation:isolate; display:flex; align-items:center; padding:12px 38px 20px; margin:0 0 18px; text-align:center; }
+html[data-theme] body #case-sheet .case-sheet-hero::after { content:''; position:absolute; z-index:-1; left:0; right:10%; bottom:0; height:1px; background:linear-gradient(90deg,#6e398c,var(--case-accent),transparent); opacity:.65; }
+html[data-theme] body #case-sheet .case-hero-copy { position:relative; z-index:1; width:100%; }
+html[data-theme] body #case-sheet #case-sheet-title { margin:12px 0 7px; color:#fff; font:850 clamp(31px,8.5vw,40px)/1.05 system-ui,sans-serif; letter-spacing:-1px; overflow-wrap:anywhere; }
+html[data-theme] body #case-sheet .case-hero-copy p { margin:0; color:#c6a0e0; font-size:11px; line-height:1.45; }
+html[data-theme] body #case-sheet .case-prizes-head { display:flex; flex-direction:column; align-items:flex-start; gap:5px; margin:0 0 16px; }
+html[data-theme] body #case-sheet .case-prizes-head h3 { margin:0; color:#fff; font:800 clamp(22px,6.2vw,29px)/1.15 system-ui,sans-serif; letter-spacing:-.5px; }
+html[data-theme] body #case-sheet .case-content-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 8px; padding:0 0 4px; }
+html[data-theme] body #case-sheet .case-content-card { --prize-accent:#ba7be1; --prize-glow:#452052; display:flex; flex-direction:column; align-items:center; min-width:0; padding:11px 5px 12px; border:1px solid color-mix(in srgb,var(--prize-accent) 72%,#25102f); border-radius:17px; background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,var(--prize-glow) 70%,transparent),transparent 80%),linear-gradient(145deg,#180c25,#080a18); box-shadow:inset 0 1px #e7baff24; }
+html[data-theme] body #case-sheet .case-content-card.case-content-active,
+html[data-theme] body #case-sheet .case-content-card:has(img[src$='/diamond.webp'],img[src$='/ring.webp']) { --prize-accent:#5cc6ff; --prize-glow:#103d72; }
+html[data-theme] body #case-sheet .case-content-card:has(img[src$='/rocket.webp']) { --prize-accent:#b97ae5; --prize-glow:#72302c; }
+html[data-theme] body #case-sheet .case-content-card:has(img[src$='/cake.webp'],img[src$='/heart.webp'],img[src$='/rose.webp']) { --prize-accent:#c274dc; --prize-glow:#6e2557; }
+html[data-theme] body #case-sheet .case-content-card:has(img[src$='/champagne.webp'],img[src$='/bouquet.webp']) { --prize-accent:#67cfb1; --prize-glow:#17483f; }
+html[data-theme] body #case-sheet .case-content-card:has(img[src$='/bear.webp'],img[src$='/cup.webp'],img[src$='/giftbox.webp']) { --prize-accent:#e1b05f; --prize-glow:#614122; }
+html[data-theme] body #case-sheet .case-content-card img { display:block; width:100%; max-width:105px; height:auto; aspect-ratio:1; object-fit:contain; filter:drop-shadow(0 5px 7px #0005); }
+html[data-theme] body #case-sheet .case-content-card strong { margin-top:8px; color:#fff; font-size:clamp(9px,2.65vw,13px); font-weight:750; line-height:1.3; text-align:center; letter-spacing:-.2px; overflow-wrap:normal; word-break:normal; }
+html[data-theme] body #case-sheet .case-prizes-countdown { margin:0 0 18px; padding:12px; border:1px solid #785d94; border-radius:16px; background:linear-gradient(135deg,#30213e,#130e20); box-shadow:none; }
+html[data-theme] body #case-sheet .case-prizes-countdown span { color:#d8c1eb; font-size:11px; }
+html[data-theme] body #case-sheet .case-prizes-countdown strong { color:#f9edff; font-size:clamp(20px,6.5vw,28px); line-height:1.2; letter-spacing:.5px; text-shadow:none; }
+html[data-theme] body #case-sheet .case-sheet-footer { position:relative; flex:0 0 auto; padding:13px 0 calc(18px + env(safe-area-inset-bottom)); border-top:1px solid #754392; background:#0d0817; box-shadow:0 -9px 18px #0d0817d9; }
+html[data-theme] body #case-sheet .case-price-label { margin:0 0 6px; color:#c5a6dd; text-align:center; font-size:12px; }
+html[data-theme] body #case-sheet #box-next { display:flex; align-items:center; justify-content:center; gap:9px; min-height:0; margin:0 0 12px; color:#fff; font-size:29px; font-weight:800; line-height:1.25; font-variant-numeric:tabular-nums; }
+html[data-theme] body #case-sheet #box-next:not(:empty)::before { content:'R'; display:grid; place-items:center; flex:none; width:29px; height:29px; border:3px double #ffe1a1; border-radius:50%; background:linear-gradient(135deg,#ffeeb2,#c58b26 55%,#71450e); color:#fff0c7; font:italic 850 21px/1 system-ui; text-shadow:1px 1px #8e5b17; }
+html[data-theme] body #case-sheet #box-next:empty,
+html[data-theme] body #case-sheet .case-sheet-footer:has(#box-next:empty) .case-price-label { display:none; }
+html[data-theme] body #case-sheet #open-box { display:flex; align-items:center; justify-content:center; gap:15px; width:100%; min-height:52px; margin:0; padding:12px; border:1px solid #69b8ff; border-radius:17px; background:linear-gradient(#119fff,#0954ec); box-shadow:inset 0 1px #c5f0ff55,0 3px 15px #096bf02b; color:#fff; font-size:18px; font-weight:750; }
+html[data-theme] body #case-sheet #open-box::after { content:'→'; font-size:24px; line-height:1; }
+html[data-theme] body #case-sheet #open-box:disabled { background:linear-gradient(#30263e,#201a2d); border-color:#574163; color:#ab98bd; box-shadow:none; opacity:1; }
+html[data-theme] body #case-sheet :is(#open-box,#case-sheet-close):focus-visible { outline:2px solid #e1b7ff; outline-offset:3px; }
+@media(max-width:360px) {
+  html[data-theme] body #case-sheet .case-sheet-panel { padding-inline:12px; }
+  html[data-theme] body #case-sheet .case-content-grid { gap:8px 6px; }
+  html[data-theme] body #case-sheet .case-content-card { padding:9px 3px; border-radius:14px; }
+  html[data-theme] body #case-sheet #box-next { font-size:26px; }
+}
+@media(max-height:640px) {
+  html[data-theme] body #case-sheet .case-sheet-panel { max-height:calc(100dvh - 12px); }
+  html[data-theme] body #case-sheet .case-sheet-footer { padding-top:9px; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+  html[data-theme] body #case-sheet #box-next { font-size:23px; margin-bottom:8px; }
+  html[data-theme] body #case-sheet #open-box { min-height:46px; }
+}
