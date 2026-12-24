@@ -11,6 +11,7 @@ SUPPORT_USERNAME = "TinerexSupportBot"
 BOT_USERNAME = "Tinerex_bot"
 ADMIN_IDS = "6088315974,1246079025"
 BOX_ENABLED = "1"
+DATA_BACKEND = "d1"
 
 # Secrets to set with `wrangler secret put`:
 # BOT_TOKEN, APPS_SCRIPT_URL, APPS_SCRIPT_SECRET, TELEGRAM_WEBHOOK_SECRET
@@ -21,3 +22,10 @@ crons = ["* * * * *"]
 [[kv_namespaces]]
 binding = "RUNTIME_STATE"
 id = "c339205e5f904d4db311924785d7c790"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tinerex-business-20261224"
+database_id = "270f00a8-9c85-4faf-8d78-758b8e387824"
+migrations_dir = "migrations"
+
