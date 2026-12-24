@@ -248,7 +248,7 @@ async function webApi(request,env,path,ctx) {
     if (path==='/api/admin/gift-accounting' && request.method==='GET') return sheet(env,'gift_admin',{adminId:identity.user.id});
     const giftPath=/^\/api\/admin\/gift-accounting\/(\d{6})$/.exec(path);
     if(giftPath && request.method==='POST') {
-      throw new Error('Кешбэк в гривнах отключён. За выполненные покупки начисляется 2% в Tinerex.');
+      throw new Error('Кешбэк в гривнах отключён. За выполненные покупки начисляется 2% в REX.');
     }
     const giftFinishPath=/^\/api\/admin\/gifts\/(\d{6})\/(delivered|rejected)$/.exec(path);
     if(giftFinishPath?.[2]==='delivered' && request.method==='POST') throw new Error('Подтвердите отправку подарка в боте TinerEX.');
@@ -480,7 +480,7 @@ async function webhook(update,env) {
   const costReply=/^Расходы по заявке #(\d{6})/.exec(message.reply_to_message?.text || '');
   const costCommand=/^\/cost(?:@\w+)?\s+(\d{6})\s+(\S+)\s+(\S+)\s*$/.exec(text);
   if(adminIds(env).has(userId) && (costReply || costCommand || /^\/cost(?:\s|$)/.test(text))) {
-    return bot(env,'sendMessage',{chat_id:userId,text:'Кешбэк в гривнах отключён. Расходы вводить не нужно: за выполненные покупки начисляется 2% в Tinerex.'});
+    return bot(env,'sendMessage',{chat_id:userId,text:'Кешбэк в гривнах отключён. Расходы вводить не нужно: за выполненные покупки начисляется 2% в REX.'});
   }
   const reasonCode=/^Причина отказа по заявке #(\d{6})/.exec(message.reply_to_message?.text || '')?.[1];
   const reasonCard=/карточка (\d+)/.exec(message.reply_to_message?.text || '')?.[1];
