@@ -37,6 +37,7 @@ await copyFile(path.join(source, 'overlays.css'), path.join(output, 'overlays.cs
 await copyFile(path.join(source, 'confirmation-dialog.js'), path.join(output, 'confirmation-dialog.js'));
 await copyFile(path.join(source, 'app.js'), path.join(output, 'app.js'));
 await copyFile(path.join(source, 'haptics.js'), path.join(output, 'haptics.js'));
+await copyFile(path.join(source, 'receipt-picker.js'), path.join(output, 'receipt-picker.js'));
 await copyFile(path.join(source, 'draft-cancellations.js'), path.join(output, 'draft-cancellations.js'));
 await copyFile(path.join(source, 'case-audio.js'), path.join(output, 'case-audio.js'));
 await copyFile(path.join(source, 'case-prize-icons.js'), path.join(output, 'case-prize-icons.js'));
