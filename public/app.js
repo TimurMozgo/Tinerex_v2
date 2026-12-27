@@ -1245,24 +1245,18 @@ $('share-ref').addEventListener('click', async () => {
   window.location.assign(shareLink.toString());
 });
 function resetReceipt() {
+  receiptPicker.clear();
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = null;
-  $('receipt').value = '';
   $('preview').removeAttribute('src');
   $('preview').classList.add('hidden');
-  $('receipt-name').textContent = 'Выбрать изображение';
+  $('receipt-name').textContent = 'Прикрепить скриншот';
   $('clear-receipt').hidden = true;
   $('receipt').closest('.receipt-field').classList.remove('has-receipt');
   $('submit-receipt').disabled = true;
 }
 $('clear-receipt').onclick = resetReceipt;
-$('receipt').addEventListener('change', () => {
-  const file = $('receipt').files[0];
-  if (!file || file.size > 5 * 1024 * 1024 || !file.type.startsWith('image/')) {
-    resetReceipt();
-    if (file) notice('Выберите изображение до 5 МБ.', true);
-    return;
-  }
+const receiptPicker = window.createReceiptPicker({ onError: message => notice(message, true), onSelect: file => {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = URL.createObjectURL(file);
   $('preview').src = previewUrl;
@@ -1271,13 +1265,18 @@ $('receipt').addEventListener('change', () => {
   $('clear-receipt').hidden = false;
   $('receipt').closest('.receipt-field').classList.add('has-receipt');
   $('submit-receipt').disabled = false;
-});
+}});
+$('receipt').addEventListener('click', () => receiptPicker.open());
 $('submit-receipt').addEventListener('click', async () => {
-  const file = $('receipt').files[0];
+  const file = receiptPicker.file;
   if (!file || !activeOrder) return notice('Сначала выберите чек.', true);
   const button = $('submit-receipt'); button.disabled = true;
+  $('receipt').disabled = $('clear-receipt').disabled = true;
   try { const body = new FormData(); body.append('receipt', file); const data=await api(`/orders/${activeOrder.id}/receipt`, { method: 'POST', body, suppressWarning:true }); resetReceipt(); state.orders = (state.orders || []).map(order => order.id === data.order.id ? data.order : order); renderHistory(state.orders); showSuccess(data.order,data.warning); refresh().catch(() => {}); }
-  catch (error) { notice(error.message, true); } finally { button.disabled = !$('receipt').files.length; }
+  catch (error) { notice(error.message, true); } finally {
+    button.disabled = !receiptPicker.file;
+    $('receipt').disabled = $('clear-receipt').disabled = false;
+  }
 });
 $('save-rate').addEventListener('click', async () => { const button=$('save-rate'); button.disabled=true; try { const data=await api('/admin/rate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usdUahRate:Number($('admin-rate').value)})}); state.rates=data.rates; delete $('admin-rate').dataset.dirty; updateQuote(); updateStarsQuote(); notice('Курс UAH/USDT сохранён.'); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
 $('admin-availability-toggle').addEventListener('click', async () => { const button=$('admin-availability-toggle'); button.disabled=true; try { const online = !(state.availability?.online && state.availability.until > Date.now()); const data=await api('/admin/availability',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({online})}); state.availability=data.availability; renderAvailability(data.availability); notice(online ? 'Вы онлайн на 8 часов.' : 'Вы офлайн.'); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });

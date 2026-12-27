@@ -116,7 +116,7 @@ html[data-theme] body.checkout #payment .checkout-label { margin: 20px 0 12px; c
 html[data-theme] body.checkout #payment .bank-card { background: radial-gradient(at 15% 0,#a144ba88,transparent 75%),linear-gradient(130deg,#50205f,#1c1028); border: 1px solid #ad61c1; border-radius: 15px; padding: 14px; color: #fff; box-shadow: inset 0 1px #ffffff1c; }
 html[data-theme] body.checkout #payment .bank-card strong { color: #fff; font-size: clamp(16px,4.6vw,22px); letter-spacing: .04em; }
 html[data-theme] body.checkout #payment .receipt-field { --receipt-bg:#17101f; --receipt-ink:#efdefb; --receipt-edge:#ad82c3; border: 1px dashed #ad82c3; background: #17101f; border-radius: 15px; }
-html[data-theme] body.checkout #payment .receipt-field .upload { min-height: 92px; gap: 12px; padding: 16px; background: transparent; }
+html[data-theme] body.checkout #payment .receipt-field .upload { min-height: 92px; gap: 12px; padding: 16px; background: transparent; text-align: left; }
 html[data-theme] body.checkout #payment .receipt-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px; }
 html[data-theme] body.checkout #payment #receipt-name { color: #efe2f9; font-size: 14px; line-height: 1.4; }
 html[data-theme] body.checkout #payment .receipt-copy small { color: #b7a1c8; font-size: 11px; }
