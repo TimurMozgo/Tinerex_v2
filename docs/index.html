@@ -28,7 +28,7 @@
   <link rel="preload" href="./assets/storefront/brand-bold-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles.css?v=20261224-sections2">
   <link rel="stylesheet" href="./profile.css?v=20261224-resume2">
-  <link rel="stylesheet" href="./checkout.css?v=20261224-resume2">
+  <link rel="stylesheet" href="./checkout.css?v=20261227-receipt">
   <link rel="stylesheet" href="./storefront.css?v=20261224-d1">
   <link rel="stylesheet" href="./case-sheet.css?v=20261224-case-sheet2">
   <link rel="stylesheet" href="./overlays.css?v=20261224-d1">
@@ -38,8 +38,9 @@
   <script src="./case-prize-icons.js?v=20261207a" defer></script>
   <script src="./confirmation-dialog.js?v=20261224-d1" defer></script>
   <script src="./haptics.js?v=20261224-d1" defer></script>
+  <script src="./receipt-picker.js?v=20261227-receipt" defer></script>
   <script>window.TINEREX_API_BASE="https://tinerex-api.tinerex-tinellab.workers.dev";</script>
-  <script src="./app.js?v=20261224-d1" defer></script>
+  <script src="./app.js?v=20261227-receipt" defer></script>
 </head>
 <body class="app-loading">
   <div id="app-splash" class="app-splash" role="status" aria-live="polite">
@@ -152,7 +153,7 @@
         <p class="checkout-label">Банковская карта</p>
         <button id="copy-card" class="bank-card" type="button" aria-label="Скопировать номер банковской карты"><span aria-hidden="true">)))</span><strong id="pay-card"></strong><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V4H4v13h2"/></svg></button>
         <label class="checkout-label" for="receipt">Прикрепить чек</label>
-        <div class="receipt-field"><label class="upload" for="receipt"><svg class="receipt-upload-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><input id="receipt" type="file" accept="image/*" required aria-label="Прикрепить фото или скриншот чека"><img id="preview" class="preview hidden" alt="Миниатюра чека"><span class="receipt-copy"><strong id="receipt-name">Выбрать изображение</strong><small class="receipt-empty-copy">Чек об оплате</small><small class="receipt-attached-copy">✓ Чек прикреплён</small></span><span class="receipt-replace">Заменить</span></label><button id="clear-receipt" type="button" hidden aria-label="Удалить чек">×</button></div>
+        <div class="receipt-field"><button id="receipt" type="button" class="upload" aria-label="Прикрепить фото или скриншот чека"><svg class="receipt-upload-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><img id="preview" class="preview hidden" alt="Миниатюра чека"><span class="receipt-copy"><strong id="receipt-name">Прикрепить скриншот</strong><small class="receipt-empty-copy">Чек об оплате</small><small class="receipt-attached-copy">✓ Чек прикреплён</small></span><span class="receipt-replace">Заменить</span></button><button id="clear-receipt" type="button" hidden aria-label="Удалить чек">×</button></div>
         <button id="submit-receipt" class="primary" disabled type="button">Я оплатил</button><p class="checkout-receipt-note" aria-live="polite"><span class="receipt-before">Сначала прикрепите чек</span><span class="receipt-after">Чек отправится на проверку</span></p>
       </div>
 
