@@ -99,6 +99,13 @@ html[data-theme] body.admin-page #action-confirm :is(p,h2) { color:#fff; }
 html[data-theme] body.admin-page #action-confirm button { background:#202020; color:#fff; border:1px solid #777; box-shadow:none; }
 html[data-theme] body.admin-page #action-confirm [data-confirm-accept] { background:#fff; color:#080808; }
 html[data-theme] body.admin-page :is(.bottom-nav,.tabbar,.header,.topbar) { filter:grayscale(1); }
+/* Compact admin categories: two closed sections per row, full-width controls when opened. */
+html[data-theme] body #admin-tab:not(.hidden) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:12px; }
+html[data-theme] body #admin-tab > :not(.admin-section) { grid-column:1 / -1; min-width:0; }
+html[data-theme] body #admin-tab > .admin-section { min-width:0; margin:0; }
+html[data-theme] body #admin-tab > .admin-section[open] { grid-column:1 / -1; }
+html[data-theme] body #admin-tab > .admin-section > summary { min-height:76px; padding:14px; font-size:14px; line-height:1.25; overflow-wrap:anywhere; }
+html[data-theme] body #admin-tab > .admin-section[open] > summary { min-height:0; padding:17px 18px; font-size:16px; }
 html[data-theme] body .maintenance-screen { --maintenance-icon-fill:#311343; background:radial-gradient(ellipse at 50% 40%,#43166055,transparent 65%),#08070e; color:#fbf5ff; }
 html[data-theme] body .maintenance-screen p { color:#bfaace; }
 html[data-theme] body .maintenance-screen button { background:#24152f; border-color:#805697; color:#f4e6ff; }
