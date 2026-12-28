@@ -9,11 +9,12 @@ export async function sendAutomaticGift(env,{sheet,bot},code,actorId) {
   if(!info.ready)return;
   let actual;
   try {
-    const available=await bot(env,'getAvailableGifts',{});
-    actual=available.gifts?.find(g=>g.id===info.telegram_gift_id);
-    if(!actual||actual.star_count!==info.stars)throw Error('Подарок недоступен или цена изменилась.');
     const balance=await bot(env,'getMyStarBalance',{});
     if(balance.amount<info.stars)throw Error(`Недостаточно Stars: требуется ${info.stars}, на балансе ${balance.amount}. Пополните через /topup.`);
+    const available=await bot(env,'getAvailableGifts',{});
+    actual=available.gifts?.find(g=>g.id===info.telegram_gift_id);
+    if(!actual)throw Error('Подарок временно недоступен в Telegram.');
+    if(actual.star_count!==info.stars)throw Error('Данные подарка не совпали с заявкой. Нужна проверка администратора.');
   } catch(error) {
     await sheet(env,'stars_auto_defer',{code,actorId,error:String(error.message).slice(0,180)});
     await notify(env,{sheet,bot});return;
