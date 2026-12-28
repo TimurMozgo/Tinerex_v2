@@ -259,6 +259,7 @@ function showTab(name, { preview = false } = {}) {
   if (name === 'box' && !state?.boxEnabled) return notice('Кейсы скоро вернутся. Пока они недоступны.');
   document.body.classList.toggle('checkout', name === 'exchange' && $('home-view').classList.contains('hidden'));
   document.body.classList.toggle('profile-page', name === 'account');
+  document.body.classList.toggle('admin-page', name === 'admin');
   closeAccountSheet();
   $('exchange-tab').classList.toggle('hidden', name !== 'exchange');
   $('box-tab').classList.toggle('hidden', name !== 'box');
@@ -269,7 +270,7 @@ function showTab(name, { preview = false } = {}) {
   $('tab-account').classList.toggle('active', name === 'account' || name === 'admin');
   if (name !== 'exchange') document.body.classList.remove('stars-mode');
   if (!preview && (name === 'box' || name === 'account') && state) refreshCase().catch(error => notice(error.message,true));
-  if (name === 'admin') refreshAdmin().catch(error => notice(error.message,true));
+  if (name === 'admin') { refreshAdmin().catch(error => notice(error.message,true)); checkGiftRetries(); }
 }
 function setupAdminSections() {
   const root = $('admin-tab');
@@ -284,6 +285,7 @@ function setupAdminSections() {
     if (card.querySelector('#admin-prizes')) section.id = 'admin-prizes-section';
     if (card.querySelector('#admin-case-withdrawals')) section.id = 'admin-case-withdrawals-section';
     if (card.querySelector('#admin-promos')) section.id = 'admin-promos-section';
+    if (card.querySelector('#gift-retry-list')) { section.id='admin-gifts-section'; section.open=true; }
     const content = document.createElement('div'); content.className = 'admin-section-content';
     while (card.firstChild) content.append(card.firstChild);
     section.append(summary, content);
@@ -293,6 +295,7 @@ function setupAdminSections() {
   const anchor = root.querySelector('.page-title');
   for (const section of sections.filter(item => ['admin-orders-section','admin-case-withdrawals-section','admin-prizes-section'].includes(item.id)).reverse()) anchor.after(section);
   anchor.after(root.querySelector('.maintenance-admin'));
+  anchor.after($('admin-gifts-section'));
 }
 function setupAssetPriceControls() {
   const card=document.createElement('div');
@@ -619,46 +622,60 @@ function renderPrizeBalances(data) {
 }
 let giftAdminLoading=false;
 let giftRetryLoading=false;
+let giftRetryBusy=false;
 async function checkGiftRetries() {
-  if(giftRetryLoading||!state?.isAdmin)return;
+  if(giftRetryLoading||giftRetryBusy||!state?.isAdmin)return;
   giftRetryLoading=true;
   const button=$('gift-retry-check'),host=$('gift-retry-list');button.disabled=true;
+  button.textContent='Проверяем…';
+  $('gift-retry-summary').textContent='Проверяем баланс бота и доступность подарков…';
   try {
     const data=await api('/admin/gifts/recheck');
     $('gift-retry-summary').textContent=data.error?`Проверка недоступна: ${data.error}`:`На балансе бота: ${data.balance} Stars. Проверка сама ничего не отправляет.`;
     host.replaceChildren();
     if(!data.items.length)host.textContent='Подарков, ожидающих отправки или повторного подтверждения, нет.';
     for(const item of data.items) {
-      const card=document.createElement('div');card.className='admin-order';
+      const card=document.createElement('div');card.className='admin-order gift-retry-card';
       const title=document.createElement('strong');
       const giftName=upcomingGifts.find(([id])=>id===item.gift_id)?.[1]||item.gift_id;
       title.textContent=`№${item.id} · ${giftName} · ${item.stars} Stars`;
       const recipient=document.createElement('p');recipient.textContent=`Получатель: ${item.user_id}`;
-      const status=document.createElement('p');status.textContent=item.reason||(item.restored?'Вывод был снят. Подарок в инвентаре; требуется ваше подтверждение.':'Готов к повторной отправке.');
+      const status=document.createElement('p');status.className='gift-retry-status';status.setAttribute('role','status');
+      status.textContent=item.reason||(item.restored?'Вывод ранее отменён. Подарок находится в инвентаре.':'Готов к отправке');
+      const hint=document.createElement('p');hint.className='gift-retry-hint';
+      hint.textContent=item.can_retry?'Нажмите кнопку ниже и подтвердите отправку.':/недоступен в Telegram/.test(item.reason)?'Telegram сейчас не возвращает этот подарок в списке доступных. Повторное нажатие не поможет отправить его. Stars не списаны. Можно проверить доступность позже.':item.owner?'Сначала нужно освободить заявку. После этого доступность отправки проверится заново.':'Отправка остановлена. Причина указана выше. Проверка списка не списывает Stars.';
       card.append(title,recipient,status);
-      const selection=document.createElement('select');selection.setAttribute('aria-label',`Подарок для отправки по заявке ${item.id}`);
-      const original=document.createElement('option');original.value='original';original.textContent=`${giftName} · ${item.stars} Stars`;selection.append(original);
-      if(item.can_replace_heart){const heart=document.createElement('option');heart.value='heart';heart.textContent='Заменить на сердце · 15 Stars';selection.append(heart);card.append(selection);}
+      card.append(hint);
+      if(item.owner&&String(item.owner)===String(state.user.tg_id)){
+        const release=document.createElement('button');release.type='button';release.className='secondary';release.textContent='Освободить и проверить';
+        release.addEventListener('click',async()=>{release.disabled=true;try{await api(`/admin/operations/gift/${item.id}/release`,{method:'POST'});await checkGiftRetries();}catch(error){status.textContent=error.message;release.disabled=false;}});card.append(release);
+      }
       const addRetry=()=>{
         const retry=document.createElement('button');retry.type='button';retry.className='secondary';retry.textContent='Повторить отправку';
-        const update=()=>{retry.disabled=selection.value==='heart'?!item.can_replace_heart:!item.can_retry;};selection.addEventListener('change',update);update();
         retry.addEventListener('click',async()=>{
-          const choice=selection.value;
-          const question=(item.restored?'Вернуть подарок из инвентаря в очередь? ':'')+(choice==='heart'?`Заменить «${giftName}» на сердце за 15 Stars и отправить пользователю ${item.user_id}? Заявка №${item.id}.`:`Повторить отправку «${giftName}» за ${item.stars} Stars пользователю ${item.user_id}? Заявка №${item.id}.`);
-          if(!await confirmAction(question))return;
+          if(giftRetryBusy||giftRetryLoading)return;
+          giftRetryBusy=true;button.disabled=true;
+          const choice='original';
+          const question=(item.restored?'Вернуть подарок из инвентаря в очередь? ':'')+`Отправить «${giftName}» пользователю ${item.user_id}? С баланса бота будет списано ${item.stars} Stars. Заявка №${item.id}.`;
+          if(!await confirmAction(question)){giftRetryBusy=false;button.disabled=false;return;}
           for(const control of host.querySelectorAll('button'))control.disabled=true;
+          retry.textContent='Запускаем отправку…';
           try {
             await api(`/admin/gifts/${item.id}/retry`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmed:true,choice,expectedGift:item.gift_id})});
-            notice('Повторная попытка запущена. Нажмите «Проверить ожидающие подарки», чтобы увидеть результат.');
-            await checkGiftRetries();
-          }catch(error){notice(error.message,true);await checkGiftRetries().catch(()=>{});}
+            status.textContent='Запрос на отправку принят. Это ещё не подтверждение доставки.';
+            hint.textContent='Нажмите «Обновить статус» ниже, чтобы проверить результат.';
+            retry.textContent='Запрос принят';
+          }catch(error){status.textContent=`Не удалось получить подтверждение: ${error.message}`;hint.textContent='Сначала обновите статус: запрос мог быть принят сервером.';retry.textContent='Нужна повторная проверка';}
+          finally {giftRetryBusy=false;button.disabled=false;}
+          const refresh=document.createElement('button');refresh.type='button';refresh.className='secondary';refresh.textContent='Обновить статус';refresh.addEventListener('click',()=>checkGiftRetries());card.append(refresh);
         });
         card.append(retry);
       };
-      addRetry();
+      if(item.can_retry)addRetry();
       host.append(card);
     }
-  } finally {button.disabled=false;giftRetryLoading=false;}
+  } catch(error) {host.replaceChildren();$('gift-retry-summary').textContent=`Не удалось проверить подарки: ${error.message}. Нажмите «Обновить список», чтобы повторить проверку.`;}
+  finally {button.disabled=false;button.textContent='Обновить список';giftRetryLoading=false;}
 }
 async function refreshGiftAdmin(force=false) {
   if(giftAdminLoading || !state?.isAdmin || (!force && $('admin-gift-orders').querySelector('[data-dirty=true]'))) return;
@@ -1159,7 +1176,7 @@ $('tab-exchange').addEventListener('click', () => showFlow('home'));
 $('daily-banner').addEventListener('click', () => showTab('box'));
 $('tab-box').addEventListener('click', () => { if (state?.boxEnabled) showTab('box'); });
 $('tab-account').addEventListener('click', () => showTab('account'));
-$('admin-panel').addEventListener('click', () => {showTab('admin');checkGiftRetries().catch(error=>notice(error.message,true));});
+$('admin-panel').addEventListener('click', () => showTab('admin'));
 function openSupport() {
   const username = state?.supportUsername || 'TinerexSupportBot';
   const url = `https://t.me/${username}`;

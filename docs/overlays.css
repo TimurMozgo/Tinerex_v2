@@ -68,9 +68,37 @@ html[data-theme] body #action-confirm h2 { margin:0 0 18px; color:#fff; font-siz
 html[data-theme] body #action-confirm p { color:#cbb9da; font-size:15px; line-height:1.6; overflow-wrap:anywhere; white-space:pre-line; }
 html[data-theme] body #action-confirm .confirm-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:24px; }
 html[data-theme] body #action-confirm button { margin:0; padding:12px 8px; font-weight:750; }
-html[data-theme] body #admin-tab { --text:#faf5ff; --muted:#bbacc9; --panel:#1a1224; --card:#130e1c; --border:#51405f; }
-html[data-theme] body #admin-tab :is(.glass,.admin-group,.admin-order,.admin-prize,.admin-recent) { background:#100b18; color:#f5eafa; border-color:#594269; }
-html[data-theme] body #admin-tab :is(.secondary,.back-link,.mini-link) { background:#24152f; color:#e3c8f6; border-color:#765289; }
+html[data-theme] body #admin-tab { --text:#fafafa; --muted:#b5b5b5; --panel:#151515; --card:#101010; --border:#393939; --edge:#393939; color:#fafafa; background:#080808; }
+html[data-theme] body.admin-page { background:#080808; --text:#fafafa; --muted:#b5b5b5; }
+html[data-theme] body #admin-tab :is(.glass,.admin-group,.admin-order,.admin-prize,.admin-recent,.search-order-result,.operation-owner) { background:#101010; color:#fafafa; border-color:#393939; box-shadow:none; }
+html[data-theme] body #admin-tab :is(button,.secondary,.back-link,.mini-link,.admin-action) { background:#1a1a1a; color:#fafafa; border:1px solid #5b5b5b; box-shadow:none; text-shadow:none; min-height:44px; }
+html[data-theme] body #admin-tab :is(input,select,textarea,.input-wrap) { background:#151515; color:#fff; border-color:#4b4b4b; box-shadow:none; }
+html[data-theme] body #admin-tab :is(input,textarea)::placeholder { color:#a4a4a4; }
+html[data-theme] body #admin-tab :is(p,small,label,.muted,.eyebrow,code,.admin-order-status,.admin-prize-total) { color:#bdbdbd!important; }
+html[data-theme] body #admin-tab :is(a,.mini-link) { color:#fff; }
+html[data-theme] body #admin-tab :is(button,input,select,summary):focus-visible { outline:2px solid #fff; outline-offset:3px; }
+html[data-theme] body #admin-tab .admin-section { border:1px solid #393939; border-radius:20px; margin-bottom:16px; }
+html[data-theme] body #admin-tab summary { color:#fff; }
+html[data-theme] body #admin-tab summary::after { color:#ccc; }
+html[data-theme] body #admin-tab .admin-section-content { padding:8px 18px 22px; }
+html[data-theme] body #admin-tab .admin-order { padding:18px 0; }
+html[data-theme] body #admin-tab .admin-order strong { font-size:17px; line-height:1.4; }
+html[data-theme] body #admin-tab .admin-order p { font-size:14px; line-height:1.5; }
+html[data-theme] body #admin-tab .gift-retry-card { border:1px solid #454545; border-radius:16px; padding:18px; margin:16px 0; overflow-wrap:anywhere; }
+html[data-theme] body #admin-tab .gift-retry-card .gift-retry-status { color:#fff!important; font-size:16px; font-weight:750; border-top:1px solid #383838; padding-top:14px; margin-top:14px; }
+html[data-theme] body #admin-tab .gift-retry-card button { width:100%; margin-top:14px; background:#f4f4f4; color:#080808; border-color:#fff; min-height:52px; font-size:16px; }
+html[data-theme] body #admin-tab button:disabled { background:#252525; color:#aaa; border-color:#444; opacity:1; cursor:wait; }
+html[data-theme] body #admin-tab .gift-manual-tools { margin-top:22px; border-top:1px solid #393939; }
+html[data-theme] body #admin-tab .gift-manual-tools>summary { padding:18px 0; font-size:14px; }
+html[data-theme] body #admin-tab .gift-manual-tools:not([open])>summary::after { transform:none; }
+html[data-theme] body #admin-tab .maintenance-switch { min-height:0; background:#222; }
+html[data-theme] body #admin-tab .maintenance-switch[aria-checked=true] { background:#fff; border-color:#fff; }
+html[data-theme] body #admin-tab .maintenance-switch[aria-checked=true] span { background:#080808; }
+html[data-theme] body.admin-page :is(#action-confirm,.receipt-view) { background:#101010; color:#fff; border-color:#555; box-shadow:0 20px 80px #000b; }
+html[data-theme] body.admin-page #action-confirm :is(p,h2) { color:#fff; }
+html[data-theme] body.admin-page #action-confirm button { background:#202020; color:#fff; border:1px solid #777; box-shadow:none; }
+html[data-theme] body.admin-page #action-confirm [data-confirm-accept] { background:#fff; color:#080808; }
+html[data-theme] body.admin-page :is(.bottom-nav,.tabbar,.header,.topbar) { filter:grayscale(1); }
 html[data-theme] body .maintenance-screen { --maintenance-icon-fill:#311343; background:radial-gradient(ellipse at 50% 40%,#43166055,transparent 65%),#08070e; color:#fbf5ff; }
 html[data-theme] body .maintenance-screen p { color:#bfaace; }
 html[data-theme] body .maintenance-screen button { background:#24152f; border-color:#805697; color:#f4e6ff; }
