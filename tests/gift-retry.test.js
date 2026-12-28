@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {fixture} from './helpers/d1-fixture.js';
 import {inspectGiftRetries,prepareGiftRetry} from '../cloudflare-worker/src/gift-retry.js';
+import {runApprovedGiftCompensations,COMPENSATION_PREFIX,COMPENSATION_BEAR_ID} from '../cloudflare-worker/src/gift-compensation.js';
 
 const OPEN='TinerEX Открытия бокса', SEND='TinerEX Отправки подарков';
 function setup({balance=15,status='waiting',openingStatus='gift_pending'}={}) {
@@ -24,6 +25,49 @@ function setup({balance=15,status='waiting',openingStatus='gift_pending'}={}) {
   return {...f,deps,methods,row:name=>JSON.parse(f.sqlite.prepare('SELECT data FROM d1_records WHERE collection=?').get(name).data)};
 }
 const input={confirmed:true,choice:'original',expectedGift:'bear'};
+
+function compensationFixture({balance=50,price=50,confirmed=true,failure}={}) {
+  const f=setup(),row=f.row(OPEN),calls=[];
+  row[15]=COMPENSATION_PREFIX+JSON.stringify({code:String(row[0]),user_id:String(row[1]),original_gift:'bear',original_stars:15,gift_id:COMPENSATION_BEAR_ID,stars:50,confirmed,admin_id:'42'});
+  f.env.GIFT_COMPENSATIONS=JSON.stringify([JSON.parse(row[15].slice(COMPENSATION_PREFIX.length))]);
+  f.sqlite.prepare('UPDATE d1_records SET data=? WHERE collection=?').run(JSON.stringify(row),OPEN);
+  const deps={sheet:async(_,action,p)=>{calls.push({action,p});},bot:async(_,method,p)=>{
+    calls.push({method,p});if(method==='getMyStarBalance')return {amount:balance};
+    if(method==='getAvailableGifts')return {gifts:[{id:COMPENSATION_BEAR_ID,star_count:price}]};
+    if(method==='sendGift'){if(failure)throw failure;return true;}throw Error('unexpected method');
+  }};
+  return {...f,calls,deps};
+}
+test('approved compensation sends exactly one 50-Star bear with concurrent workers',async()=>{
+  const f=compensationFixture(),before=f.row(OPEN);
+  await Promise.all([runApprovedGiftCompensations(f.env,f.deps),runApprovedGiftCompensations(f.env,f.deps)]);
+  await runApprovedGiftCompensations(f.env,f.deps);
+  const sends=f.calls.filter(x=>x.method==='sendGift');assert.equal(sends.length,1);
+  assert.equal(sends[0].p.gift_id,COMPENSATION_BEAR_ID);assert.equal(String(sends[0].p.user_id),before[1]);
+  assert.equal(f.row(SEND)[6],50);assert.equal(f.row(OPEN)[18],50);
+  for(const i of [0,1,2,3,4,5,6,7,10,11,17])assert.equal(f.row(OPEN)[i],before[i]);
+  assert.equal(f.calls.find(x=>x.action==='stars_auto_settle').p.outcome,'sent');
+});
+test('compensation requires explicit approval, enough Stars and exact approved price',async()=>{
+  for(const opts of [{confirmed:false},{balance:49},{price:51}]){
+    const f=compensationFixture(opts),before=f.row(OPEN);await runApprovedGiftCompensations(f.env,f.deps);
+    assert.equal(f.calls.filter(x=>x.method==='sendGift').length,0);assert.deepEqual(f.row(OPEN),before);
+  }
+});
+test('compensation rejects an approval bound to a different recipient',async()=>{
+  const f=compensationFixture(),row=f.row(OPEN);row[1]='111222';
+  f.sqlite.prepare('UPDATE d1_records SET data=? WHERE collection=?').run(JSON.stringify(row),OPEN);
+  await runApprovedGiftCompensations(f.env,f.deps);assert.equal(f.calls.length,0);
+});
+test('ambiguous compensation delivery is never retried',async()=>{
+  const f=compensationFixture({failure:Error('timeout')});await runApprovedGiftCompensations(f.env,f.deps);await runApprovedGiftCompensations(f.env,f.deps);
+  assert.equal(f.calls.filter(x=>x.method==='sendGift').length,1);assert.equal(f.calls.find(x=>x.action==='stars_auto_settle').p.outcome,'uncertain');
+});
+test('compensation claim rollback sends nothing and preserves original gift',async()=>{
+  const f=compensationFixture(),before=f.row(OPEN);f.failNext();
+  await assert.rejects(runApprovedGiftCompensations(f.env,f.deps),/injected/);
+  assert.deepEqual(f.row(OPEN),before);assert.equal(f.row(SEND)[3],'waiting');assert.equal(f.calls.filter(x=>x.method==='sendGift').length,0);
+});
 
 function viewFixture({item={},error=false,confirmed=false}={}) {
   class Element {
