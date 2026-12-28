@@ -1,9 +1,10 @@
 const ORDERS='TinerEX Заявки', DRAFTS='TinerEX Черновики';
-export function summarizeSales(rows,days=0,now=Date.now()) {
+export function summarizeSales(rows,days=0,now=Date.now(),excludedCodes=[]) {
+  const excluded=new Set(excludedCodes.map(String));
   const byCode=new Map();
   for(const {collection,data} of rows) {
     const row=JSON.parse(data),code=String(row[0]||'');
-    if(!code||byCode.has(code))continue;
+    if(!code||excluded.has(code)||byCode.has(code))continue;
     byCode.set(code,{collection,row});
   }
   const items=[...byCode.values()].filter(({row})=>{
@@ -25,6 +26,9 @@ export async function salesStats(env,days=0) {
   if(env.DATA_BACKEND!=='d1'||!env.DB)throw Error('Статистика продаж доступна только в D1.');
   if(![0,7,30].includes(days))throw Error('Неверный период статистики.');
   const db=env.DB.withSession?env.DB.withSession('first-primary'):env.DB;
-  const result=await db.prepare('SELECT collection,data FROM d1_records WHERE collection IN (?,?) AND position>1 ORDER BY CASE collection WHEN ? THEN 0 ELSE 1 END,position').bind(ORDERS,DRAFTS,ORDERS).all();
-  return summarizeSales(result.results,days);
+  const [result,exclusions]=await db.batch([
+    db.prepare('SELECT collection,data FROM d1_records WHERE collection IN (?,?) AND position>1 ORDER BY CASE collection WHEN ? THEN 0 ELSE 1 END,position').bind(ORDERS,DRAFTS,ORDERS),
+    db.prepare('SELECT code FROM d1_sales_exclusions')
+  ]);
+  return summarizeSales(result.results,days,Date.now(),exclusions.results.map(row=>row.code));
 }
