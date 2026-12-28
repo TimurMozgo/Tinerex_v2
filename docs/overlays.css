@@ -106,6 +106,15 @@ html[data-theme] body #admin-tab > .admin-section { min-width:0; margin:0; }
 html[data-theme] body #admin-tab > .admin-section[open] { grid-column:1 / -1; }
 html[data-theme] body #admin-tab > .admin-section > summary { min-height:76px; padding:14px; font-size:14px; line-height:1.25; overflow-wrap:anywhere; }
 html[data-theme] body #admin-tab > .admin-section[open] > summary { min-height:0; padding:17px 18px; font-size:16px; }
+html[data-theme] body #admin-tab .sales-periods { display:flex; gap:8px; margin:14px 0; }
+html[data-theme] body #admin-tab .sales-periods button { min-width:0; flex:1; padding:9px 4px; font-size:13px; }
+html[data-theme] body #admin-tab .sales-periods button[aria-pressed=true] { background:#f4f4f4; color:#080808; border-color:#fff; }
+html[data-theme] body #admin-tab .sales-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:16px 0 24px; }
+html[data-theme] body #admin-tab .sales-metric { min-width:0; padding:15px 12px; border:1px solid #444; border-radius:14px; background:#181818; }
+html[data-theme] body #admin-tab .sales-metric span { display:block; color:#bbb; font-size:12px; }
+html[data-theme] body #admin-tab .sales-metric strong { display:block; margin-top:8px; font-size:20px; overflow-wrap:anywhere; }
+html[data-theme] body #admin-tab .sales-product { display:flex; justify-content:space-between; gap:12px; padding:13px 0; border-top:1px solid #383838; font-size:14px; }
+html[data-theme] body #admin-tab .sales-product span { color:#bbb; text-align:right; }
 html[data-theme] body .maintenance-screen { --maintenance-icon-fill:#311343; background:radial-gradient(ellipse at 50% 40%,#43166055,transparent 65%),#08070e; color:#fbf5ff; }
 html[data-theme] body .maintenance-screen p { color:#bfaace; }
 html[data-theme] body .maintenance-screen button { background:#24152f; border-color:#805697; color:#f4e6ff; }
