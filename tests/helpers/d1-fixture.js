@@ -4,7 +4,9 @@ import {d1Action} from '../../cloudflare-worker/src/d1-store.js';
 import {BUSINESS_SOURCE_HASH} from '../../cloudflare-worker/src/d1-business.generated.js';
 
 export function fixture(verified=true) {
-  const sqlite=new Database(':memory:');sqlite.exec(fs.readFileSync('cloudflare-worker/migrations/0001_business.sql','utf8'));
+  const sqlite=new Database(':memory:');
+  sqlite.exec(fs.readFileSync('cloudflare-worker/migrations/0001_business.sql','utf8'));
+  sqlite.exec(fs.readFileSync('cloudflare-worker/migrations/0002_sales_exclusions.sql','utf8'));
   sqlite.prepare('UPDATE d1_meta SET import_state=?,source_hash=?,snapshot_id=?').run(verified?'verified':'pending',BUSINESS_SOURCE_HASH,'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');
   let fail=false;
   const db={prepare(sql){const item={sql,args:[],bind(...args){return {...item,args};},async first(){return sqlite.prepare(sql).get(...this.args);},async all(){return {results:sqlite.prepare(sql).all(...this.args)};}};return item;},async batch(items){
