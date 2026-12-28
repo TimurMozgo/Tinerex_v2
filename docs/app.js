@@ -636,10 +636,15 @@ async function checkGiftRetries() {
       const recipient=document.createElement('p');recipient.textContent=`Получатель: ${item.user_id}`;
       const status=document.createElement('p');status.textContent=item.reason||(item.restored?'Вывод был снят. Подарок в инвентаре; требуется ваше подтверждение.':'Готов к повторной отправке.');
       card.append(title,recipient,status);
-      const addRetry=(choice,label)=>{
-        const retry=document.createElement('button');retry.type='button';retry.className='secondary';retry.textContent=label;
+      const selection=document.createElement('select');selection.setAttribute('aria-label',`Подарок для отправки по заявке ${item.id}`);
+      const original=document.createElement('option');original.value='original';original.textContent=`${giftName} · ${item.stars} Stars`;selection.append(original);
+      if(item.can_replace_heart){const heart=document.createElement('option');heart.value='heart';heart.textContent='Заменить на сердце · 15 Stars';selection.append(heart);card.append(selection);}
+      const addRetry=()=>{
+        const retry=document.createElement('button');retry.type='button';retry.className='secondary';retry.textContent='Повторить отправку';
+        const update=()=>{retry.disabled=selection.value==='heart'?!item.can_replace_heart:!item.can_retry;};selection.addEventListener('change',update);update();
         retry.addEventListener('click',async()=>{
-          const question=choice==='heart'?`Заменить «${giftName}» на сердце за 15 Stars и отправить пользователю ${item.user_id}? Заявка №${item.id}.`:`Повторить отправку «${giftName}» за ${item.stars} Stars пользователю ${item.user_id}? Заявка №${item.id}.`;
+          const choice=selection.value;
+          const question=(item.restored?'Вернуть подарок из инвентаря в очередь? ':'')+(choice==='heart'?`Заменить «${giftName}» на сердце за 15 Stars и отправить пользователю ${item.user_id}? Заявка №${item.id}.`:`Повторить отправку «${giftName}» за ${item.stars} Stars пользователю ${item.user_id}? Заявка №${item.id}.`);
           if(!await confirmAction(question))return;
           for(const control of host.querySelectorAll('button'))control.disabled=true;
           try {
@@ -650,8 +655,7 @@ async function checkGiftRetries() {
         });
         card.append(retry);
       };
-      if(item.can_retry)addRetry('original',item.restored?'Вернуть в очередь и отправить':'Повторить отправку');
-      if(item.can_replace_heart)addRetry('heart','Заменить на сердце · 15 Stars и отправить');
+      addRetry();
       host.append(card);
     }
   } finally {button.disabled=false;giftRetryLoading=false;}
@@ -672,23 +676,21 @@ async function refreshGiftAdmin(force=false) {
       const owner=document.createElement('p');owner.className='operation-owner';owner.textContent=mine?'Закреплено за вами':claim.owner?'В работе у администратора '+claim.owner:'Ожидает исполнителя';
       const take=document.createElement('button');take.type='button';take.className='secondary';take.textContent=mine?'Освободить заявку':'Взять в работу';take.disabled=Boolean(claim.owner && !mine);
       take.addEventListener('click',async()=>{take.disabled=true;try{await api(`/admin/operations/gift/${claim.id}/${mine?'release':'claim'}`,{method:'POST'});await refreshGiftAdmin(true);}catch(error){notice(error.message,true);take.disabled=false;}});
-      const label=document.createElement('p');label.textContent='Статус отправки и уведомления доступны в боте TinerEX.';
+      const label=document.createElement('p');label.textContent='Повторная отправка — в списке ниже. Если заявка закреплена за вами, сначала освободите её и обновите список.';
       const reason=document.createElement('input');reason.type='text';reason.placeholder='Причина отмены';reason.setAttribute('aria-label','Причина отмены подарка');
-      const sent=document.createElement('button');sent.type='button';sent.className='secondary';sent.textContent='Отправить через бота';
-      sent.addEventListener('click',()=>{const url='https://t.me/'+(state.botUsername||'Tinerex_bot');if(tg?.openTelegramLink)tg.openTelegramLink(url);else window.open(url,'_blank','noopener');notice('Откройте заявку на подарок в боте и подтвердите отправку.');});
       const cancel=document.createElement('button');cancel.type='button';cancel.className='text-button';cancel.textContent='Отменить отправку';
-      for(const control of [reason,sent,cancel]) control.disabled=!mine;
+      for(const control of [reason,cancel]) control.disabled=!mine;
       form.addEventListener('input',()=>{form.dataset.dirty='true';});
       const finish=async action=>{
         if(action==='rejected' && reason.value.trim().length<3) return notice('Укажите причину отмены.',true);
-        sent.disabled=true;cancel.disabled=true;
+        cancel.disabled=true;
         try {
           await api(`/admin/gifts/${claim.id}/${action}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:reason.value})});
           form.remove();notice(action==='delivered'?'Подарок отмечен отправленным.':'Отправка отменена.');await refreshGiftAdmin();
-        } catch(error) {notice(error.message,true);} finally {sent.disabled=false;cancel.disabled=false;}
+        } catch(error) {notice(error.message,true);} finally {cancel.disabled=false;}
       };
       form.addEventListener('submit',event=>event.preventDefault());cancel.addEventListener('click',()=>finish('rejected'));
-      form.append(title,info,owner,take,label,sent,reason,cancel);host.append(form);
+      form.append(title,info,owner,take,label,reason,cancel);host.append(form);
     }
   } finally {giftAdminLoading=false;}
 }
@@ -1157,7 +1159,7 @@ $('tab-exchange').addEventListener('click', () => showFlow('home'));
 $('daily-banner').addEventListener('click', () => showTab('box'));
 $('tab-box').addEventListener('click', () => { if (state?.boxEnabled) showTab('box'); });
 $('tab-account').addEventListener('click', () => showTab('account'));
-$('admin-panel').addEventListener('click', () => showTab('admin'));
+$('admin-panel').addEventListener('click', () => {showTab('admin');checkGiftRetries().catch(error=>notice(error.message,true));});
 function openSupport() {
   const username = state?.supportUsername || 'TinerexSupportBot';
   const url = `https://t.me/${username}`;
