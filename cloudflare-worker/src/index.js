@@ -1,5 +1,6 @@
 import {maintenanceEnabled,maintenanceError,setMaintenance} from './maintenance.js';
 import {sendAutomaticGift,runAutomaticGifts} from './automatic-gifts.js';
+import {inspectGiftRetries,prepareGiftRetry} from './gift-retry.js';
 import {RELEASE} from './release.js';
 import {starsWalletWebhook,STARS_PAYMENTS_RELEASE} from './stars-wallet.js';
 import {runNotifications} from './notifications.js';
@@ -254,6 +255,14 @@ async function webApi(request,env,path,ctx) {
     const operationPath=/^\/api\/admin\/operations\/(order|gift)\/(\d{6})\/(claim|release)$/.exec(path);
     if(operationPath && request.method==='POST') return sheet(env,'operator_'+operationPath[3],{adminId:identity.user.id,kind:operationPath[1],code:operationPath[2]});
     if (path==='/api/admin/gift-accounting' && request.method==='GET') return sheet(env,'gift_admin',{adminId:identity.user.id});
+    if(path==='/api/admin/gifts/recheck'&&request.method==='GET')return inspectGiftRetries(env,{sheet,bot},identity.user.id);
+    const retryGiftPath=/^\/api\/admin\/gifts\/(\d{6})\/retry$/.exec(path);
+    if(retryGiftPath&&request.method==='POST') {
+      const item=await prepareGiftRetry(env,{sheet,bot},identity.user.id,retryGiftPath[1],await request.json());
+      const task=sendAutomaticGift(env,{sheet,bot},item.code,item.actorId).catch(()=>console.warn('Requested gift retry interrupted; durable state retained'));
+      if(ctx?.waitUntil)ctx.waitUntil(task);else await task;
+      return {scheduled:true,code:item.code};
+    }
     const giftPath=/^\/api\/admin\/gift-accounting\/(\d{6})$/.exec(path);
     if(giftPath && request.method==='POST') {
       throw new Error('Кешбэк в гривнах отключён. За выполненные покупки начисляется 2% в REX.');

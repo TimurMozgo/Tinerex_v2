@@ -618,6 +618,44 @@ function renderPrizeBalances(data) {
   for (const item of data.withdrawals || []) { const row=document.createElement('div'); row.className='case-withdraw-row'; row.textContent=`Вывод #${item.id} · ${prizeAmount(item.amount)} ${item.asset} · ${item.status === 'delivered' ? 'Отправлено' : item.status === 'rejected' ? 'Отклонено, возвращено' : 'На проверке'}`; history.append(row); }
 }
 let giftAdminLoading=false;
+let giftRetryLoading=false;
+async function checkGiftRetries() {
+  if(giftRetryLoading||!state?.isAdmin)return;
+  giftRetryLoading=true;
+  const button=$('gift-retry-check'),host=$('gift-retry-list');button.disabled=true;
+  try {
+    const data=await api('/admin/gifts/recheck');
+    $('gift-retry-summary').textContent=data.error?`Проверка недоступна: ${data.error}`:`На балансе бота: ${data.balance} Stars. Проверка сама ничего не отправляет.`;
+    host.replaceChildren();
+    if(!data.items.length)host.textContent='Подарков, ожидающих отправки или повторного подтверждения, нет.';
+    for(const item of data.items) {
+      const card=document.createElement('div');card.className='admin-order';
+      const title=document.createElement('strong');
+      const giftName=upcomingGifts.find(([id])=>id===item.gift_id)?.[1]||item.gift_id;
+      title.textContent=`№${item.id} · ${giftName} · ${item.stars} Stars`;
+      const recipient=document.createElement('p');recipient.textContent=`Получатель: ${item.user_id}`;
+      const status=document.createElement('p');status.textContent=item.reason||(item.restored?'Вывод был снят. Подарок в инвентаре; требуется ваше подтверждение.':'Готов к повторной отправке.');
+      card.append(title,recipient,status);
+      const addRetry=(choice,label)=>{
+        const retry=document.createElement('button');retry.type='button';retry.className='secondary';retry.textContent=label;
+        retry.addEventListener('click',async()=>{
+          const question=choice==='heart'?`Заменить «${giftName}» на сердце за 15 Stars и отправить пользователю ${item.user_id}? Заявка №${item.id}.`:`Повторить отправку «${giftName}» за ${item.stars} Stars пользователю ${item.user_id}? Заявка №${item.id}.`;
+          if(!await confirmAction(question))return;
+          for(const control of host.querySelectorAll('button'))control.disabled=true;
+          try {
+            await api(`/admin/gifts/${item.id}/retry`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmed:true,choice,expectedGift:item.gift_id})});
+            notice('Повторная попытка запущена. Нажмите «Проверить ожидающие подарки», чтобы увидеть результат.');
+            await checkGiftRetries();
+          }catch(error){notice(error.message,true);await checkGiftRetries().catch(()=>{});}
+        });
+        card.append(retry);
+      };
+      if(item.can_retry)addRetry('original',item.restored?'Вернуть в очередь и отправить':'Повторить отправку');
+      if(item.can_replace_heart)addRetry('heart','Заменить на сердце · 15 Stars и отправить');
+      host.append(card);
+    }
+  } finally {button.disabled=false;giftRetryLoading=false;}
+}
 async function refreshGiftAdmin(force=false) {
   if(giftAdminLoading || !state?.isAdmin || (!force && $('admin-gift-orders').querySelector('[data-dirty=true]'))) return;
   giftAdminLoading=true;
@@ -1451,6 +1489,7 @@ setupAdminSections();
 setupPagesAdmin();
 setupAccountSheets();
 $('gift-admin-refresh').addEventListener('click',()=>refreshGiftAdmin(true).catch(error=>notice(error.message,true)));
+$('gift-retry-check').addEventListener('click',()=>checkGiftRetries().catch(error=>notice(error.message,true)));
 $('admin-gift-orders').closest('details')?.addEventListener('toggle',event=>{if(event.currentTarget.open) refreshGiftAdmin().catch(error=>notice(error.message,true));});
 $('refresh').addEventListener('click', () => refresh().catch(error => notice(error.message, true)));
 
