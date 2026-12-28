@@ -297,6 +297,36 @@ function setupAdminSections() {
   anchor.after(root.querySelector('.maintenance-admin'));
   anchor.after($('admin-gifts-section'));
 }
+function setupSalesStatsSection() {
+  const card=document.createElement('div');card.className='glass';
+  card.innerHTML='<h2>Статистика продаж</h2><p class="muted">Завершённые покупки Stars и криптовалюты.</p><div class="sales-periods" role="group" aria-label="Период статистики"><button type="button" data-days="7">7 дней</button><button type="button" data-days="30">30 дней</button><button type="button" data-days="0" aria-pressed="true">Всё время</button></div><p id="sales-stats-status" role="status" class="muted">Откройте раздел, чтобы загрузить статистику.</p><div id="sales-stats-content"></div>';
+  $('admin-tab').append(card);
+}
+let salesStatsDays=0,salesStatsLoading=false;
+async function refreshSalesStats() {
+  if(!state?.isAdmin||salesStatsLoading)return;
+  salesStatsLoading=true;
+  const status=$('sales-stats-status'),host=$('sales-stats-content');status.textContent='Считаем продажи…';
+  try {
+    const data=await api(`/admin/sales-stats?days=${salesStatsDays}`);
+    host.replaceChildren();
+    const metrics=document.createElement('div');metrics.className='sales-metrics';
+    for(const [label,value] of [['Продано на',`${fmt(data.total_uah)} UAH`],['Покупок',data.completed_orders],['Покупателей',data.customers],['Средний чек',`${fmt(data.average_uah)} UAH`]]) {
+      const metric=document.createElement('div');metric.className='sales-metric';const name=document.createElement('span');name.textContent=label;const amount=document.createElement('strong');amount.textContent=value;metric.append(name,amount);metrics.append(metric);
+    }
+    host.append(metrics);
+    const title=document.createElement('h3');title.textContent='Что покупали чаще всего';host.append(title);
+    if(!data.products.length){const empty=document.createElement('p');empty.textContent='За этот период завершённых продаж нет.';host.append(empty);}
+    for(const product of data.products){
+      const row=document.createElement('div');row.className='sales-product';
+      const name=document.createElement('strong');name.textContent=product.asset==='STARS'?'Telegram Stars':product.asset;
+      const count=document.createElement('span');count.textContent=`${product.count} покупок · ${fmt(product.uah)} UAH`;
+      row.append(name,count);host.append(row);
+    }
+    status.textContent=`Учтены только выполненные покупки · ${salesStatsDays?`последние ${salesStatsDays} дней`:'всё время'}.`;
+  }catch(error){host.replaceChildren();status.textContent=`Не удалось загрузить статистику: ${error.message}`;}
+  finally{salesStatsLoading=false;}
+}
 function setupAssetPriceControls() {
   const card=document.createElement('div');
   card.className='glass';
@@ -323,7 +353,7 @@ function setupPagesAdmin() {
   if (!pagesMode) return;
   for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
     const title=section.querySelector('h2')?.textContent;
-    section.classList.toggle('hidden', !['Карта для оплаты','Курс UAH/USDT','Кешбэк','Отправка подарков','Цены кейсов в REX','Призы кейсов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
+    section.classList.toggle('hidden', !['Статистика продаж','Карта для оплаты','Курс UAH/USDT','Кешбэк','Отправка подарков','Цены кейсов в REX','Призы кейсов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
   }
   $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и кейсами. Решения по заказам принимайте в боте.';
   $('admin-panel').querySelector('span').textContent='Панель администратора ↗';
@@ -1504,7 +1534,11 @@ document.addEventListener('pointerdown', event => {
 }, {capture:true});
 $('box-done').addEventListener('click',async()=>{ if (!boxOpening) return; const button=$('box-done'); button.disabled=true; try { const data=await api(`/cases/${boxOpening.id}/wallet`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('box-wallet').value.trim()})}); state.case=data.status; renderCase(data.status); notice(`Адрес привязан к выигрышу #${boxOpening.id}. Приз ожидает выдачи.`); closeBox(); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
 setupAssetPriceControls();
+setupSalesStatsSection();
 setupAdminSections();
+const salesStatsSection=$('sales-stats-content').closest('details');
+salesStatsSection.addEventListener('toggle',()=>{if(salesStatsSection.open)refreshSalesStats();});
+salesStatsSection.querySelectorAll('[data-days]').forEach(button=>button.addEventListener('click',()=>{salesStatsDays=Number(button.dataset.days);salesStatsSection.querySelectorAll('[data-days]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));refreshSalesStats();}));
 setupPagesAdmin();
 setupAccountSheets();
 $('gift-admin-refresh').addEventListener('click',()=>refreshGiftAdmin(true).catch(error=>notice(error.message,true)));
