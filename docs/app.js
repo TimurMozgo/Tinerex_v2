@@ -257,6 +257,7 @@ function updateStarsQuote() {
 }
 function showTab(name, { preview = false } = {}) {
   if (name === 'box' && !state?.boxEnabled) return notice('Кейсы скоро вернутся. Пока они недоступны.');
+  if (name !== 'admin') closeAdminSheet();
   document.body.classList.toggle('checkout', name === 'exchange' && $('home-view').classList.contains('hidden'));
   document.body.classList.toggle('profile-page', name === 'account');
   document.body.classList.toggle('admin-page', name === 'admin');
@@ -274,6 +275,11 @@ function showTab(name, { preview = false } = {}) {
 }
 function setupAdminSections() {
   const root = $('admin-tab');
+  const backdrop=document.createElement('div');
+  backdrop.id='admin-sheet-backdrop';
+  backdrop.className='admin-sheet-backdrop hidden';
+  backdrop.addEventListener('click',closeAdminSheet);
+  document.body.append(backdrop);
   const cards = [...root.children].filter(element => element.classList.contains('glass')&&!element.classList.contains('maintenance-admin'));
   const sections = cards.map(card => {
     const heading = card.querySelector('h2');
@@ -281,14 +287,19 @@ function setupAdminSections() {
     section.className = 'glass admin-section';
     const summary = document.createElement('summary');
     summary.textContent = heading?.textContent || 'Настройки';
-    if (card.querySelector('#admin-orders')) { section.id = 'admin-orders-section'; section.open = true; }
+    if (card.querySelector('#admin-orders')) section.id = 'admin-orders-section';
     if (card.querySelector('#admin-prizes')) section.id = 'admin-prizes-section';
     if (card.querySelector('#admin-case-withdrawals')) section.id = 'admin-case-withdrawals-section';
     if (card.querySelector('#admin-promos')) section.id = 'admin-promos-section';
-    if (card.querySelector('#gift-retry-list')) { section.id='admin-gifts-section'; section.open=true; }
+    if (card.querySelector('#gift-retry-list')) section.id='admin-gifts-section';
     const content = document.createElement('div'); content.className = 'admin-section-content';
     while (card.firstChild) content.append(card.firstChild);
     section.append(summary, content);
+    summary.addEventListener('click',event=>{
+      event.preventDefault();
+      if(section.open) closeAdminSheet();
+      else openAdminSheet(section);
+    });
     card.replaceWith(section);
     return section;
   });
@@ -296,6 +307,26 @@ function setupAdminSections() {
   for (const section of sections.filter(item => ['admin-orders-section','admin-case-withdrawals-section','admin-prizes-section'].includes(item.id)).reverse()) anchor.after(section);
   anchor.after(root.querySelector('.maintenance-admin'));
   anchor.after($('admin-gifts-section'));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.body.classList.contains('admin-sheet-open'))closeAdminSheet();});
+}
+function openAdminSheet(section) {
+  closeAdminSheet();
+  section.open=true;
+  section.setAttribute('role','dialog');
+  section.setAttribute('aria-modal','true');
+  document.body.classList.add('admin-sheet-open');
+  $('admin-sheet-backdrop').classList.remove('hidden');
+  section.querySelector('summary').focus();
+}
+function closeAdminSheet() {
+  const section=document.querySelector('#admin-tab > .admin-section[open]');
+  if(section) {
+    section.open=false;
+    section.removeAttribute('role');
+    section.removeAttribute('aria-modal');
+  }
+  document.body.classList.remove('admin-sheet-open');
+  $('admin-sheet-backdrop')?.classList.add('hidden');
 }
 function setupSalesStatsSection() {
   const card=document.createElement('div');card.className='glass';
@@ -311,19 +342,19 @@ async function refreshSalesStats() {
     const data=await api(`/admin/sales-stats?days=${salesStatsDays}`);
     host.replaceChildren();
     const metrics=document.createElement('div');metrics.className='sales-metrics';
-    for(const [label,value] of [['Продано на',`${fmt(data.total_uah)} UAH`],['Покупок',data.completed_orders],['Покупателей',data.customers],['Средний чек',`${fmt(data.average_uah)} UAH`]]) {
-      const metric=document.createElement('div');metric.className='sales-metric';const name=document.createElement('span');name.textContent=label;const amount=document.createElement('strong');amount.textContent=value;metric.append(name,amount);metrics.append(metric);
+    for(const [kind,label,value] of [['total','Продано на',`${fmt(data.total_uah)} UAH`],['orders','Покупок',data.completed_orders],['customers','Покупателей',data.customers],['average','Средний чек',`${fmt(data.average_uah)} UAH`]]) {
+      const metric=document.createElement('div');metric.className=`sales-metric sales-metric--${kind}`;const name=document.createElement('span');name.textContent=label;const amount=document.createElement('strong');amount.textContent=value;metric.append(name,amount);metrics.append(metric);
     }
     host.append(metrics);
     const title=document.createElement('h3');title.textContent='Что покупали чаще всего';host.append(title);
     if(!data.products.length){const empty=document.createElement('p');empty.textContent='За этот период завершённых продаж нет.';host.append(empty);}
     for(const product of data.products){
-      const row=document.createElement('div');row.className='sales-product';
+      const row=document.createElement('div');row.className=`sales-product sales-product--${product.asset==='STARS'?'stars':'crypto'}`;
       const name=document.createElement('strong');name.textContent=product.asset==='STARS'?'Telegram Stars':product.asset;
       const count=document.createElement('span');count.textContent=`${product.count} покупок · ${fmt(product.uah)} UAH`;
       row.append(name,count);host.append(row);
     }
-    status.textContent=`Учтены только выполненные покупки · ${salesStatsDays?`последние ${salesStatsDays} дней`:'всё время'}.`;
+    status.textContent=`Учтены выполненные покупки без тестовых заявок · ${salesStatsDays?`последние ${salesStatsDays} дней`:'всё время'}.`;
   }catch(error){host.replaceChildren();status.textContent=`Не удалось загрузить статистику: ${error.message}`;}
   finally{salesStatsLoading=false;}
 }

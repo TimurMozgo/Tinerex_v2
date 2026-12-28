@@ -115,6 +115,46 @@ html[data-theme] body #admin-tab .sales-metric span { display:block; color:#bbb;
 html[data-theme] body #admin-tab .sales-metric strong { display:block; margin-top:8px; font-size:20px; overflow-wrap:anywhere; }
 html[data-theme] body #admin-tab .sales-product { display:flex; justify-content:space-between; gap:12px; padding:13px 0; border-top:1px solid #383838; font-size:14px; }
 html[data-theme] body #admin-tab .sales-product span { color:#bbb; text-align:right; }
+/* Admin categories stay in the two-column grid; their contents rise from the bottom. */
+body.admin-sheet-open { overflow:hidden; }
+.admin-sheet-backdrop { position:fixed; z-index:51; inset:0; background:rgba(0,0,0,.78); backdrop-filter:blur(5px); }
+html[data-theme] body #admin-tab > .admin-section[open] {
+  position:fixed; z-index:52; inset:auto auto 0 50%; width:min(100%,460px);
+  height:min(86dvh,780px); margin:0; display:flex; flex-direction:column;
+  transform:translateX(-50%); border-radius:24px 24px 0 0;
+  box-shadow:0 -18px 70px rgba(0,0,0,.72);
+  animation:admin-sheet-rise .24s ease-out both;
+}
+html[data-theme] body #admin-tab > .admin-section[open]::before {
+  content:''; flex:none; align-self:center; width:42px; height:5px; margin:9px 0 1px;
+  border-radius:99px; background:#666;
+}
+html[data-theme] body #admin-tab > .admin-section[open] > summary {
+  flex:none; min-height:62px; padding:14px 20px; font-size:19px;
+}
+html[data-theme] body #admin-tab > .admin-section[open] > summary::after { content:'×'; transform:none; font-size:28px; font-weight:400; }
+html[data-theme] body #admin-tab > .admin-section[open] > .admin-section-content {
+  flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+  padding:12px 20px calc(28px + env(safe-area-inset-bottom));
+}
+@keyframes admin-sheet-rise { from { transform:translate(-50%,100%); opacity:.7; } to { transform:translate(-50%,0); opacity:1; } }
+@media(prefers-reduced-motion:reduce) { html[data-theme] body #admin-tab > .admin-section[open] { animation:none; } }
+/* Gold for turnover and Stars, blue and violet for the remaining sales figures. */
+html[data-theme] body #admin-tab .sales-periods button[aria-pressed=true] { background:#e9b85b; color:#1a1206; border-color:#ffd990; }
+html[data-theme] body #admin-tab .sales-metric { background:#171717; }
+html[data-theme] body #admin-tab .sales-metric--total { grid-column:1 / -1; background:linear-gradient(120deg,#34240d,#1c1710); border-color:#a87a36; }
+html[data-theme] body #admin-tab .sales-metric--total strong { color:#ffd98d; font-size:28px; }
+html[data-theme] body #admin-tab .sales-metric--orders { border-color:#4678a4; background:#102131; }
+html[data-theme] body #admin-tab .sales-metric--orders strong { color:#8fceff; }
+html[data-theme] body #admin-tab .sales-metric--customers { border-color:#6950a4; background:#21182f; }
+html[data-theme] body #admin-tab .sales-metric--customers strong { color:#d4b4ff; }
+html[data-theme] body #admin-tab .sales-metric--average { grid-column:1 / -1; border-color:#429c85; background:#10251f; }
+html[data-theme] body #admin-tab .sales-metric--average strong { color:#95ead0; }
+html[data-theme] body #admin-tab .sales-product { align-items:center; padding:14px 12px; margin-top:8px; border:1px solid #3a3a3a; border-radius:12px; background:#171717; }
+html[data-theme] body #admin-tab .sales-product--stars { border-color:#796034; background:#261e12; }
+html[data-theme] body #admin-tab .sales-product--stars strong { color:#ffd98d; }
+html[data-theme] body #admin-tab .sales-product--crypto { border-color:#365a80; background:#142131; }
+html[data-theme] body #admin-tab .sales-product--crypto strong { color:#91d1ff; }
 html[data-theme] body .maintenance-screen { --maintenance-icon-fill:#311343; background:radial-gradient(ellipse at 50% 40%,#43166055,transparent 65%),#08070e; color:#fbf5ff; }
 html[data-theme] body .maintenance-screen p { color:#bfaace; }
 html[data-theme] body .maintenance-screen button { background:#24152f; border-color:#805697; color:#f4e6ff; }
