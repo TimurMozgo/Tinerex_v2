@@ -22,5 +22,7 @@ test('sales endpoint reads D1 and rejects unsupported periods',async()=>{
   const f=fixture();f.sqlite.prepare('INSERT INTO d1_collections(name,row_count) VALUES(?,2)').run('TinerEX Заявки');
   f.sqlite.prepare('INSERT INTO d1_records VALUES(?,2,?)').run('TinerEX Заявки',JSON.stringify(row('7','STARS',55,'completed','2026-12-26T10:00:00Z')));
   const data=await salesStats(f.env,0);assert.equal(data.completed_orders,1);assert.equal(data.total_uah,55);
+  f.sqlite.prepare('INSERT INTO d1_sales_exclusions(code,reason,created_at) VALUES(?,?,?)').run('7','test','2026-12-28T12:00:00Z');
+  const withoutTest=await salesStats(f.env,0);assert.equal(withoutTest.completed_orders,0);assert.equal(withoutTest.total_uah,0);
   await assert.rejects(salesStats(f.env,5),/Неверный период/);
 });
