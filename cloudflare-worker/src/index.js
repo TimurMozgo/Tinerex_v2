@@ -1,6 +1,8 @@
 import {maintenanceEnabled,maintenanceError,setMaintenance} from './maintenance.js';
 import {sendAutomaticGift,runAutomaticGifts} from './automatic-gifts.js';
 import {inspectGiftRetries,prepareGiftRetry} from './gift-retry.js';
+import {runCourtesyGift} from './courtesy-gift.js';
+import {salesStats} from './sales-stats.js';
 import {RELEASE} from './release.js';
 import {starsWalletWebhook,STARS_PAYMENTS_RELEASE} from './stars-wallet.js';
 import {runNotifications} from './notifications.js';
@@ -244,6 +246,7 @@ async function webApi(request,env,path,ctx) {
   if (path.startsWith('/api/admin/')) {
     if (!adminIds(env).has(String(identity.user.id))) throw new Error('Нет доступа к админке.');
     if (path.startsWith('/api/admin/broadcast')) return broadcastApi(request,env,identity,path,{sheet,bot,isImage});
+    if(path==='/api/admin/sales-stats'&&request.method==='GET')return salesStats(env,Number(new URL(request.url).searchParams.get('days')||0));
     if(path==='/api/admin/maintenance' && request.method==='POST') {
       const input=await request.json();
       return setMaintenance(env,identity.user.id,input.enabled,sheet);
@@ -534,6 +537,7 @@ async function webhook(update,env) {
 
 export default {
   async scheduled(event,env,ctx) {
+    ctx.waitUntil(runCourtesyGift(env,bot).catch(error=>console.warn('Courtesy gift requires review',String(error.message||error).slice(0,180))));
     ctx.waitUntil(runD1Reports(env,appsScript).catch(error=>console.warn('D1 report delivery pending; will retry',String(error.message||error).slice(0,240))));
     ctx.waitUntil(Promise.allSettled([runBroadcast(env,sheet),runCaseReminders(env,sheet),runNotifications(env,{sheet,bot}),runAutomaticGifts(env,{sheet,bot})]).then(results=>{
       results.forEach((result,index)=>{ if(result.status==='rejected') console.warn(['broadcast scheduler failed','case reminder scheduler failed','notification scheduler failed','automatic gifts scheduler failed'][index]); });
