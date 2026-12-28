@@ -1,5 +1,6 @@
 // Client confirmation is persisted before this task is scheduled. Telegram sends
 // require a durable, single-use claim; a missing/ambiguous response never retries.
+import {runApprovedGiftCompensations} from './gift-compensation.js';
 export async function sendAutomaticGift(env,{sheet,bot},code,actorId) {
   const info=await sheet(env,'stars_auto_info',{code,actorId});
   if(info.state==='sent') {
@@ -45,6 +46,7 @@ async function notify(env,{sheet,bot}) {
   await runNotifications(env,{sheet,bot});
 }
 export async function runAutomaticGifts(env,deps) {
+  await runApprovedGiftCompensations(env,deps);
   const {items}=await deps.sheet(env,'stars_auto_queue',{});
   // Sequential processing reduces balance races and Apps Script contention.
   for(const item of items||[]) {
