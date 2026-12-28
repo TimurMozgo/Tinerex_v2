@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
 import {fixture} from './helpers/d1-fixture.js';
 import {inspectGiftRetries,prepareGiftRetry} from '../cloudflare-worker/src/gift-retry.js';
 
@@ -22,6 +24,51 @@ function setup({balance=15,status='waiting',openingStatus='gift_pending'}={}) {
   return {...f,deps,methods,row:name=>JSON.parse(f.sqlite.prepare('SELECT data FROM d1_records WHERE collection=?').get(name).data)};
 }
 const input={confirmed:true,choice:'original',expectedGift:'bear'};
+
+function viewFixture({item={},error=false,confirmed=false}={}) {
+  class Element {
+    constructor(tag){this.tag=tag;this.children=[];this.listeners={};this.textContent='';}
+    append(...children){this.children.push(...children);}
+    replaceChildren(){this.children=[];}
+    setAttribute(){}
+    addEventListener(name,fn){this.listeners[name]=fn;}
+    querySelectorAll(tag){return this.children.flatMap(e=>[...(e.tag===tag?[e]:[]),...e.querySelectorAll(tag)]);}
+  }
+  const nodes=Object.fromEntries(['gift-retry-check','gift-retry-list','gift-retry-summary'].map(id=>[id,new Element('div')]));
+  const calls=[],row={id:'123456',user_id:'999111',gift_id:'bear',stars:15,can_retry:true,reason:'',...item};
+  const context=vm.createContext({document:{createElement:tag=>new Element(tag)},$:id=>nodes[id],state:{isAdmin:true,user:{tg_id:'42'}},upcomingGifts:[['bear','Медведь']],confirmAction:async()=>confirmed,api:async(path,options)=>{calls.push({path,options});if(error)throw Error('network failure');if(path.endsWith('/release')){row.owner='';row.reason='';row.can_retry=true;}return {balance:30,items:[row]};}});
+  const source=fs.readFileSync('public/app.js','utf8');
+  vm.runInContext(source.slice(source.indexOf('let giftAdminLoading='),source.indexOf('async function refreshGiftAdmin(')),context);
+  return {calls,nodes,render:()=>context.checkGiftRetries(),button:label=>nodes['gift-retry-list'].querySelectorAll('button').find(b=>b.textContent===label)};
+}
+test('gift UI inspection never sends and does not offer an unrelated replacement',async()=>{
+  const f=viewFixture({item:{can_replace_heart:true}});await f.render();
+  assert.equal(f.nodes['gift-retry-list'].querySelectorAll('button').length,1);
+  assert.equal(f.nodes['gift-retry-list'].querySelectorAll('select').length,0);
+  await f.button('Повторить отправку').listeners.click();
+  assert.ok(f.calls.every(x=>!x.options));
+});
+test('gift UI confirmation retries only the stored prize and reports acceptance, not delivery',async()=>{
+  const f=viewFixture({confirmed:true});await f.render();await f.button('Повторить отправку').listeners.click();
+  const posted=f.calls.filter(x=>x.options?.method==='POST');assert.equal(posted.length,1);
+  assert.equal(JSON.parse(posted[0].options.body).choice,'original');
+  assert.ok(f.button('Запрос принят'));assert.ok(f.button('Обновить статус'));
+});
+test('gift UI releases only own assigned request then rechecks without sending',async()=>{
+  const f=viewFixture({item:{owner:'42',can_retry:false,reason:'Закреплена'}});await f.render();
+  await f.button('Освободить и проверить').listeners.click();
+  assert.ok(f.button('Повторить отправку'));
+  assert.deepEqual(f.calls.filter(x=>x.options).map(x=>x.path),['/admin/operations/gift/123456/release']);
+});
+test('unavailable gift has explanation instead of an inactive send button',async()=>{
+  const f=viewFixture({item:{can_retry:false,reason:'Подарок временно недоступен в Telegram.'}});await f.render();
+  assert.equal(f.nodes['gift-retry-list'].querySelectorAll('button').length,0);
+});
+test('gift check network failure stays visible and leaves refresh usable',async()=>{
+  const f=viewFixture({error:true});await f.render();
+  assert.match(f.nodes['gift-retry-summary'].textContent,/network failure/);
+  assert.equal(f.nodes['gift-retry-check'].disabled,false);
+});
 test('admin inspection is read-only, including cancelled withdrawals',async()=>{
   for(const openingStatus of ['gift_pending','gift_inventory']) {
     const f=setup({openingStatus});const before=f.row(OPEN);
