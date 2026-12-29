@@ -123,21 +123,24 @@ body.admin-sheet-open #admin-tab { animation:none; transform:none; }
 .admin-sheet-backdrop { position:fixed; z-index:51; inset:0; background:rgba(0,0,0,.78); backdrop-filter:blur(5px); }
 html[data-theme] body #admin-tab > .admin-section[open] {
   position:fixed; z-index:52; inset:auto auto 0 50%; width:min(100%,460px);
-  height:min(86dvh,780px); margin:0; display:flex; flex-direction:column;
+  height:min(86dvh,780px); margin:0; display:block;
+  overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch; touch-action:pan-y;
   transform:translateX(-50%); border-radius:24px 24px 0 0;
   box-shadow:0 -18px 70px rgba(0,0,0,.72);
   animation:admin-sheet-rise .24s ease-out both;
 }
 html[data-theme] body #admin-tab > .admin-section[open]::before {
-  content:''; flex:none; align-self:center; width:42px; height:5px; margin:9px 0 1px;
+  content:''; display:block; width:42px; height:5px; margin:9px auto 1px;
   border-radius:99px; background:#666;
 }
 html[data-theme] body #admin-tab > .admin-section[open] > summary {
-  flex:none; min-height:62px; padding:14px 20px; font-size:19px;
+  position:sticky; z-index:1; top:0; min-height:62px; padding:14px 20px;
+  background:#101010; font-size:19px;
 }
 html[data-theme] body #admin-tab > .admin-section[open] > summary::after { content:'×'; transform:none; font-size:28px; font-weight:400; }
 html[data-theme] body #admin-tab > .admin-section[open] > .admin-section-content {
-  flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+  overflow:visible;
   padding:12px 20px calc(28px + env(safe-area-inset-bottom));
 }
 @keyframes admin-sheet-rise { from { transform:translate(-50%,100%); opacity:.7; } to { transform:translate(-50%,0); opacity:1; } }
