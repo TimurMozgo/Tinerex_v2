@@ -249,7 +249,7 @@ function updateStarsQuote() {
   input.placeholder=byStars?'Введите количество Stars':'Введите сумму покупки';
   input.inputMode=byStars?'numeric':'decimal';
   $('stars-result').textContent=draft ? byStars ? `${fmt(draft.uahAmount)} ₴` : `${draft.stars.toLocaleString('ru-RU')} Stars` : '—';
-  $('stars-note').textContent=draft ? '' : state?.ratesDeferred ? 'Загружаем курс…' : !state?.rates?.sellUsdUah ? 'Курс временно недоступен.' : byStars ? raw ? 'Введите целое число от 50 до 10 000 000 Stars.' : 'Введите желаемое количество Stars.' : raw ? 'Введите сумму, достаточную для покупки 50 Stars.' : 'Введите сумму, чтобы узнать количество звёзд.';
+  $('stars-note').textContent=draft ? 'Минимальный заказ — 50 Stars.' : state?.ratesDeferred ? 'Загружаем курс…' : !state?.rates?.sellUsdUah ? 'Курс временно недоступен.' : byStars ? raw ? 'Введите целое число от 50 до 10 000 000 Stars.' : 'Минимальный заказ — 50 Stars.' : raw ? 'Введите сумму, достаточную для покупки 50 Stars.' : 'Минимальный заказ — 50 Stars.';
   if (state?.rates?.starsPriceSource==='unavailable') $('stars-note').textContent='Цена Fragment временно недоступна. Попробуйте позже.';
   if (draft && !(starsExactQuote?.key===starsQuoteKey() && starsExactQuote.until>Date.now())) {
     starsQuoteTimer=setTimeout(()=>loadExactStarsQuote().catch(()=>{}),400);
