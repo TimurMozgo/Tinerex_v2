@@ -117,6 +117,9 @@ html[data-theme] body #admin-tab .sales-product { display:flex; justify-content:
 html[data-theme] body #admin-tab .sales-product span { color:#bbb; text-align:right; }
 /* Admin categories stay in the two-column grid; their contents rise from the bottom. */
 body.admin-sheet-open { overflow:hidden; }
+/* Let the open sheet participate in the viewport stacking order above the backdrop. */
+body.admin-sheet-open .shell { z-index:auto; overflow-x:visible; }
+body.admin-sheet-open #admin-tab { animation:none; transform:none; }
 .admin-sheet-backdrop { position:fixed; z-index:51; inset:0; background:rgba(0,0,0,.78); backdrop-filter:blur(5px); }
 html[data-theme] body #admin-tab > .admin-section[open] {
   position:fixed; z-index:52; inset:auto auto 0 50%; width:min(100%,460px);
