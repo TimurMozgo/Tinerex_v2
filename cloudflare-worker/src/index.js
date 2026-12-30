@@ -11,12 +11,13 @@ import {fragmentStarsRate,fragmentQuoteStars,fragmentQuoteUah} from './fragment-
 import {randomBelow,runGiftNotifications} from './surprise-gifts.js';
 import {broadcastApi,runBroadcast,broadcastWebhook} from './broadcast.js';
 import {d1Enabled,d1Action,runD1Reports} from './d1-store.js';
+import {purchaseLimits,savePurchaseLimits,checkPurchaseLimit} from './purchase-limits.js';
 const encoder = new TextEncoder();
-const validAssets = new Set(['USDT','DOGS','GRAM','TRUMP','DASH']);
-const fixedNetwork = {DOGS:'TON',GRAM:'TON',TRUMP:'SOL',DASH:'DASH'};
+const validAssets = new Set(['USDT','GRAM']);
+const fixedNetwork = {GRAM:'TON'};
 const adminIds = env => new Set(String(env.ADMIN_IDS || '').split(',').map(id => id.trim()).filter(Boolean));
 const boxEnabled = env => env.BOX_ENABLED === '1';
-const marketAssets = ['DOGS','GRAM','TRUMP','DASH'];
+const marketAssets = ['GRAM'];
 let marketCache = {until:0,prices:null,inflight:null,errors:{}};
 
 function bytesToHex(bytes) { return [...bytes].map(byte=>byte.toString(16).padStart(2,'0')).join(''); }
@@ -157,14 +158,14 @@ function rateSettings(env) {
   settingsFlights.set(env,flight);return flight;
 }
 async function rates(env,section='all') {
-  const [settings,live,stars]=await Promise.all([rateSettings(env),section==='stars'?{}:marketPrices(),section==='crypto'?{}:fragmentStarsRate().catch(()=>({starsUsdtPerStar:0,starsFeeUah:3,starsPriceSource:'unavailable',starsPricingVersion:3}))]);
+  const [settings,live,stars,limits]=await Promise.all([rateSettings(env),section==='stars'?{}:marketPrices(),section==='crypto'?{}:fragmentStarsRate().catch(()=>({starsUsdtPerStar:0,starsFeeUah:3,starsPriceSource:'unavailable',starsPricingVersion:3})),purchaseLimits(env)]);
   if (!(settings.usdUahRate>0)) throw new Error('Курс UAH/USDT ещё не задан.');
   const prices={USDT:{usd_price:1,source:'fixed',stale:false}};
   for (const asset of marketAssets) {
     const price=Number(settings.assetPrices?.[asset]);
     prices[asset]=live[asset] || (Number.isFinite(price) && price>0 ? {usd_price:price,source:'admin',stale:false} : null);
   }
-  return {usdUahRate:settings.usdUahRate,sellUsdUah:settings.usdUahRate,cashbackPercent:settings.cashbackPercent || 0,...stars,tinerexPerUah:10,prices,card:settings.card};
+  return {usdUahRate:settings.usdUahRate,sellUsdUah:settings.usdUahRate,cashbackPercent:settings.cashbackPercent || 0,...stars,tinerexPerUah:10,prices,limits,card:settings.card};
 }
 function quote(asset,uah,rate) {
   if (!validMoney(uah)) throw new Error('Введите сумму в UAH.');
@@ -174,7 +175,9 @@ function quote(asset,uah,rate) {
   if (!validAssets.has(asset)) throw new Error('Актив не найден.');
   const price=rate.prices[asset]?.usd_price;
   if (!(price>0)) throw new Error('Курс этого актива временно недоступен.');
-  return {asset,uahAmount:uah,cryptoAmount:Math.floor((uah/rate.sellUsdUah/price)*1e8+1e-6)/1e8};
+  const cryptoAmount=Math.floor((uah/rate.sellUsdUah/price)*1e8+1e-6)/1e8;
+  checkPurchaseLimit(asset,uah,cryptoAmount,rate.limits);
+  return {asset,uahAmount:uah,cryptoAmount};
 }
 function quoteStars(rawStars,rate) {
   return fragmentQuoteStars(rawStars,rate);
@@ -189,6 +192,7 @@ function quoteCoins(asset,rawAmount,rate) {
   if (!(cryptoAmount>0) || cryptoAmount>10000000000 || !(rate.sellUsdUah>0)) throw new Error('Проверьте количество монет.');
   const uahAmount=Math.ceil(cryptoAmount*price*rate.sellUsdUah*100-1e-7)/100;
   if (!validMoney(uahAmount)) throw new Error('Сумма в UAH выходит за допустимые пределы.');
+  checkPurchaseLimit(asset,uahAmount,cryptoAmount,rate.limits);
   return {asset,uahAmount,cryptoAmount};
 }
 function validRecipient(asset,network,recipient) {
@@ -253,7 +257,11 @@ async function webApi(request,env,path,ctx) {
     }
     if (path==='/api/admin/settings' && request.method==='GET') {
       const settings=await sheet(env,'settings',{});
-      return {maintenance:settings.maintenance===true,card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices};
+      return {maintenance:settings.maintenance===true,card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices,limits:await purchaseLimits(env)};
+    }
+    if (path==='/api/admin/purchase-limits' && request.method==='POST') {
+      const input=await request.json();
+      return savePurchaseLimits(env,String(input.asset || ''),input.min,input.max,input.minCoin,input.maxCoin);
     }
     const operationPath=/^\/api\/admin\/operations\/(order|gift)\/(\d{6})\/(claim|release)$/.exec(path);
     if(operationPath && request.method==='POST') return sheet(env,'operator_'+operationPath[3],{adminId:identity.user.id,kind:operationPath[1],code:operationPath[2]});
@@ -291,7 +299,7 @@ async function webApi(request,env,path,ctx) {
       const input=await request.json();
       const asset=String(input.asset || '');
       const value=String(input.usdPrice || '').trim().replace(',','.');
-      if (!['DOGS','GRAM','TRUMP','DASH'].includes(asset) || !/^\d+(?:\.\d{1,10})?$/.test(value) || !(Number(value)>0) || Number(value)>1000000) throw new Error('Введите цену в USD больше нуля, до 10 знаков после запятой.');
+      if (asset!=='GRAM' || !/^\d+(?:\.\d{1,10})?$/.test(value) || !(Number(value)>0) || Number(value)>1000000) throw new Error('Введите цену в USD больше нуля, до 10 знаков после запятой.');
       const result=await sheet(env,'admin_setting',{adminId:identity.user.id,key:`ASSET_USD_${asset}`,value});
       return {asset,usdPrice:Number(result.value)};
     }
@@ -361,7 +369,7 @@ async function webApi(request,env,path,ctx) {
     const data=await request.json();
     const asset=String(data.asset || ''), network=String(data.network || ''), recipient=String(data.recipient || '').trim();
     const uahAmount=Number(data.uahAmount);
-    if (!validRecipient(asset,network,recipient) || !validMoney(uahAmount) || (asset!=='STARS' && uahAmount<100)) throw new Error('Проверьте сумму, сеть и получателя.');
+    if (!validRecipient(asset,network,recipient) || !validMoney(uahAmount)) throw new Error('Проверьте сумму, сеть и получателя.');
     if (data.quoteMode && !(asset==='STARS' ? ['uah','stars'].includes(data.quoteMode) : ['uah','coin'].includes(data.quoteMode))) throw new Error('Выберите единицу расчёта.');
     const rate=await rates(env,asset==='STARS'?'stars':'crypto');
     const current=await (asset==='STARS' && data.quoteMode==='stars' ? quoteStars(data.desiredStars,rate) : data.quoteMode==='coin' && asset!=='STARS' ? quoteCoins(asset,data.desiredCryptoAmount,rate) : quote(asset,uahAmount,rate));
