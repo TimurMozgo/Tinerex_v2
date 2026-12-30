@@ -192,3 +192,20 @@ html[data-theme] body #tab-tour .confirm-skip .tour-actions button { min-height:
 html[data-theme] body #tab-tour .tour-actions [hidden] { display:none; }
 html[data-theme] body #tab-tour.confirming { background:#06030bd9; }
 html[data-theme] body #tour-spot { padding:0; margin:0; min-width:0; min-height:0; max-width:none; max-height:none; box-sizing:border-box; transform:none; transition:none; }
+.purchase-limit-cards { display:grid; gap:14px; margin-top:18px; }
+.purchase-limit-card { padding:18px; border:1px solid #326a64; border-radius:20px; background:radial-gradient(circle at top right,#135c5255,transparent 55%),#10171a; }
+.purchase-limit-card--gram { border-color:#725734; background:radial-gradient(circle at top right,#76532455,transparent 55%),#19150f; }
+.purchase-limit-heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; gap:10px; }
+.purchase-limit-heading strong { font-size:24px; letter-spacing:.03em; color:#74e5cd; }
+.purchase-limit-card--gram .purchase-limit-heading strong { color:#f1cf89; }
+.purchase-limit-heading span { color:#a4afba; font-size:12px; }
+.purchase-limit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.purchase-limit-grid label { min-width:0; font-size:12px; color:#b9c3ca; }
+.purchase-limit-grid input { box-sizing:border-box; width:100%; min-width:0; margin-top:7px; padding:12px 10px; border:1px solid #485258; border-radius:12px; background:#090d11; color:white; font-size:16px; font-weight:600; }
+.purchase-limit-grid input:focus { outline:2px solid #69d7c1; border-color:transparent; }
+.purchase-limit-card--gram .purchase-limit-grid input:focus { outline-color:#e6bd70; }
+.purchase-limit-status { min-height:18px; margin:15px 0 10px; color:#aab7bc; font-size:12px; }
+.purchase-limit-card > button { width:100%; min-height:48px; border-radius:13px; font-weight:750; }
+.purchase-limit-card--usdt > button { background:#17675e; border-color:#42b7a6; color:#fff; }
+.purchase-limit-card--gram > button { background:#806026; border-color:#d2a955; color:#fff; }
+#crypto-view .assets { grid-template-columns:repeat(2,minmax(0,1fr)); }
