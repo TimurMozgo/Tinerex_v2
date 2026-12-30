@@ -137,7 +137,7 @@ test('case prize endpoint exposes only current pools to authenticated users',asy
   } finally {globalThis.fetch=originalFetch;}
 });
 
-test('all displayed assets use live spot ask prices, with Gate fallback for DASH',async()=>{
+test('only USDT and GRAM can be bought, with live GRAM spot price',async()=>{
   const originalFetch=globalThis.fetch;
   const created=[];
   const settings={usdUahRate:60,card:'1234567890123456',cashbackPercent:0,assetPrices:{DOGS:0.000025,GRAM:0.9,TRUMP:1,DASH:32}};
@@ -155,7 +155,7 @@ test('all displayed assets use live spot ask prices, with Gate fallback for DASH
     }
     if (url.includes('api.bybit.com')) {
       const symbol=new URL(url).searchParams.get('symbol');
-      const quotes={DOGSUSDT:0.00002,GRAMUSDT:0.73,TRUMPUSDT:0.8};
+      const quotes={GRAMUSDT:0.73};
       return answer({retCode:0,result:{category:'spot',list:quotes[symbol]?[{symbol,ask1Price:String(quotes[symbol])}]:[]}});
     }
     if (url.includes('api.gateio.ws')) return answer([{currency_pair:'DASH_USDT',lowest_ask:'28'}]);
@@ -163,16 +163,17 @@ test('all displayed assets use live spot ask prices, with Gate fallback for DASH
   };
   try {
     const rates=await (await worker.fetch(request('/api/rates'),env)).json();
-    for (const asset of ['DOGS','GRAM','TRUMP']) assert.equal(rates.prices[asset].source,'Bybit');
-    assert.equal(rates.prices.DASH.source,'Gate');
+    assert.equal(rates.prices.GRAM.source,'Bybit');
+    for(const asset of ['DOGS','TRUMP','DASH']) assert.equal(rates.prices[asset],undefined);
     assert.equal(rates.prices.GRAM.usd_price,0.73);
     const health=await (await worker.fetch(new Request('https://tinerex-api.example.workers.dev/market/health'),env)).json();
-    assert.equal(health.prices.DASH.usd_price,28);
-    for (const asset of ['USDT','DOGS','GRAM','TRUMP','DASH']) {
+    assert.equal(health.prices.GRAM.usd_price,0.73);
+    for (const asset of ['USDT','GRAM']) {
       const response=await worker.fetch(request(`/api/crypto/quote?asset=${asset}&uah=100`),env);
       assert.equal(response.status,200,asset);
       assert.ok((await response.json()).cryptoAmount>0,asset);
     }
+    for (const asset of ['DOGS','TRUMP','DASH']) assert.equal((await worker.fetch(request(`/api/crypto/quote?asset=${asset}&uah=100`),env)).status,400);
     const reverse=await (await worker.fetch(request('/api/crypto/quote?asset=GRAM&crypto=5'),env)).json();
     assert.deepEqual(reverse,{asset:'GRAM',uahAmount:219,cryptoAmount:5,release:RELEASE});
     const orderInput={requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',asset:'GRAM',network:'TON',recipient:'UQwallet',uahAmount:219,expectedCryptoAmount:5,quoteMode:'coin',desiredCryptoAmount:'5'};
@@ -265,6 +266,9 @@ test('Pages flow accepts a receipt and notifies client after admin rejection',as
     assert.deepEqual(await reverseQuote.json(),{uahAmount:48,stars:50,available:true,release:RELEASE});
     const invalidStars=await worker.fetch(request('/api/stars/quote?stars=49'),env);
     assert.equal(invalidStars.status,400);
+    const belowMinimum=await worker.fetch(request('/api/orders',{method:'POST',body:JSON.stringify({requestId:'cccccccc-cccc-4ccc-cccc-cccccccccccc',asset:'STARS',network:'TELEGRAM',recipient:'@friend_name',quoteMode:'stars',desiredStars:49,uahAmount:47,expectedCryptoAmount:49})}),env);
+    assert.equal(belowMinimum.status,400);
+    assert.equal(calls.some(call=>call.type==='sheet'&&call.action==='create'&&call.payload.requestId==='cccccccc-cccc-4ccc-cccc-cccccccccccc'),false);
     const adminBootstrap=await worker.fetch(request('/api/bootstrap',{init:initData(6088315974)}),env);
     assert.equal((await adminBootstrap.json()).isAdmin,true);
     const forbiddenCard=await worker.fetch(request('/api/admin/card',{method:'POST',body:JSON.stringify({card:'1111222233334444'})}),env);
