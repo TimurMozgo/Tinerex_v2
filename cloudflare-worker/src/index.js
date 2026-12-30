@@ -176,7 +176,7 @@ function quote(asset,uah,rate) {
   const price=rate.prices[asset]?.usd_price;
   if (!(price>0)) throw new Error('Курс этого актива временно недоступен.');
   const cryptoAmount=Math.floor((uah/rate.sellUsdUah/price)*1e8+1e-6)/1e8;
-  checkPurchaseLimit(asset,uah,cryptoAmount,rate.limits);
+  checkPurchaseLimit(asset,cryptoAmount,rate.limits);
   return {asset,uahAmount:uah,cryptoAmount};
 }
 function quoteStars(rawStars,rate) {
@@ -192,7 +192,7 @@ function quoteCoins(asset,rawAmount,rate) {
   if (!(cryptoAmount>0) || cryptoAmount>10000000000 || !(rate.sellUsdUah>0)) throw new Error('Проверьте количество монет.');
   const uahAmount=Math.ceil(cryptoAmount*price*rate.sellUsdUah*100-1e-7)/100;
   if (!validMoney(uahAmount)) throw new Error('Сумма в UAH выходит за допустимые пределы.');
-  checkPurchaseLimit(asset,uahAmount,cryptoAmount,rate.limits);
+  checkPurchaseLimit(asset,cryptoAmount,rate.limits);
   return {asset,uahAmount,cryptoAmount};
 }
 function validRecipient(asset,network,recipient) {
@@ -261,7 +261,7 @@ async function webApi(request,env,path,ctx) {
     }
     if (path==='/api/admin/purchase-limits' && request.method==='POST') {
       const input=await request.json();
-      return savePurchaseLimits(env,String(input.asset || ''),input.min,input.max,input.minCoin,input.maxCoin);
+      return savePurchaseLimits(env,String(input.asset || ''),input.minCoin,input.maxCoin);
     }
     const operationPath=/^\/api\/admin\/operations\/(order|gift)\/(\d{6})\/(claim|release)$/.exec(path);
     if(operationPath && request.method==='POST') return sheet(env,'operator_'+operationPath[3],{adminId:identity.user.id,kind:operationPath[1],code:operationPath[2]});
