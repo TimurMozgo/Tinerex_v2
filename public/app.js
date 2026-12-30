@@ -167,8 +167,8 @@ function calculateQuote(selectedAsset, amount) {
   const price = current?.stale ? null : current?.usd_price;
   return price > 0 ? Math.floor((amount / rate.sellUsdUah / price) * 1e8 + 1e-6) / 1e8 : null;
 }
-function purchaseRange(selectedAsset=asset) { return state?.rates?.limits?.[selectedAsset] || {min:100,max:10000000,minCoin:0.00000001,maxCoin:10000000000}; }
-function purchaseRangeText(selectedAsset=asset) {const range=purchaseRange(selectedAsset);return `${selectedAsset}: ${fmt(range.min)}–${fmt(range.max)} UAH · ${fmtCrypto(range.minCoin)}–${fmtCrypto(range.maxCoin)} ${selectedAsset}.`;}
+function purchaseRange(selectedAsset=asset) { return state?.rates?.limits?.[selectedAsset] || {minCoin:0.00000001,maxCoin:10000000000}; }
+function purchaseRangeText(selectedAsset=asset) {const range=purchaseRange(selectedAsset);return `${selectedAsset}: от ${fmtCrypto(range.minCoin)} до ${fmtCrypto(range.maxCoin)} ${selectedAsset}.`;}
 function coinInputValue(value) {return Number(value).toFixed(8).replace(/0+$/,'').replace(/\.$/,'');}
 function currentCryptoDraft() {
   const current=state?.rates.prices?.[asset];
@@ -386,19 +386,19 @@ function setupAssetPriceControls() {
 }
 function setupPurchaseLimitsSection() {
   const card=document.createElement('div');card.className='glass';
-  card.innerHTML=`<h2>Смена лимитов</h2><p class="muted">Для каждой покупки действуют оба диапазона: сумма в гривнах и количество монет. Новые лимиты применяются сразу после сохранения.</p><div class="purchase-limit-cards">${['USDT','GRAM'].map(name=>`<div class="purchase-limit-card purchase-limit-card--${name.toLowerCase()}"><div class="purchase-limit-heading"><strong>${name}</strong><span>Покупка ${name}</span></div><div class="purchase-limit-grid"><label>От · UAH<input id="limit-${name}-min" type="text" inputmode="decimal" autocomplete="off"></label><label>До · UAH<input id="limit-${name}-max" type="text" inputmode="decimal" autocomplete="off"></label><label>От · ${name}<input id="limit-${name}-minCoin" type="text" inputmode="decimal" autocomplete="off"></label><label>До · ${name}<input id="limit-${name}-maxCoin" type="text" inputmode="decimal" autocomplete="off"></label></div><p id="limit-${name}-status" class="purchase-limit-status" role="status">Текущие лимиты</p><button data-save-limit="${name}" class="secondary" type="button">Сохранить ${name}</button></div>`).join('')}</div>`;
+  card.innerHTML=`<h2>Смена лимитов</h2><p class="muted">Укажите минимум и максимум в монетах. Новые лимиты применяются сразу после сохранения.</p><div class="purchase-limit-cards">${['USDT','GRAM'].map(name=>`<div class="purchase-limit-card purchase-limit-card--${name.toLowerCase()}"><div class="purchase-limit-heading"><strong>${name}</strong><span>Покупка ${name}</span></div><div class="purchase-limit-grid"><label>Минимум · ${name}<input id="limit-${name}-minCoin" type="text" inputmode="decimal" autocomplete="off"></label><label>Максимум · ${name}<input id="limit-${name}-maxCoin" type="text" inputmode="decimal" autocomplete="off"></label></div><p id="limit-${name}-status" class="purchase-limit-status" role="status">Текущие лимиты</p><button data-save-limit="${name}" class="secondary" type="button">Сохранить ${name}</button></div>`).join('')}</div>`;
   $('admin-rate').closest('.glass').after(card);
   for(const name of ['USDT','GRAM']) {
-    const fields=['min','max','minCoin','maxCoin'].map(key=>$(`limit-${name}-${key}`));
+    const fields=['minCoin','maxCoin'].map(key=>$(`limit-${name}-${key}`));
     fields.forEach(input=>input.addEventListener('input',()=>{$(`limit-${name}-status`).textContent='Изменения не сохранены';input.dataset.dirty='true';}));
     const button=card.querySelector(`[data-save-limit="${name}"]`);
     button.addEventListener('click',async()=>{
-      const [min,max,minCoin,maxCoin]=fields.map(input=>input.value.trim().replace(',','.'));
+      const [minCoin,maxCoin]=fields.map(input=>input.value.trim().replace(',','.'));
       button.disabled=true;$(`limit-${name}-status`).textContent='Сохраняем…';
       try {
-        const saved=await api('/admin/purchase-limits',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset:name,min,max,minCoin,maxCoin})});
-        state.rates.limits ||= {};state.rates.limits[name]={min:saved.min,max:saved.max,minCoin:saved.minCoin,maxCoin:saved.maxCoin};
-        fields.forEach((input,index)=>{const value=[saved.min,saved.max,saved.minCoin,saved.maxCoin][index];input.value=index<2?String(value):coinInputValue(value);delete input.dataset.dirty;});
+        const saved=await api('/admin/purchase-limits',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset:name,minCoin,maxCoin})});
+        state.rates.limits ||= {};state.rates.limits[name]={minCoin:saved.minCoin,maxCoin:saved.maxCoin};
+        fields.forEach((input,index)=>{input.value=coinInputValue([saved.minCoin,saved.maxCoin][index]);delete input.dataset.dirty;});
         $(`limit-${name}-status`).textContent='Сохранено · действует для новых заявок';
         updateQuote();notice(`Лимиты ${name} сохранены.`);
       } catch(error) {$(`limit-${name}-status`).textContent=error.message;notice(error.message,true);} finally {button.disabled=false;}
@@ -408,9 +408,9 @@ function setupPurchaseLimitsSection() {
 function fillPurchaseLimits(limits) {
   for(const name of ['USDT','GRAM']) {
     const range=limits?.[name] || purchaseRange(name);
-    for(const key of ['min','max','minCoin','maxCoin']) {
+    for(const key of ['minCoin','maxCoin']) {
       const input=$(`limit-${name}-${key}`);
-      if(document.activeElement!==input && input.dataset.dirty!=='true') input.value=key==='minCoin'||key==='maxCoin'?coinInputValue(range[key]):String(range[key]);
+      if(document.activeElement!==input && input.dataset.dirty!=='true') input.value=coinInputValue(range[key]);
     }
   }
 }
@@ -1298,7 +1298,6 @@ $('create-order').addEventListener('click', () => {
   if (!draft || recipient.length < 3 || !network) return notice('Проверьте сумму, сеть и адрес кошелька.', true);
   if (asset === 'USDT' && !({TRC20:/^T[1-9A-HJ-NP-Za-km-z]{33}$/,BEP20:/^0x[a-fA-F0-9]{40}$/,TON:/^(?:[UE]Q[A-Za-z0-9_-]{46}|0:[a-fA-F0-9]{64})$/}[network]?.test(recipient))) return notice('Адрес USDT не соответствует выбранной сети.',true);
   const limit=purchaseRange();
-  if (uahAmount<limit.min || uahAmount>limit.max) return notice(`Для ${asset} сумма заказа — от ${fmt(limit.min)} до ${fmt(limit.max)} UAH.`,true);
   if (cryptoAmount<limit.minCoin || cryptoAmount>limit.maxCoin) return notice(`Для ${asset} количество — от ${fmtCrypto(limit.minCoin)} до ${fmtCrypto(limit.maxCoin)} монет.`,true);
   if (!(cryptoAmount > 0)) return notice('Сумма слишком мала для выбранного актива.', true);
   pendingQuote = { requestId:crypto.randomUUID(), asset, network, uahAmount, recipient, expectedCryptoAmount:cryptoAmount, quoteMode, ...(quoteMode==='coin'?{desiredCryptoAmount:draft.desiredCryptoAmount}:{}) };
