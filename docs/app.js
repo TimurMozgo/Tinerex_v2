@@ -68,8 +68,8 @@ let selectedWithdrawalAsset = null;
 let rewardActive = null;
 const rewardQueue = [];
 let adminReceiptUrl = null;
-const fixedNetworks = { DOGS:'TON', GRAM:'TON', TRUMP:'SOL', DASH:'DASH' };
-const manualPriceAssets = ['DOGS','GRAM','TRUMP','DASH'];
+const fixedNetworks = { GRAM:'TON' };
+const manualPriceAssets = ['GRAM'];
 const labels = { pending_payment: 'Ожидает оплаты', waiting_admin: 'На проверке', completed: 'Выполнена', rejected: 'Отклонена' };
 const fmt = (n, digits = 2) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: digits });
 const fmtRate = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 10 });
@@ -79,7 +79,7 @@ const fmtTinerex = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigit
 function readCachedRates() {
   try {
     const saved=JSON.parse(localStorage.getItem('tinerex-rates-cache') || 'null');
-    return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.starsPricingVersion===3 && saved.rates?.sellUsdUah>0 && ['USDT','DOGS','GRAM','TRUMP','DASH'].every(asset=>saved.rates?.prices?.[asset]?.usd_price>0) ? saved.rates : null;
+    return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.starsPricingVersion===3 && saved.rates?.sellUsdUah>0 && ['USDT','GRAM'].every(asset=>saved.rates?.prices?.[asset]?.usd_price>0) ? saved.rates : null;
   } catch { return null; }
 }
 const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Затмение', crown:'Корона' };
@@ -167,6 +167,9 @@ function calculateQuote(selectedAsset, amount) {
   const price = current?.stale ? null : current?.usd_price;
   return price > 0 ? Math.floor((amount / rate.sellUsdUah / price) * 1e8 + 1e-6) / 1e8 : null;
 }
+function purchaseRange(selectedAsset=asset) { return state?.rates?.limits?.[selectedAsset] || {min:100,max:10000000,minCoin:0.00000001,maxCoin:10000000000}; }
+function purchaseRangeText(selectedAsset=asset) {const range=purchaseRange(selectedAsset);return `${selectedAsset}: ${fmt(range.min)}–${fmt(range.max)} UAH · ${fmtCrypto(range.minCoin)}–${fmtCrypto(range.maxCoin)} ${selectedAsset}.`;}
+function coinInputValue(value) {return Number(value).toFixed(8).replace(/0+$/,'').replace(/\.$/,'');}
 function currentCryptoDraft() {
   const current=state?.rates.prices?.[asset];
   const price=current?.stale ? null : current?.usd_price, uahRate=state?.rates.sellUsdUah;
@@ -194,6 +197,7 @@ function updateQuote() {
   const current = state.rates.prices[asset];
   const price = current?.stale ? null : current?.usd_price;
   const draft=currentCryptoDraft();
+  $('minimum').textContent=purchaseRangeText();
   $('crypto-title-asset').textContent=asset;
   $('rate-label').textContent=`Цена за 1 ${asset}`;
   const uahPerCoin=price*state.rates.sellUsdUah;
@@ -380,11 +384,41 @@ function setupAssetPriceControls() {
     });
   }
 }
+function setupPurchaseLimitsSection() {
+  const card=document.createElement('div');card.className='glass';
+  card.innerHTML=`<h2>Смена лимитов</h2><p class="muted">Для каждой покупки действуют оба диапазона: сумма в гривнах и количество монет. Новые лимиты применяются сразу после сохранения.</p><div class="purchase-limit-cards">${['USDT','GRAM'].map(name=>`<div class="purchase-limit-card purchase-limit-card--${name.toLowerCase()}"><div class="purchase-limit-heading"><strong>${name}</strong><span>Покупка ${name}</span></div><div class="purchase-limit-grid"><label>От · UAH<input id="limit-${name}-min" type="text" inputmode="decimal" autocomplete="off"></label><label>До · UAH<input id="limit-${name}-max" type="text" inputmode="decimal" autocomplete="off"></label><label>От · ${name}<input id="limit-${name}-minCoin" type="text" inputmode="decimal" autocomplete="off"></label><label>До · ${name}<input id="limit-${name}-maxCoin" type="text" inputmode="decimal" autocomplete="off"></label></div><p id="limit-${name}-status" class="purchase-limit-status" role="status">Текущие лимиты</p><button data-save-limit="${name}" class="secondary" type="button">Сохранить ${name}</button></div>`).join('')}</div>`;
+  $('admin-rate').closest('.glass').after(card);
+  for(const name of ['USDT','GRAM']) {
+    const fields=['min','max','minCoin','maxCoin'].map(key=>$(`limit-${name}-${key}`));
+    fields.forEach(input=>input.addEventListener('input',()=>{$(`limit-${name}-status`).textContent='Изменения не сохранены';input.dataset.dirty='true';}));
+    const button=card.querySelector(`[data-save-limit="${name}"]`);
+    button.addEventListener('click',async()=>{
+      const [min,max,minCoin,maxCoin]=fields.map(input=>input.value.trim().replace(',','.'));
+      button.disabled=true;$(`limit-${name}-status`).textContent='Сохраняем…';
+      try {
+        const saved=await api('/admin/purchase-limits',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset:name,min,max,minCoin,maxCoin})});
+        state.rates.limits ||= {};state.rates.limits[name]={min:saved.min,max:saved.max,minCoin:saved.minCoin,maxCoin:saved.maxCoin};
+        fields.forEach((input,index)=>{const value=[saved.min,saved.max,saved.minCoin,saved.maxCoin][index];input.value=index<2?String(value):coinInputValue(value);delete input.dataset.dirty;});
+        $(`limit-${name}-status`).textContent='Сохранено · действует для новых заявок';
+        updateQuote();notice(`Лимиты ${name} сохранены.`);
+      } catch(error) {$(`limit-${name}-status`).textContent=error.message;notice(error.message,true);} finally {button.disabled=false;}
+    });
+  }
+}
+function fillPurchaseLimits(limits) {
+  for(const name of ['USDT','GRAM']) {
+    const range=limits?.[name] || purchaseRange(name);
+    for(const key of ['min','max','minCoin','maxCoin']) {
+      const input=$(`limit-${name}-${key}`);
+      if(document.activeElement!==input && input.dataset.dirty!=='true') input.value=key==='minCoin'||key==='maxCoin'?coinInputValue(range[key]):String(range[key]);
+    }
+  }
+}
 function setupPagesAdmin() {
   if (!pagesMode) return;
   for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
     const title=section.querySelector('h2')?.textContent;
-    section.classList.toggle('hidden', !['Статистика продаж','Карта для оплаты','Курс UAH/USDT','Кешбэк','Отправка подарков','Цены кейсов в REX','Призы кейсов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
+    section.classList.toggle('hidden', !['Статистика продаж','Карта для оплаты','Курс UAH/USDT','Смена лимитов','Кешбэк','Отправка подарков','Цены кейсов в REX','Призы кейсов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
   }
   $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и кейсами. Решения по заказам принимайте в боте.';
   $('admin-panel').querySelector('span').textContent='Панель администратора ↗';
@@ -590,7 +624,7 @@ async function refresh(path = '/bootstrap', options) {
   if(path==='/bootstrap') draftCancellations.flush(state.user.tg_id);
   if(path==='/bootstrap' && resumeCandidates===null) resumeCandidates=(state.orders || []).filter(order=>order.status==='pending_payment');
   renderAvailability(state.availability);
-  $('minimum').textContent = fmt(state.minOrder, 0);
+  $('minimum').textContent=purchaseRangeText();
   $('profile-name').textContent = state.user.first_name || (state.user.username ? '@' + state.user.username : 'Пользователь');
   $('profile-id').textContent = state.user.username ? '@' + state.user.username : `Telegram ID: ${state.user.tg_id}`;
   $('avatar-letter').textContent = (state.user.first_name || state.user.username || 'T').slice(0, 1).toUpperCase();
@@ -1073,6 +1107,7 @@ async function refreshAdmin() {
     if($('admin-gift-orders').closest('details')?.open) refreshGiftAdmin().catch(error=>notice(error.message,true));
     const [settings,box]=await Promise.all([api('/admin/settings'),api('/admin/box')]);
     renderMaintenanceAdmin(settings.maintenance===true);
+    fillPurchaseLimits(settings.limits);
     for (const [id,value] of [['admin-card',settings.card],['admin-rate',settings.usdUahRate],['admin-cashback',settings.cashbackPercent],...manualPriceAssets.map(asset=>[`admin-asset-price-${asset}`,settings.assetPrices?.[asset] || '']),...paidBoxIds.map(id=>[`admin-cost-${id}`,(box.costs?.[id] || 0)/10]),...prizeAssets.map(asset=>[`admin-min-${asset}`,box.minimums?.[asset] || ''])]) {
       const input=$(id);
       if (document.activeElement!==input && input.dataset.dirty!=='true') input.value=value;
@@ -1262,7 +1297,9 @@ $('create-order').addEventListener('click', () => {
   const network = asset === 'USDT' ? $('network').value : fixedNetworks[asset];
   if (!draft || recipient.length < 3 || !network) return notice('Проверьте сумму, сеть и адрес кошелька.', true);
   if (asset === 'USDT' && !({TRC20:/^T[1-9A-HJ-NP-Za-km-z]{33}$/,BEP20:/^0x[a-fA-F0-9]{40}$/,TON:/^(?:[UE]Q[A-Za-z0-9_-]{46}|0:[a-fA-F0-9]{64})$/}[network]?.test(recipient))) return notice('Адрес USDT не соответствует выбранной сети.',true);
-  if (uahAmount < state.minOrder) return notice(`Минимальная сумма — ${state.minOrder} UAH.`, true);
+  const limit=purchaseRange();
+  if (uahAmount<limit.min || uahAmount>limit.max) return notice(`Для ${asset} сумма заказа — от ${fmt(limit.min)} до ${fmt(limit.max)} UAH.`,true);
+  if (cryptoAmount<limit.minCoin || cryptoAmount>limit.maxCoin) return notice(`Для ${asset} количество — от ${fmtCrypto(limit.minCoin)} до ${fmtCrypto(limit.maxCoin)} монет.`,true);
   if (!(cryptoAmount > 0)) return notice('Сумма слишком мала для выбранного актива.', true);
   pendingQuote = { requestId:crypto.randomUUID(), asset, network, uahAmount, recipient, expectedCryptoAmount:cryptoAmount, quoteMode, ...(quoteMode==='coin'?{desiredCryptoAmount:draft.desiredCryptoAmount}:{}) };
   $('review-crypto').textContent = `${fmtCrypto(cryptoAmount)} ${asset}`;
@@ -1565,6 +1602,7 @@ document.addEventListener('pointerdown', event => {
 }, {capture:true});
 $('box-done').addEventListener('click',async()=>{ if (!boxOpening) return; const button=$('box-done'); button.disabled=true; try { const data=await api(`/cases/${boxOpening.id}/wallet`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('box-wallet').value.trim()})}); state.case=data.status; renderCase(data.status); notice(`Адрес привязан к выигрышу #${boxOpening.id}. Приз ожидает выдачи.`); closeBox(); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
 setupAssetPriceControls();
+setupPurchaseLimitsSection();
 setupSalesStatsSection();
 setupAdminSections();
 const salesStatsSection=$('sales-stats-content').closest('details');
