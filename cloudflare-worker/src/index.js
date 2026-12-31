@@ -7,7 +7,8 @@ import {RELEASE} from './release.js';
 import {starsWalletWebhook,STARS_PAYMENTS_RELEASE} from './stars-wallet.js';
 import {runNotifications} from './notifications.js';
 import {runCaseReminders} from './case-reminders.js';
-import {fragmentStarsRate,fragmentQuoteStars,fragmentQuoteUah} from './fragment-stars.js';
+import {fragmentStarsRate,fragmentQuoteStars,fragmentQuoteUah,fragmentStarsPrice,starsFeeUah} from './fragment-stars.js';
+import {setBuyRate,buyRateHistory,recordOrderCost} from './profit.js';
 import {randomBelow,runGiftNotifications} from './surprise-gifts.js';
 import {broadcastApi,runBroadcast,broadcastWebhook} from './broadcast.js';
 import {d1Enabled,d1Action,runD1Reports} from './d1-store.js';
@@ -180,6 +181,19 @@ async function rates(env,section='all',options={}) {
   }
   return {usdUahRate:settings.usdUahRate,sellUsdUah,cashbackPercent:settings.cashbackPercent || 0,...starsRate,tinerexPerUah:10,prices,limits,promo,card:settings.card};
 }
+// USD we pay for this order at purchase (Fragment price for Stars, coin price for crypto); null when unknown.
+async function orderCostUsd(env,asset,current,amount,rate) {
+  try {
+    if (asset==='USDT') return amount;
+    if (asset==='STARS') {
+      try {return (await fragmentStarsPrice(current.stars)).usd;} catch {if (rate.promo?.STARS) return null;}
+      return Math.max(0,current.uahAmount-starsFeeUah)/rate.sellUsdUah;
+    }
+    const real=rate.promo?.[asset]?await rates(env,'crypto',{ignorePromo:true}):rate;
+    const price=real.prices?.[asset]?.usd_price;
+    return price>0?amount*price:null;
+  } catch {return null;}
+}
 function quote(asset,uah,rate) {
   if (!validMoney(uah)) throw new Error('Введите сумму в UAH.');
   if (asset==='STARS') {
@@ -272,7 +286,13 @@ async function webApi(request,env,path,ctx) {
     }
     if (path==='/api/admin/settings' && request.method==='GET') {
       const settings=await sheet(env,'settings',{});
-      return {maintenance:settings.maintenance===true,card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices,limits:await purchaseLimits(env),promo:await activePromos(env)};
+      return {maintenance:settings.maintenance===true,card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices,limits:await purchaseLimits(env),promo:await activePromos(env),buyRate:(await buyRateHistory(env)).at(-1)||null};
+    }
+    if (path==='/api/admin/buy-rate' && request.method==='POST') {
+      const input=await request.json();
+      const saved=await setBuyRate(env,input.rate,identity.user.id);
+      console.log('buy rate',saved.rate,'by',identity.user.id);
+      return saved;
     }
     if (path==='/api/admin/promo' && request.method==='POST') {
       const input=await request.json(),asset=String(input.asset || '');
@@ -405,7 +425,13 @@ async function webApi(request,env,path,ctx) {
     if (current.uahAmount!==uahAmount || Number(data.expectedCryptoAmount)!==amount) throw new Error('Курс изменился. Проверьте расчёт заново.');
     const requestId=String(data.requestId || '');
     if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error('Повторите создание заявки.');
-    return sheet(env,'create',{...identity,requestId,asset,network,recipient,uahAmount,cryptoAmount:amount});
+    const created=await sheet(env,'create',{...identity,requestId,asset,network,recipient,uahAmount,cryptoAmount:amount});
+    const code=created?.order?.public_code;
+    if (code) {
+      const costTask=orderCostUsd(env,asset,current,amount,rate).then(costUsd=>recordOrderCost(env,{code,asset,uah:uahAmount,costUsd}));
+      if (ctx?.waitUntil) ctx.waitUntil(costTask); else await costTask;
+    }
+    return created;
   }
   const cancel=/^\/api\/orders\/(\d{6})\/cancel$/.exec(path);
   if (cancel && request.method==='POST') return sheet(env,'cancel',{code:cancel[1],actorId:identity.user.id});

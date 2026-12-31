@@ -341,29 +341,56 @@ function setupSalesStatsSection() {
   $('admin-tab').append(card);
 }
 let salesStatsDays=0,salesStatsLoading=false;
+function profitNote(data) {
+  const note=document.createElement('p');note.className='muted';
+  note.textContent=`Прибыль ≈ = оплата клиента − закупка (по вашему курсу) − кешбэк, без расходов на подарки из кейсов. Учтено заявок: ${data.profit_known_orders}${data.profit_unknown_orders?`, без данных о закупке: ${data.profit_unknown_orders}`:''}.`;
+  return note;
+}
 function salesChart(series,{title:heading,value,inner,unit='UAH',note}) {
   const points=series?.points||[];
   const wrap=document.createElement('div');wrap.className='sales-chart';
   const title=document.createElement('h3');title.textContent=`${heading} ${series?.unit==='hour'?'по часам':series?.unit==='week'?'по неделям':'по дням'}`;wrap.append(title);
-  const max=Math.max(0,...points.map(value));
-  if(!points.length||max<=0){const empty=document.createElement('p');empty.className='muted';empty.textContent='За этот период данных нет, график пуст.';wrap.append(empty);return wrap;}
-  const ns='http://www.w3.org/2000/svg',width=320,height=150,left=4,right=4,top=10,bottom=22,plotW=width-left-right,plotH=height-top-bottom,step=plotW/points.length,barW=Math.max(1.5,step*0.7);
+  const hi=Math.max(0,...points.map(value)),lo=Math.min(0,...points.map(value));
+  if(!points.length||(hi<=0&&lo>=0)){const empty=document.createElement('p');empty.className='muted';empty.textContent='За этот период данных нет, график пуст.';wrap.append(empty);return wrap;}
+  const ns='http://www.w3.org/2000/svg',width=320,height=150,left=4,right=4,top=10,bottom=22,plotW=width-left-right,plotH=height-top-bottom,step=plotW/points.length,barW=Math.max(1.5,step*0.7),range=hi-lo;
+  const yOf=amount=>top+plotH*(hi-amount)/range,zero=yOf(0);
   const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('role','img');svg.setAttribute('aria-label',heading);
   const el=(name,attrs)=>{const node=document.createElementNS(ns,name);for(const [key,val] of Object.entries(attrs))node.setAttribute(key,val);return node;};
-  svg.append(el('line',{x1:left,x2:width-right,y1:top+plotH,y2:top+plotH,stroke:'#555','stroke-width':1}));
+  svg.append(el('line',{x1:left,x2:width-right,y1:zero,y2:zero,stroke:'#555','stroke-width':1}));
   let peak=0;points.forEach((point,index)=>{if(value(point)>value(points[peak]))peak=index;});
   const dateText=text=>series.unit==='hour'?text:text.slice(5).split('-').reverse().join('.');
   points.forEach((point,index)=>{
-    const h=value(point)>0?Math.max(1.5,value(point)/max*plotH):0,x=left+index*step+(step-barW)/2;
-    const bar=el('rect',{x:x.toFixed(2),y:(top+plotH-h).toFixed(2),width:barW.toFixed(2),height:h.toFixed(2),rx:Math.min(2,barW/2),fill:index===peak?'#ffd990':'#e9b85b'});
-    const tip=document.createElementNS(ns,'title');tip.textContent=`${dateText(point.label)}: ${fmt(value(point))} ${unit} · ${point.count} покупок`;bar.append(tip);svg.append(bar);
+    const amount=value(point),x=left+index*step+(step-barW)/2,y1=yOf(Math.max(amount,0)),y2=yOf(Math.min(amount,0)),h=amount===0?0:Math.max(1.5,y2-y1);
+    const bar=el('rect',{x:x.toFixed(2),y:(amount<0?zero:zero-h).toFixed(2),width:barW.toFixed(2),height:h.toFixed(2),rx:Math.min(2,barW/2),fill:amount<0?'#ff7a7a':index===peak?'#ffd990':'#e9b85b'});
+    const tip=document.createElementNS(ns,'title');tip.textContent=`${dateText(point.label)}: ${fmt(amount)} ${unit} · ${point.count} покупок`;bar.append(tip);svg.append(bar);
     const part=inner?inner(point):0;
-    if(part>0){const ih=Math.max(1.5,part/max*plotH);svg.append(el('rect',{x:x.toFixed(2),y:(top+plotH-ih).toFixed(2),width:barW.toFixed(2),height:ih.toFixed(2),rx:Math.min(2,barW/2),fill:'#fff','fill-opacity':0.85}));}
+    if(part>0){const ih=Math.max(1.5,zero-yOf(part));svg.append(el('rect',{x:x.toFixed(2),y:(zero-ih).toFixed(2),width:barW.toFixed(2),height:ih.toFixed(2),rx:Math.min(2,barW/2),fill:'#fff','fill-opacity':0.85}));}
   });
   for(const [text,anchor,x] of [[points[0].label,'start',left],[points.at(-1).label,'end',width-right]]){const label=el('text',{x,y:height-6,'text-anchor':anchor,fill:'#bbb','font-size':10});label.textContent=dateText(text);svg.append(label);}
   wrap.append(svg);
-  const caption=document.createElement('p');caption.className='muted';caption.textContent=`Максимум: ${fmt(max)} ${unit} · ${dateText(points[peak].label)}.${note?` ${note}`:''}`;wrap.append(caption);
+  const caption=document.createElement('p');caption.className='muted';caption.textContent=`Максимум: ${fmt(hi)} ${unit} · ${dateText(points[peak].label)}${lo<0?`; минимум: ${fmt(lo)} ${unit}`:''}.${note?` ${note}`:''}`;wrap.append(caption);
   return wrap;
+}
+function setupBuyRateSection() {
+  const card=document.createElement('div');card.className='glass';
+  card.innerHTML='<h2>Курс закупки USDT</h2><p class="muted">По какому курсу вы покупаете доллары. Нужен только для статистики прибыли: клиентские цены не меняются. Курс действует для заявок, созданных после сохранения, старые заявки считаются по прежнему курсу.</p><label for="admin-buy-rate">Ваша закупка, ₴ за 1 $</label><div class="input-wrap"><input id="admin-buy-rate" type="text" inputmode="decimal" autocomplete="off" placeholder="42"></div><p id="admin-buy-rate-status" class="muted" role="status">Курс закупки не задан — прибыль не считается.</p><button id="save-buy-rate" class="secondary" type="button">Сохранить закупку</button>';
+  $('admin-rate').closest('.glass').after(card);
+  const input=$('admin-buy-rate');
+  input.addEventListener('input',()=>{input.dataset.dirty='true';});
+  $('save-buy-rate').addEventListener('click',async event=>{
+    const button=event.currentTarget;button.disabled=true;
+    try {
+      const saved=await api('/admin/buy-rate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rate:input.value.trim().replace(',','.')})});
+      delete input.dataset.dirty;input.value=String(saved.rate);
+      $('admin-buy-rate-status').textContent=`Сохранено: ${saved.rate} ₴ за $ · действует для новых заявок.`;notice('Курс закупки сохранён.');
+    } catch(error) {$('admin-buy-rate-status').textContent=error.message;notice(error.message,true);} finally {button.disabled=false;}
+  });
+}
+function fillBuyRate(buyRate) {
+  const input=$('admin-buy-rate');
+  if (!buyRate) return;
+  if (document.activeElement!==input && input.dataset.dirty!=='true') input.value=String(buyRate.rate);
+  $('admin-buy-rate-status').textContent=`Сейчас: ${buyRate.rate} ₴ за $ · с ${new Date(buyRate.from).toLocaleString('ru-RU')}.`;
 }
 async function refreshSalesStats() {
   if(!state?.isAdmin||salesStatsLoading)return;
@@ -373,10 +400,10 @@ async function refreshSalesStats() {
     const data=await api(`/admin/sales-stats?days=${salesStatsDays}`);
     host.replaceChildren();
     const metrics=document.createElement('div');metrics.className='sales-metrics';
-    for(const [kind,label,value] of [['total','Продано на',`${fmt(data.total_uah)} UAH`],['orders','Покупок',data.completed_orders],['customers','Покупателей',data.customers],['newcustomers','Новых покупателей',data.new_customers??0],['average','Средний чек',`${fmt(data.average_uah)} UAH`]]) {
+    for(const [kind,label,value] of [['total','Продано на',`${fmt(data.total_uah)} UAH`],['orders','Покупок',data.completed_orders],['customers','Покупателей',data.customers],['newcustomers','Новых покупателей',data.new_customers??0],['cost','Закупка',data.profit_known_orders?`${fmt(data.cost_uah)} UAH`:'нет данных'],['profit','Прибыль ≈',data.profit_known_orders?`${fmt(data.profit_uah)} UAH`:'нет данных'],['average','Средний чек',`${fmt(data.average_uah)} UAH`]]) {
       const metric=document.createElement('div');metric.className=`sales-metric sales-metric--${kind}`;const name=document.createElement('span');name.textContent=label;const amount=document.createElement('strong');amount.textContent=value;metric.append(name,amount);metrics.append(metric);
     }
-    host.append(metrics,salesChart(data.series,{title:'Объём продаж',value:point=>point.uah}),salesChart(data.series,{title:'Покупатели',value:point=>point.buyers,inner:point=>point.new_buyers,unit:'чел.',note:'Белая часть — новые покупатели.'}));
+    host.append(metrics,...(data.profit_known_orders?[profitNote(data)]:[]),salesChart(data.series,{title:'Объём продаж',value:point=>point.uah}),salesChart(data.series,{title:'Прибыль ≈',value:point=>point.profit,note:'Красный — убыток.'}),salesChart(data.series,{title:'Покупатели',value:point=>point.buyers,inner:point=>point.new_buyers,unit:'чел.',note:'Белая часть — новые покупатели.'}));
     const title=document.createElement('h3');title.textContent='Что покупали чаще всего';host.append(title);
     if(!data.products.length){const empty=document.createElement('p');empty.textContent='За этот период завершённых продаж нет.';host.append(empty);}
     for(const product of data.products){
@@ -1168,6 +1195,7 @@ async function refreshAdmin() {
     renderMaintenanceAdmin(settings.maintenance===true);
     fillPurchaseLimits(settings.limits);
     fillPromo(settings.promo);
+    fillBuyRate(settings.buyRate);
     for (const [id,value] of [['admin-card',settings.card],['admin-rate',settings.usdUahRate],['admin-cashback',settings.cashbackPercent],...manualPriceAssets.map(asset=>[`admin-asset-price-${asset}`,settings.assetPrices?.[asset] || '']),...paidBoxIds.map(id=>[`admin-cost-${id}`,(box.costs?.[id] || 0)/10]),...prizeAssets.map(asset=>[`admin-min-${asset}`,box.minimums?.[asset] || ''])]) {
       const input=$(id);
       if (document.activeElement!==input && input.dataset.dirty!=='true') input.value=value;
@@ -1663,6 +1691,7 @@ $('box-done').addEventListener('click',async()=>{ if (!boxOpening) return; const
 setupAssetPriceControls();
 setupPurchaseLimitsSection();
 setupPromoSection();
+setupBuyRateSection();
 setupSalesStatsSection();
 setupAdminSections();
 const salesStatsSection=$('sales-stats-content').closest('details');
