@@ -159,14 +159,17 @@ async function api(path, options = {}) {
   if (data.warning && !suppressWarning) notice(data.warning, true);
   return data;
 }
+function promoUnit(selectedAsset) {const promo=state?.rates?.promo?.[selectedAsset];return promo?.priceUah>0?promo.priceUah:0;}
 function calculateQuote(selectedAsset, amount) {
   const rate = state?.rates;
   if (!amount || !(rate?.sellUsdUah > 0)) return null;
-  if (selectedAsset === 'STARS') return Math.floor((amount-(rate.starsFeeUah || 0)) / (rate.sellUsdUah * rate.starsUsdtPerStar));
+  if (selectedAsset === 'STARS') return Math.floor((amount-(rate.starsFeeUah || 0)) / (promoUnit('STARS') || rate.sellUsdUah * rate.starsUsdtPerStar));
   const current = rate.prices?.[selectedAsset];
   const price = current?.stale ? null : current?.usd_price;
+  if (promoUnit(selectedAsset)) return Math.floor((amount / promoUnit(selectedAsset)) * 1e8 + 1e-6) / 1e8;
   return price > 0 ? Math.floor((amount / rate.sellUsdUah / price) * 1e8 + 1e-6) / 1e8 : null;
 }
+function starsRange() {const limit=state?.rates?.limits?.STARS;return {min:Math.max(50,Number(limit?.minCoin)||50),max:Math.min(10000000,Number(limit?.maxCoin)||10000000)};}
 function purchaseRange(selectedAsset=asset) { return state?.rates?.limits?.[selectedAsset] || {minCoin:0.00000001,maxCoin:10000000000}; }
 function purchaseRangeText(selectedAsset=asset) {const range=purchaseRange(selectedAsset);return `${selectedAsset}: от ${fmtCrypto(range.minCoin)} до ${fmtCrypto(range.maxCoin)} ${selectedAsset}.`;}
 function coinInputValue(value) {return Number(value).toFixed(8).replace(/0+$/,'').replace(/\.$/,'');}
@@ -178,7 +181,7 @@ function currentCryptoDraft() {
     const desiredCryptoAmount=$('amount').value.trim().replace(/[\s\u00a0\u202f]/g,'').replace(',','.').replace(/\.$/,'');
     const cryptoAmount=parseCoins($('amount').value);
     if (!cryptoAmount) return null;
-    const uahAmount=Math.ceil(cryptoAmount*price*uahRate*100-1e-7)/100;
+    const uahAmount=promoUnit(asset) ? Math.ceil(cryptoAmount*promoUnit(asset)*100-1e-7)/100 : Math.ceil(cryptoAmount*price*uahRate*100-1e-7)/100;
     return uahAmount>0 && uahAmount<=10000000 ? {uahAmount,cryptoAmount,desiredCryptoAmount} : null;
   }
   const uahAmount=parseUah($('amount').value);
@@ -224,13 +227,13 @@ function currentStarsDraft() {
     const raw=$('stars-uah-input').value.trim().replace(/[\s\u00a0\u202f]/g,'');
     if (!/^\d{1,8}$/.test(raw)) return null;
     const stars=Number(raw);
-    if (stars<50 || stars>10000000) return null;
-    const uahAmount=Math.round((Math.ceil(stars*rate.sellUsdUah*rate.starsUsdtPerStar*100-1e-7)/100+(rate.starsFeeUah || 0))*100)/100;
+    if (stars<starsRange().min || stars>starsRange().max) return null;
+    const uahAmount=Math.round((Math.ceil(stars*(promoUnit('STARS') || rate.sellUsdUah*rate.starsUsdtPerStar)*100-1e-7)/100+(rate.starsFeeUah || 0))*100)/100;
     return uahAmount>0 && uahAmount<=10000000 ? {uahAmount,stars} : null;
   }
   const uahAmount=parseUah($('stars-uah-input').value);
   const stars=uahAmount && calculateQuote('STARS',uahAmount);
-  return stars>=50 ? {uahAmount,stars} : null;
+  return stars>=starsRange().min && stars<=starsRange().max ? {uahAmount,stars} : null;
 }
 function setStarsQuoteMode(nextMode) {
   if (starsQuoteMode===nextMode) return;
@@ -253,7 +256,7 @@ function updateStarsQuote() {
   input.placeholder=byStars?'Введите количество Stars':'Введите сумму покупки';
   input.inputMode=byStars?'numeric':'decimal';
   $('stars-result').textContent=draft ? byStars ? `${fmt(draft.uahAmount)} ₴` : `${draft.stars.toLocaleString('ru-RU')} Stars` : '—';
-  $('stars-note').textContent=draft ? 'Минимальный заказ — 50 Stars.' : state?.ratesDeferred ? 'Загружаем курс…' : !state?.rates?.sellUsdUah ? 'Курс временно недоступен.' : byStars ? raw ? 'Введите целое число от 50 до 10 000 000 Stars.' : 'Минимальный заказ — 50 Stars.' : raw ? 'Введите сумму, достаточную для покупки 50 Stars.' : 'Минимальный заказ — 50 Stars.';
+  $('stars-note').textContent=draft ? `Минимальный заказ — ${starsRange().min} Stars.` : state?.ratesDeferred ? 'Загружаем курс…' : !state?.rates?.sellUsdUah ? 'Курс временно недоступен.' : byStars ? raw ? `Введите целое число от ${starsRange().min} до ${starsRange().max.toLocaleString('ru-RU')} Stars.` : `Минимальный заказ — ${starsRange().min} Stars.` : raw ? `Введите сумму, достаточную для покупки ${starsRange().min} Stars.` : `Минимальный заказ — ${starsRange().min} Stars.`;
   if (state?.rates?.starsPriceSource==='unavailable') $('stars-note').textContent='Цена Fragment временно недоступна. Попробуйте позже.';
   if (draft && !(starsExactQuote?.key===starsQuoteKey() && starsExactQuote.until>Date.now())) {
     starsQuoteTimer=setTimeout(()=>loadExactStarsQuote().catch(()=>{}),400);
@@ -386,9 +389,9 @@ function setupAssetPriceControls() {
 }
 function setupPurchaseLimitsSection() {
   const card=document.createElement('div');card.className='glass';
-  card.innerHTML=`<h2>Смена лимитов</h2><p class="muted">Укажите минимум и максимум в монетах. Новые лимиты применяются сразу после сохранения.</p><div class="purchase-limit-cards">${['USDT','GRAM'].map(name=>`<div class="purchase-limit-card purchase-limit-card--${name.toLowerCase()}"><div class="purchase-limit-heading"><strong>${name}</strong><span>Покупка ${name}</span></div><div class="purchase-limit-grid"><label>Минимум · ${name}<input id="limit-${name}-minCoin" type="text" inputmode="decimal" autocomplete="off"></label><label>Максимум · ${name}<input id="limit-${name}-maxCoin" type="text" inputmode="decimal" autocomplete="off"></label></div><p id="limit-${name}-status" class="purchase-limit-status" role="status">Текущие лимиты</p><button data-save-limit="${name}" class="secondary" type="button">Сохранить ${name}</button></div>`).join('')}</div>`;
+  card.innerHTML=`<h2>Смена лимитов</h2><p class="muted">Укажите минимум и максимум в монетах (для Stars — целые числа, от 50 до 10 000 000). Новые лимиты применяются сразу после сохранения.</p><div class="purchase-limit-cards">${['USDT','GRAM','STARS'].map(name=>`<div class="purchase-limit-card purchase-limit-card--${name.toLowerCase()}"><div class="purchase-limit-heading"><strong>${name}</strong><span>Покупка ${name}</span></div><div class="purchase-limit-grid"><label>Минимум · ${name}<input id="limit-${name}-minCoin" type="text" inputmode="decimal" autocomplete="off"></label><label>Максимум · ${name}<input id="limit-${name}-maxCoin" type="text" inputmode="decimal" autocomplete="off"></label></div><p id="limit-${name}-status" class="purchase-limit-status" role="status">Текущие лимиты</p><button data-save-limit="${name}" class="secondary" type="button">Сохранить ${name}</button></div>`).join('')}</div>`;
   $('admin-rate').closest('.glass').after(card);
-  for(const name of ['USDT','GRAM']) {
+  for(const name of ['USDT','GRAM','STARS']) {
     const fields=['minCoin','maxCoin'].map(key=>$(`limit-${name}-${key}`));
     fields.forEach(input=>input.addEventListener('input',()=>{$(`limit-${name}-status`).textContent='Изменения не сохранены';input.dataset.dirty='true';}));
     const button=card.querySelector(`[data-save-limit="${name}"]`);
@@ -405,8 +408,40 @@ function setupPurchaseLimitsSection() {
     });
   }
 }
+const promoAssets=[['STARS','Stars','за 1 Star'],['GRAM','GRAM','за 1 GRAM']];
+function promoStatusText(promo) {
+  if (!promo || !(promo.until>Date.now())) return 'Акция выключена — цена по курсу доллара.';
+  const left=Math.max(1,Math.ceil((promo.until-Date.now())/60000));
+  return `Акция включена: ${promo.priceUah} ₴ · осталось ${left} мин. Курс доллара не используется.`;
+}
+function setupPromoSection() {
+  const card=document.createElement('div');card.className='glass';
+  card.innerHTML=`<h2>Акция: цена в гривнах</h2><p class="muted">На время акции актив продаётся по вашей цене в ₴, без привязки к курсу доллара. Курс UAH/USDT не меняется. По истечении времени акция выключится сама. Комиссия и кешбэк работают как обычно.</p><div class="purchase-limit-cards">${promoAssets.map(([name,label,unit])=>`<div class="purchase-limit-card"><div class="purchase-limit-heading"><strong>${label}</strong><span>Акция ${label}</span></div><div class="purchase-limit-grid"><label>Цена ${unit}, ₴<input id="promo-${name}-price" type="text" inputmode="decimal" autocomplete="off" placeholder="0.62"></label><label>Минут<input id="promo-${name}-minutes" type="number" min="1" max="1440" step="1" value="60"></label></div><p id="promo-${name}-status" class="purchase-limit-status" role="status">Акция выключена — цена по курсу доллара.</p><button data-promo-on="${name}" class="secondary" type="button">Включить акцию ${label}</button> <button data-promo-off="${name}" class="secondary" type="button">Выключить</button></div>`).join('')}</div>`;
+  $('admin-rate').closest('.glass').after(card);
+  async function send(name,body,button) {
+    button.disabled=true;
+    try {
+      let result=await api('/admin/promo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset:name,...body})});
+      if (result.needsConfirm) {
+        if (!await confirmAction(result.message)) {$(`promo-${name}-status`).textContent='Не включено.';return;}
+        result=await api('/admin/promo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset:name,...body,confirm:true})});
+      }
+      $(`promo-${name}-status`).textContent=result.enabled?promoStatusText(result):promoStatusText(null);
+      state.rates.promo ||= {};
+      if (result.enabled) state.rates.promo[name]={priceUah:result.priceUah,until:result.until};else delete state.rates.promo[name];
+      notice(result.enabled?`Акция ${name} включена.`:`Акция ${name} выключена.`);
+    } catch(error) {$(`promo-${name}-status`).textContent=error.message;notice(error.message,true);} finally {button.disabled=false;}
+  }
+  for (const [name] of promoAssets) {
+    card.querySelector(`[data-promo-on="${name}"]`).addEventListener('click',event=>send(name,{enabled:true,priceUah:$(`promo-${name}-price`).value.trim().replace(',','.'),minutes:Number($(`promo-${name}-minutes`).value)},event.currentTarget));
+    card.querySelector(`[data-promo-off="${name}"]`).addEventListener('click',event=>send(name,{enabled:false},event.currentTarget));
+  }
+}
+function fillPromo(promo) {
+  for (const [name] of promoAssets) $(`promo-${name}-status`).textContent=promoStatusText(promo?.[name]);
+}
 function fillPurchaseLimits(limits) {
-  for(const name of ['USDT','GRAM']) {
+  for(const name of ['USDT','GRAM','STARS']) {
     const range=limits?.[name] || purchaseRange(name);
     for(const key of ['minCoin','maxCoin']) {
       const input=$(`limit-${name}-${key}`);
@@ -1108,6 +1143,7 @@ async function refreshAdmin() {
     const [settings,box]=await Promise.all([api('/admin/settings'),api('/admin/box')]);
     renderMaintenanceAdmin(settings.maintenance===true);
     fillPurchaseLimits(settings.limits);
+    fillPromo(settings.promo);
     for (const [id,value] of [['admin-card',settings.card],['admin-rate',settings.usdUahRate],['admin-cashback',settings.cashbackPercent],...manualPriceAssets.map(asset=>[`admin-asset-price-${asset}`,settings.assetPrices?.[asset] || '']),...paidBoxIds.map(id=>[`admin-cost-${id}`,(box.costs?.[id] || 0)/10]),...prizeAssets.map(asset=>[`admin-min-${asset}`,box.minimums?.[asset] || ''])]) {
       const input=$(id);
       if (document.activeElement!==input && input.dataset.dirty!=='true') input.value=value;
@@ -1602,6 +1638,7 @@ document.addEventListener('pointerdown', event => {
 $('box-done').addEventListener('click',async()=>{ if (!boxOpening) return; const button=$('box-done'); button.disabled=true; try { const data=await api(`/cases/${boxOpening.id}/wallet`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('box-wallet').value.trim()})}); state.case=data.status; renderCase(data.status); notice(`Адрес привязан к выигрышу #${boxOpening.id}. Приз ожидает выдачи.`); closeBox(); } catch(error) { notice(error.message,true); } finally { button.disabled=false; } });
 setupAssetPriceControls();
 setupPurchaseLimitsSection();
+setupPromoSection();
 setupSalesStatsSection();
 setupAdminSections();
 const salesStatsSection=$('sales-stats-content').closest('details');

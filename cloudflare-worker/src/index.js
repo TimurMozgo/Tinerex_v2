@@ -12,6 +12,7 @@ import {randomBelow,runGiftNotifications} from './surprise-gifts.js';
 import {broadcastApi,runBroadcast,broadcastWebhook} from './broadcast.js';
 import {d1Enabled,d1Action,runD1Reports} from './d1-store.js';
 import {purchaseLimits,savePurchaseLimits,checkPurchaseLimit} from './purchase-limits.js';
+import {activePromos,savePromo,promoLooksTooLow,normalUnitUah} from './promo-prices.js';
 const encoder = new TextEncoder();
 const validAssets = new Set(['USDT','GRAM']);
 const fixedNetwork = {GRAM:'TON'};
@@ -157,15 +158,27 @@ function rateSettings(env) {
   const flight=sheet(env,'settings',{}).finally(()=>settingsFlights.delete(env));
   settingsFlights.set(env,flight);return flight;
 }
-async function rates(env,section='all') {
-  const [settings,live,stars,limits]=await Promise.all([rateSettings(env),section==='stars'?{}:marketPrices(),section==='crypto'?{}:fragmentStarsRate().catch(()=>({starsUsdtPerStar:0,starsFeeUah:3,starsPriceSource:'unavailable',starsPricingVersion:3})),purchaseLimits(env)]);
+async function rates(env,section='all',options={}) {
+  const promos=options.ignorePromo?{}:await activePromos(env);
+  const [settings,live,stars,limits]=await Promise.all([rateSettings(env),section==='stars'?{}:marketPrices(),section==='crypto' || promos.STARS?{}:fragmentStarsRate().catch(()=>({starsUsdtPerStar:0,starsFeeUah:3,starsPriceSource:'unavailable',starsPricingVersion:3})),purchaseLimits(env)]);
   if (!(settings.usdUahRate>0)) throw new Error('Курс UAH/USDT ещё не задан.');
   const prices={USDT:{usd_price:1,source:'fixed',stale:false}};
   for (const asset of marketAssets) {
     const price=Number(settings.assetPrices?.[asset]);
     prices[asset]=live[asset] || (Number.isFinite(price) && price>0 ? {usd_price:price,source:'admin',stale:false} : null);
   }
-  return {usdUahRate:settings.usdUahRate,sellUsdUah:settings.usdUahRate,cashbackPercent:settings.cashbackPercent || 0,...stars,tinerexPerUah:10,prices,limits,card:settings.card};
+  const sellUsdUah=settings.usdUahRate,promo={};
+  let starsRate=stars;
+  // Promo prices replace only their own asset's unit price; the USD rate above stays untouched.
+  if (section!=='crypto' && promos.STARS) {
+    promo.STARS=promos.STARS;
+    starsRate={starsUsdtPerStar:promos.STARS.priceUah/sellUsdUah,starsFeeUah:3,starsPriceSource:'promo',starsPricingVersion:3,starsPromoUah:promos.STARS.priceUah};
+  }
+  if (section!=='stars' && promos.GRAM) {
+    promo.GRAM=promos.GRAM;
+    prices.GRAM={usd_price:promos.GRAM.priceUah/sellUsdUah,source:'promo',stale:false};
+  }
+  return {usdUahRate:settings.usdUahRate,sellUsdUah,cashbackPercent:settings.cashbackPercent || 0,...starsRate,tinerexPerUah:10,prices,limits,promo,card:settings.card};
 }
 function quote(asset,uah,rate) {
   if (!validMoney(uah)) throw new Error('Введите сумму в UAH.');
@@ -175,7 +188,8 @@ function quote(asset,uah,rate) {
   if (!validAssets.has(asset)) throw new Error('Актив не найден.');
   const price=rate.prices[asset]?.usd_price;
   if (!(price>0)) throw new Error('Курс этого актива временно недоступен.');
-  const cryptoAmount=Math.floor((uah/rate.sellUsdUah/price)*1e8+1e-6)/1e8;
+  const promoUah=rate.promo?.[asset]?.priceUah;
+  const cryptoAmount=promoUah>0 ? Math.floor((uah/promoUah)*1e8+1e-6)/1e8 : Math.floor((uah/rate.sellUsdUah/price)*1e8+1e-6)/1e8;
   checkPurchaseLimit(asset,cryptoAmount,rate.limits);
   return {asset,uahAmount:uah,cryptoAmount};
 }
@@ -190,7 +204,8 @@ function quoteCoins(asset,rawAmount,rate) {
   const price=rate.prices[asset]?.usd_price;
   if (!(price>0)) throw new Error('Курс этого актива временно недоступен.');
   if (!(cryptoAmount>0) || cryptoAmount>10000000000 || !(rate.sellUsdUah>0)) throw new Error('Проверьте количество монет.');
-  const uahAmount=Math.ceil(cryptoAmount*price*rate.sellUsdUah*100-1e-7)/100;
+  const promoUah=rate.promo?.[asset]?.priceUah;
+  const uahAmount=promoUah>0 ? Math.ceil(cryptoAmount*promoUah*100-1e-7)/100 : Math.ceil(cryptoAmount*price*rate.sellUsdUah*100-1e-7)/100;
   if (!validMoney(uahAmount)) throw new Error('Сумма в UAH выходит за допустимые пределы.');
   checkPurchaseLimit(asset,cryptoAmount,rate.limits);
   return {asset,uahAmount,cryptoAmount};
@@ -257,7 +272,19 @@ async function webApi(request,env,path,ctx) {
     }
     if (path==='/api/admin/settings' && request.method==='GET') {
       const settings=await sheet(env,'settings',{});
-      return {maintenance:settings.maintenance===true,card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices,limits:await purchaseLimits(env)};
+      return {maintenance:settings.maintenance===true,card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices,limits:await purchaseLimits(env),promo:await activePromos(env)};
+    }
+    if (path==='/api/admin/promo' && request.method==='POST') {
+      const input=await request.json(),asset=String(input.asset || '');
+      if (input.enabled===true && input.confirm!==true) {
+        // Typo guard: a price far below the normal one needs an explicit confirmation.
+        const normalRate=await rates(env,asset==='STARS'?'stars':'crypto',{ignorePromo:true}).catch(()=>null);
+        const normal=normalRate?normalUnitUah(asset,normalRate):0;
+        if (normalRate && promoLooksTooLow(asset,Number(input.priceUah),normalRate)) return {needsConfirm:true,normalPrice:Math.round(normal*10000)/10000,message:`Цена ${input.priceUah} ₴ более чем на 30% ниже обычной (${Math.round(normal*10000)/10000} ₴). Включить акцию?`};
+      }
+      const saved=await savePromo(env,asset,input,identity.user.id);
+      console.log('promo',asset,saved.enabled?`on ${saved.priceUah} until ${new Date(saved.until).toISOString()}`:'off','by',identity.user.id);
+      return saved;
     }
     if (path==='/api/admin/purchase-limits' && request.method==='POST') {
       const input=await request.json();
