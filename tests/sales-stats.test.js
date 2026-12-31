@@ -28,3 +28,24 @@ test('sales endpoint reads D1 and rejects unsupported periods',async()=>{
   assert.equal((await salesStats(f.env,1)).days,1);
   await assert.rejects(salesStats(f.env,5),/Неверный период/);
 });
+test('sales series shows volume rising and falling by hour, day and week',()=>{
+  const now=Date.parse('2026-12-28T12:00:00Z');
+  const rec=(code,uah,date)=>({collection:'TinerEX Заявки',data:JSON.stringify(row(code,'STARS',uah,'completed',date,'1'))});
+  const records=[rec('1',100,'2026-12-28T11:30:00Z'),rec('2',50,'2026-12-28T11:10:00Z'),rec('3',300,'2026-12-27T11:00:00Z'),rec('4',20,'2026-12-25T12:00:00Z'),rec('5',70,'2026-01-02T12:00:00Z')];
+  const hourly=summarizeSales(records,1,now).series;
+  assert.equal(hourly.unit,'hour');assert.equal(hourly.points.length,24);
+  assert.equal(hourly.points.reduce((sum,p)=>sum+p.uah,0),150);assert.equal(hourly.points.at(-1).uah,150);
+  const week=summarizeSales(records,7,now).series;
+  assert.equal(week.unit,'day');assert.equal(week.points.length,7);
+  assert.deepEqual(week.points.map(p=>p.label).slice(-1),['2026-12-28']);
+  assert.equal(week.points.at(-1).uah,150);assert.equal(week.points.at(-2).uah,300);
+  assert.equal(week.points.reduce((sum,p)=>sum+p.count,0),4);
+  const month=summarizeSales(records,30,now).series;assert.equal(month.points.length,30);assert.equal(month.points.reduce((sum,p)=>sum+p.uah,0),470);
+  const all=summarizeSales(records,0,now).series;assert.equal(all.unit,'week');assert.equal(all.points.reduce((sum,p)=>sum+p.uah,0),540);
+  assert.deepEqual(summarizeSales([],7,now).series.points.map(p=>p.uah),Array(7).fill(0));
+  assert.equal(hourly.points.at(-1).buyers,1);assert.equal(hourly.points.at(-1).new_buyers,0);
+  assert.equal(week.points.at(-1).buyers,1);assert.equal(summarizeSales(records,7,now).new_customers,0);
+  const fresh=[rec('8',60,'2026-12-28T10:00:00Z')].map(item=>({...item,data:JSON.stringify(Object.assign(JSON.parse(item.data),{2:'99'}))}));
+  const withNew=summarizeSales([...records,...fresh],1,now);assert.equal(withNew.new_customers,1);assert.equal(withNew.customers,2);
+  assert.equal(withNew.series.points.reduce((sum,p)=>sum+p.new_buyers,0),1);
+});

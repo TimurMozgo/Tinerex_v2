@@ -209,3 +209,6 @@ html[data-theme] body #tour-spot { padding:0; margin:0; min-width:0; min-height:
 .purchase-limit-card--usdt > button { background:#17675e; border-color:#42b7a6; color:#fff; }
 .purchase-limit-card--gram > button { background:#806026; border-color:#d2a955; color:#fff; }
 #crypto-view .assets { grid-template-columns:repeat(2,minmax(0,1fr)); }
+html[data-theme] body #admin-tab .sales-chart { margin:0 0 24px; }
+html[data-theme] body #admin-tab .sales-chart svg { display:block; width:100%; height:auto; margin-top:8px; }
+html[data-theme] body #admin-tab .sales-chart p { margin:8px 0 0; font-size:12px; }

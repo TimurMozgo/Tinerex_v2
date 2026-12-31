@@ -341,6 +341,30 @@ function setupSalesStatsSection() {
   $('admin-tab').append(card);
 }
 let salesStatsDays=0,salesStatsLoading=false;
+function salesChart(series,{title:heading,value,inner,unit='UAH',note}) {
+  const points=series?.points||[];
+  const wrap=document.createElement('div');wrap.className='sales-chart';
+  const title=document.createElement('h3');title.textContent=`${heading} ${series?.unit==='hour'?'по часам':series?.unit==='week'?'по неделям':'по дням'}`;wrap.append(title);
+  const max=Math.max(0,...points.map(value));
+  if(!points.length||max<=0){const empty=document.createElement('p');empty.className='muted';empty.textContent='За этот период данных нет, график пуст.';wrap.append(empty);return wrap;}
+  const ns='http://www.w3.org/2000/svg',width=320,height=150,left=4,right=4,top=10,bottom=22,plotW=width-left-right,plotH=height-top-bottom,step=plotW/points.length,barW=Math.max(1.5,step*0.7);
+  const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('role','img');svg.setAttribute('aria-label',heading);
+  const el=(name,attrs)=>{const node=document.createElementNS(ns,name);for(const [key,val] of Object.entries(attrs))node.setAttribute(key,val);return node;};
+  svg.append(el('line',{x1:left,x2:width-right,y1:top+plotH,y2:top+plotH,stroke:'#555','stroke-width':1}));
+  let peak=0;points.forEach((point,index)=>{if(value(point)>value(points[peak]))peak=index;});
+  const dateText=text=>series.unit==='hour'?text:text.slice(5).split('-').reverse().join('.');
+  points.forEach((point,index)=>{
+    const h=value(point)>0?Math.max(1.5,value(point)/max*plotH):0,x=left+index*step+(step-barW)/2;
+    const bar=el('rect',{x:x.toFixed(2),y:(top+plotH-h).toFixed(2),width:barW.toFixed(2),height:h.toFixed(2),rx:Math.min(2,barW/2),fill:index===peak?'#ffd990':'#e9b85b'});
+    const tip=document.createElementNS(ns,'title');tip.textContent=`${dateText(point.label)}: ${fmt(value(point))} ${unit} · ${point.count} покупок`;bar.append(tip);svg.append(bar);
+    const part=inner?inner(point):0;
+    if(part>0){const ih=Math.max(1.5,part/max*plotH);svg.append(el('rect',{x:x.toFixed(2),y:(top+plotH-ih).toFixed(2),width:barW.toFixed(2),height:ih.toFixed(2),rx:Math.min(2,barW/2),fill:'#fff','fill-opacity':0.85}));}
+  });
+  for(const [text,anchor,x] of [[points[0].label,'start',left],[points.at(-1).label,'end',width-right]]){const label=el('text',{x,y:height-6,'text-anchor':anchor,fill:'#bbb','font-size':10});label.textContent=dateText(text);svg.append(label);}
+  wrap.append(svg);
+  const caption=document.createElement('p');caption.className='muted';caption.textContent=`Максимум: ${fmt(max)} ${unit} · ${dateText(points[peak].label)}.${note?` ${note}`:''}`;wrap.append(caption);
+  return wrap;
+}
 async function refreshSalesStats() {
   if(!state?.isAdmin||salesStatsLoading)return;
   salesStatsLoading=true;
@@ -349,10 +373,10 @@ async function refreshSalesStats() {
     const data=await api(`/admin/sales-stats?days=${salesStatsDays}`);
     host.replaceChildren();
     const metrics=document.createElement('div');metrics.className='sales-metrics';
-    for(const [kind,label,value] of [['total','Продано на',`${fmt(data.total_uah)} UAH`],['orders','Покупок',data.completed_orders],['customers','Покупателей',data.customers],['average','Средний чек',`${fmt(data.average_uah)} UAH`]]) {
+    for(const [kind,label,value] of [['total','Продано на',`${fmt(data.total_uah)} UAH`],['orders','Покупок',data.completed_orders],['customers','Покупателей',data.customers],['newcustomers','Новых покупателей',data.new_customers??0],['average','Средний чек',`${fmt(data.average_uah)} UAH`]]) {
       const metric=document.createElement('div');metric.className=`sales-metric sales-metric--${kind}`;const name=document.createElement('span');name.textContent=label;const amount=document.createElement('strong');amount.textContent=value;metric.append(name,amount);metrics.append(metric);
     }
-    host.append(metrics);
+    host.append(metrics,salesChart(data.series,{title:'Объём продаж',value:point=>point.uah}),salesChart(data.series,{title:'Покупатели',value:point=>point.buyers,inner:point=>point.new_buyers,unit:'чел.',note:'Белая часть — новые покупатели.'}));
     const title=document.createElement('h3');title.textContent='Что покупали чаще всего';host.append(title);
     if(!data.products.length){const empty=document.createElement('p');empty.textContent='За этот период завершённых продаж нет.';host.append(empty);}
     for(const product of data.products){
