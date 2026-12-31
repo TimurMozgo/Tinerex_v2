@@ -24,7 +24,7 @@ export function summarizeSales(rows,days=0,now=Date.now(),excludedCodes=[]) {
 }
 export async function salesStats(env,days=0) {
   if(env.DATA_BACKEND!=='d1'||!env.DB)throw Error('Статистика продаж доступна только в D1.');
-  if(![0,7,30].includes(days))throw Error('Неверный период статистики.');
+  if(![0,1,7,30].includes(days))throw Error('Неверный период статистики.');
   const db=env.DB.withSession?env.DB.withSession('first-primary'):env.DB;
   const [result,exclusions]=await db.batch([
     db.prepare('SELECT collection,data FROM d1_records WHERE collection IN (?,?) AND position>1 ORDER BY CASE collection WHEN ? THEN 0 ELSE 1 END,position').bind(ORDERS,DRAFTS,ORDERS),

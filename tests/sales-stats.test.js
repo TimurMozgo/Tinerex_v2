@@ -16,6 +16,7 @@ test('sales summary counts completed orders once and sorts popular products',()=
     {collection:'TinerEX Заявки',data:JSON.stringify(row('4','USDT',999,'rejected','2026-12-27T12:00:00Z'))}
   ];
   const all=summarizeSales(records,0,now);assert.equal(all.completed_orders,3);assert.equal(all.total_uah,450.25);assert.equal(all.customers,2);assert.equal(all.top_product,'STARS');assert.deepEqual(all.products.map(p=>p.count),[2,1]);
+  const day=summarizeSales(records,1,Date.parse('2026-12-28T11:00:00Z'));assert.equal(day.completed_orders,2);assert.equal(day.total_uah,300);const dayLater=summarizeSales(records,1,Date.parse('2026-12-28T13:00:00Z'));assert.equal(dayLater.completed_orders,0);
   const recent=summarizeSales(records,7,now);assert.equal(recent.completed_orders,2);assert.equal(recent.total_uah,300);
 });
 test('sales endpoint reads D1 and rejects unsupported periods',async()=>{
@@ -24,5 +25,6 @@ test('sales endpoint reads D1 and rejects unsupported periods',async()=>{
   const data=await salesStats(f.env,0);assert.equal(data.completed_orders,1);assert.equal(data.total_uah,55);
   f.sqlite.prepare('INSERT INTO d1_sales_exclusions(code,reason,created_at) VALUES(?,?,?)').run('7','test','2026-12-28T12:00:00Z');
   const withoutTest=await salesStats(f.env,0);assert.equal(withoutTest.completed_orders,0);assert.equal(withoutTest.total_uah,0);
+  assert.equal((await salesStats(f.env,1)).days,1);
   await assert.rejects(salesStats(f.env,5),/Неверный период/);
 });

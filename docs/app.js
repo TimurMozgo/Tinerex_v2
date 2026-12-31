@@ -337,7 +337,7 @@ function closeAdminSheet() {
 }
 function setupSalesStatsSection() {
   const card=document.createElement('div');card.className='glass';
-  card.innerHTML='<h2>Статистика продаж</h2><p class="muted">Завершённые покупки Stars и криптовалюты.</p><div class="sales-periods" role="group" aria-label="Период статистики"><button type="button" data-days="7">7 дней</button><button type="button" data-days="30">30 дней</button><button type="button" data-days="0" aria-pressed="true">Всё время</button></div><p id="sales-stats-status" role="status" class="muted">Откройте раздел, чтобы загрузить статистику.</p><div id="sales-stats-content"></div>';
+  card.innerHTML='<h2>Статистика продаж</h2><p class="muted">Завершённые покупки Stars и криптовалюты.</p><div class="sales-periods" role="group" aria-label="Период статистики"><button type="button" data-days="1">24 часа</button><button type="button" data-days="7">7 дней</button><button type="button" data-days="30">30 дней</button><button type="button" data-days="0" aria-pressed="true">Всё время</button></div><p id="sales-stats-status" role="status" class="muted">Откройте раздел, чтобы загрузить статистику.</p><div id="sales-stats-content"></div>';
   $('admin-tab').append(card);
 }
 let salesStatsDays=0,salesStatsLoading=false;
@@ -361,7 +361,7 @@ async function refreshSalesStats() {
       const count=document.createElement('span');count.textContent=`${product.count} покупок · ${fmt(product.uah)} UAH`;
       row.append(name,count);host.append(row);
     }
-    status.textContent=`Учтены выполненные покупки без тестовых заявок · ${salesStatsDays?`последние ${salesStatsDays} дней`:'всё время'}.`;
+    status.textContent=`Учтены выполненные покупки без тестовых заявок · ${salesStatsDays===1?'последние 24 часа':salesStatsDays?`последние ${salesStatsDays} дней`:'всё время'}.`;
   }catch(error){host.replaceChildren();status.textContent=`Не удалось загрузить статистику: ${error.message}`;}
   finally{salesStatsLoading=false;}
 }
