@@ -34,6 +34,7 @@ await copyFile(path.join(source, 'checkout.css'), path.join(output, 'checkout.cs
 await copyFile(path.join(source, 'storefront.css'), path.join(output, 'storefront.css'));
 await copyFile(path.join(source, 'case-sheet.css'), path.join(output, 'case-sheet.css'));
 await copyFile(path.join(source, 'overlays.css'), path.join(output, 'overlays.css'));
+await copyFile(path.join(source, 'gold.css'), path.join(output, 'gold.css'));
 await copyFile(path.join(source, 'confirmation-dialog.js'), path.join(output, 'confirmation-dialog.js'));
 await copyFile(path.join(source, 'app.js'), path.join(output, 'app.js'));
 await copyFile(path.join(source, 'haptics.js'), path.join(output, 'haptics.js'));

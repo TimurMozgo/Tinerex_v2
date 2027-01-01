@@ -1,0 +1,173 @@
+/* TinerEX — объёмная золотая тема.
+   Подключается последним и задаёт единый вид всего приложения.
+   Картинки, иконки и логика не затрагиваются: меняются только цвета, рамки, тени и шрифты. */
+
+@font-face{font-family:'Unbounded';font-weight:700 800;font-display:swap;src:url('./assets/fonts/unbounded-cyrillic-700-normal.woff2') format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Unbounded';font-weight:700 800;font-display:swap;src:url('./assets/fonts/unbounded-latin-700-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Manrope';font-weight:200 800;font-display:swap;src:url('./assets/fonts/manrope-cyrillic-wght-normal.woff2') format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Manrope';font-weight:200 800;font-display:swap;src:url('./assets/fonts/manrope-latin-wght-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+html[data-theme]{
+  --g1:#ffe58f;--g2:#f5c542;--g3:#d98e0b;--g-edge:#7a4a05;--g-ink:#2a1800;
+  --g-line:rgba(233,196,106,.38);--g-glow:rgba(245,190,60,.5);
+  --g-card:linear-gradient(165deg,#2b2413,#0e0c07);
+  --g-card-soft:linear-gradient(165deg,#221c0e,#0b0905);
+  --g-btn:linear-gradient(180deg,#ffe58f 0%,#f5c542 46%,#d98e0b 100%);
+  --g-inset:inset 0 2px 0 rgba(255,255,255,.2),inset 0 -6px 14px rgba(0,0,0,.4);
+  --g-depth:0 9px 0 -2px rgba(0,0,0,.55),0 16px 26px rgba(0,0,0,.42);
+  --font-head:'Unbounded','Manrope',-apple-system,BlinkMacSystemFont,sans-serif;
+  --font-body:'Manrope',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --bg:#0b0905;--panel:#120f08;--card:#1b160b;--border:var(--g-line);
+  --accent:var(--g-btn);--button-text:var(--g-ink);
+  --text:#fff6dc;--muted:#b3a88b;
+  color-scheme:dark;
+}
+
+/* ---------- фон и шрифты ---------- */
+html[data-theme],html[data-theme][data-theme] body#gold{font-family:var(--font-body);color:var(--text);background:#060504}
+html[data-theme][data-theme] body#gold{
+  background:
+    radial-gradient(120% 55% at 50% -8%,rgba(245,190,60,.2),transparent 62%),
+    radial-gradient(90% 40% at 100% 38%,rgba(217,142,11,.07),transparent 70%),
+    linear-gradient(180deg,#17130a 0%,#0b0905 46%,#060504 100%) fixed;
+}
+html[data-theme][data-theme] body#gold :is(h1,h2,h3,.page-title h1,.home-intro h1,.choice-card>strong,.checkout-heading,.crypto-heading,.store-brand){font-family:var(--font-head);letter-spacing:-.01em}
+html[data-theme][data-theme] body#gold :is(h1){font-weight:800}
+html[data-theme][data-theme] body#gold :is(h2,h3){font-weight:700}
+html[data-theme][data-theme] body#gold :is(h1 em,.hero h1 em,.home-intro h1 em,.eyebrow,.brand strong span){color:var(--g2)}
+html[data-theme][data-theme] body#gold :is(.muted,small,.footnote,.rate-line){color:var(--muted)}
+html[data-theme][data-theme] body#gold :is(label,.checkout-label,.asset-picker-label){color:#e9dcb4}
+
+/* ---------- карточки ---------- */
+html[data-theme][data-theme] body#gold :is(.glass,.sheet-panel,.account-action,.box-option,.crypto-price-card,.cashback-card,.availability-card,.bank-card,.referral-hero,.referral-progress,.history-item,.stats div,.inventory-action-panel,.reward-card,.success-card,.case-sheet-panel,.tour-tip,.order-summary,.receipt-view,.resume-actions){
+  background:var(--g-card);
+  border:2px solid var(--g-line);
+  border-radius:22px;
+  box-shadow:var(--g-inset),var(--g-depth);
+  backdrop-filter:none;
+  color:var(--text);
+}
+html[data-theme][data-theme] body#gold :is(.history-item,.stats div,.account-action,.box-option){border-radius:18px;box-shadow:var(--g-inset),0 6px 0 -2px rgba(0,0,0,.5),0 12px 18px rgba(0,0,0,.35)}
+html[data-theme][data-theme] body#gold :is(.account-action,.box-option,.choice-card,.store-card):active{transform:translateY(3px);box-shadow:var(--g-inset),0 3px 0 -2px rgba(0,0,0,.5)}
+html[data-theme][data-theme] body#gold .profile-action-icon{background:linear-gradient(180deg,#3a2f14,#1a1408);border:1.5px solid var(--g-line);color:var(--g1);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.18)}
+html[data-theme][data-theme] body#gold .profile-action-icon svg{color:var(--g1);stroke:currentColor}
+
+/* ---------- кнопки ---------- */
+html[data-theme][data-theme] body#gold :is(.primary,.store-cta,.choice-cta,.box-option-tag.is-cta,#open-box,#confirm-order,#create-order,#create-stars-order,#box-done,#inventory-action-confirm,.reward-close,.confirm-actions .primary,#tour-next,#action-confirm){
+  background:var(--g-btn);
+  color:var(--g-ink);
+  border:2px solid #ffeeb0;
+  border-radius:18px;
+  font-family:var(--font-head);font-weight:800;letter-spacing:0;
+  text-shadow:0 1px 0 rgba(255,255,255,.35);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.55),inset 0 -5px 10px rgba(168,104,5,.55),0 7px 0 var(--g-edge),0 16px 24px rgba(245,190,60,.22);
+  transition:transform .08s,box-shadow .08s;
+}
+html[data-theme][data-theme] body#gold :is(.primary,.store-cta,.choice-cta,#open-box,#confirm-order,#create-order,#create-stars-order,#tour-next):active{
+  transform:translateY(5px);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.45),inset 0 -4px 8px rgba(168,104,5,.5),0 2px 0 var(--g-edge),0 6px 12px rgba(245,190,60,.15);
+}
+html[data-theme][data-theme] body#gold :is(.primary,#open-box):disabled{filter:saturate(.35) brightness(.7);box-shadow:inset 0 2px 0 rgba(255,255,255,.2),0 4px 0 #3a2a0a;opacity:1}
+html[data-theme][data-theme] body#gold :is(.primary span,.choice-cta b){color:inherit}
+html[data-theme][data-theme] body#gold :is(.secondary,#tour-back,#tour-skip,.text-button,#case-withdraw-cancel,#inventory-action-cancel,.back-link,.mini-link,.self-button){
+  background:linear-gradient(180deg,#2a2210,#120e06);
+  color:var(--g1);
+  border:2px solid var(--g-line);
+  border-radius:16px;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.12),0 5px 0 rgba(0,0,0,.5);
+}
+html[data-theme][data-theme] body#gold :is(.text-button,.back-link,.mini-link,.self-button){background:none;border:0;box-shadow:none;color:var(--g2)}
+html[data-theme][data-theme] body#gold :is(#tour-skip){color:#ff8f7a;border-color:rgba(255,120,100,.45)}
+
+/* ---------- поля ввода ---------- */
+html[data-theme][data-theme] body#gold :is(.input-wrap,.stars-input,.crypto-input-row,.crypto-amount-input,.crypto-recipient-input,.receipt-field,select,textarea){
+  background:linear-gradient(180deg,#090704,#15110a);
+  border:2px solid rgba(233,196,106,.28);
+  border-radius:16px;
+  color:var(--text);
+  box-shadow:inset 0 4px 10px rgba(0,0,0,.6),inset 0 -1px 0 rgba(255,255,255,.06);
+}
+html[data-theme][data-theme] body#gold :is(.input-wrap:focus-within,.stars-input:focus-within,select:focus,textarea:focus){border-color:var(--g2);box-shadow:inset 0 4px 10px rgba(0,0,0,.6),0 0 0 3px rgba(245,197,66,.2)}
+html[data-theme][data-theme] body#gold :is(input,select,textarea){color:var(--text);font-family:var(--font-body);font-weight:700;caret-color:var(--g2)}
+html[data-theme][data-theme] body#gold input::placeholder,html[data-theme][data-theme] body#gold textarea::placeholder{color:#7d7459;font-weight:600}
+html[data-theme][data-theme] body#gold :is(.receive,.crypto-receive,.stars-estimate,.order-total){
+  background:linear-gradient(180deg,rgba(245,197,66,.14),rgba(245,197,66,.05));
+  border:2px solid rgba(245,197,66,.34);border-radius:16px;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.08);
+}
+html[data-theme][data-theme] body#gold :is(.receive strong,.stars-estimate strong,.order-total strong){color:var(--g1);font-family:var(--font-head)}
+
+/* ---------- переключатели UAH / монета ---------- */
+html[data-theme][data-theme] body#gold :is(.stars-mode-switch,.crypto-mode-switch,.tabs,.mode-switch){
+  background:linear-gradient(180deg,#090704,#15110a);
+  border:2px solid rgba(233,196,106,.28);border-radius:16px;padding:4px;
+  box-shadow:inset 0 4px 10px rgba(0,0,0,.6);
+}
+html[data-theme][data-theme] body#gold :is(.stars-mode-switch,.crypto-mode-switch) button{background:none;border:0;color:var(--muted);border-radius:12px;font-weight:800;box-shadow:none}
+html[data-theme][data-theme] body#gold :is(.stars-mode-switch,.crypto-mode-switch) button:is(.active,.selected,[aria-pressed=true],[aria-selected=true]){
+  background:var(--g-btn);color:var(--g-ink);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.5),inset 0 -3px 6px rgba(168,104,5,.5),0 3px 0 var(--g-edge);
+}
+
+/* ---------- выбор актива ---------- */
+html[data-theme][data-theme] body#gold .asset{background:var(--g-card-soft);border:2px solid rgba(233,196,106,.24);border-radius:16px;color:var(--text);box-shadow:var(--g-inset),0 4px 0 rgba(0,0,0,.5)}
+html[data-theme][data-theme] body#gold .asset.selected{border-color:var(--g2);background:linear-gradient(165deg,#3a2f14,#17110a);box-shadow:var(--g-inset),0 0 0 3px rgba(245,197,66,.18),0 4px 0 var(--g-edge)}
+
+/* ---------- шаги оформления ---------- */
+html[data-theme][data-theme] body#gold .checkout-steps{color:var(--muted)}
+html[data-theme][data-theme] body#gold .checkout-steps :is(.active,.done,.current) {color:var(--g1)}
+html[data-theme][data-theme] body#gold .checkout-steps :is(i,b,em,.dot,.step-dot){background:#2a2210;border:2px solid var(--g-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+html[data-theme][data-theme] body#gold .checkout-steps :is(.active,.done,.current) :is(i,b,em,.dot,.step-dot),html[data-theme][data-theme] body#gold .checkout-steps :is(.active,.done,.current):is(i,b,em,.dot,.step-dot){background:var(--g-btn);border-color:#ffeeb0;box-shadow:0 0 12px var(--g-glow),0 2px 0 var(--g-edge)}
+
+/* ---------- нижняя панель ---------- */
+html[data-theme][data-theme] body#gold .tabbar{
+  background:linear-gradient(180deg,#221c0e,#0b0905);
+  border:2px solid var(--g-line);border-radius:28px;
+  box-shadow:var(--g-inset),0 8px 0 -2px rgba(0,0,0,.6),0 18px 30px rgba(0,0,0,.55);
+}
+html[data-theme][data-theme] body#gold .tabbar button{color:var(--muted);font-family:var(--font-body);font-weight:800}
+html[data-theme][data-theme] body#gold .tabbar button.active{color:var(--g-ink)}
+html[data-theme][data-theme] body#gold .tabbar button.active :is(.nav-orb,svg){color:var(--g-ink)}
+html[data-theme][data-theme] body#gold .tabbar button.active .nav-orb{
+  background:var(--g-btn);border:2px solid #ffeeb0;border-radius:16px;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -3px 6px rgba(168,104,5,.5),0 4px 0 var(--g-edge),0 0 16px var(--g-glow);
+}
+html[data-theme][data-theme] body#gold .tabbar button.active{color:var(--g1)}
+
+/* ---------- бейджи, баланс REX, уведомления ---------- */
+html[data-theme][data-theme] body#gold :is(.pill,.stars-badge,.box-option-tag,.profile-version,.luck-balance){
+  background:linear-gradient(180deg,#3a2f14,#1a1408);color:var(--g1);
+  border:1.5px solid var(--g-line);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.16);
+}
+html[data-theme][data-theme] body#gold :is(.green){color:#7be0a6;background:rgba(16,185,129,.14);border:1.5px solid rgba(16,185,129,.34)}
+html[data-theme][data-theme] body#gold :is(.amber){color:var(--g1);background:rgba(245,197,66,.14)}
+html[data-theme][data-theme] body#gold .notice{background:var(--g-card);border:2px solid var(--g-line);color:var(--text);border-radius:16px;box-shadow:var(--g-inset),0 6px 0 -2px rgba(0,0,0,.5)}
+html[data-theme][data-theme] body#gold .notice.error{border-color:rgba(255,110,90,.55);color:#ffb4a6}
+html[data-theme][data-theme] body#gold .payment-row{border-bottom:1px dashed rgba(233,196,106,.22);color:var(--muted)}
+html[data-theme][data-theme] body#gold .payment-row strong{color:var(--text)}
+html[data-theme][data-theme] body#gold .upload{background:rgba(245,197,66,.06);border:2px dashed rgba(233,196,106,.45);border-radius:18px;color:var(--g1)}
+
+/* ---------- шторки, модалки, диалоги ---------- */
+html[data-theme][data-theme] body#gold :is(.sheet-backdrop,.reward-backdrop,.success-backdrop){background:rgba(6,4,1,.78);backdrop-filter:blur(6px)}
+html[data-theme][data-theme] body#gold :is(.sheet-panel,.case-sheet-panel,.inventory-action-panel){border-radius:28px 28px 0 0;border-bottom:0}
+html[data-theme][data-theme] body#gold .sheet-grip{background:var(--g-line)}
+html[data-theme][data-theme] body#gold :is(dialog#tab-tour,dialog){background:transparent;color:var(--text)}
+html[data-theme][data-theme] body#gold :is(#case-sheet-close,#box-close,#account-sheet-close,#inventory-action-close,#admin-receipt-close){
+  background:linear-gradient(180deg,#2a2210,#120e06);color:var(--g1);border:2px solid var(--g-line);box-shadow:0 3px 0 rgba(0,0,0,.5)
+}
+html[data-theme][data-theme] body#gold .success-check{background:var(--g-btn);color:var(--g-ink);box-shadow:inset 0 3px 0 rgba(255,255,255,.55),0 6px 0 var(--g-edge),0 0 28px var(--g-glow)}
+html[data-theme][data-theme] body#gold .reward-kicker{color:var(--g2)}
+
+/* ---------- кейсы ---------- */
+html[data-theme][data-theme] body#gold .box-option.selected{border-color:var(--g2);box-shadow:var(--g-inset),0 0 0 3px rgba(245,197,66,.2),0 6px 0 var(--g-edge)}
+html[data-theme][data-theme] body#gold :is(.case-price-label,.case-prizes-head h3){color:var(--g1)}
+
+/* ---------- админка ---------- */
+html[data-theme][data-theme] body#gold #admin-panel :is(button:not(.primary):not(.secondary)){font-family:var(--font-body)}
+html[data-theme][data-theme] body#gold #admin-panel :is(.glass,.admin-recent,.admin-order-search){border-radius:20px}
+
+/* ---------- мелочи ---------- */
+html[data-theme][data-theme] body#gold :is(a,.ref-link span,.ref-icon){color:var(--g2)}
+html[data-theme][data-theme] body#gold :focus-visible{outline:2px solid var(--g2);outline-offset:3px}
+html[data-theme][data-theme] body#gold ::selection{background:rgba(245,197,66,.35)}
+html[data-theme][data-theme] body#gold :is(.avatar,.brandmark){background:var(--g-btn);color:var(--g-ink);border:2px solid #ffeeb0;box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 4px 0 var(--g-edge)}
