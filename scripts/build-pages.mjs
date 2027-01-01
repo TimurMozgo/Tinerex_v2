@@ -44,6 +44,7 @@ await copyFile(path.join(source, 'case-audio.js'), path.join(output, 'case-audio
 await copyFile(path.join(source, 'case-prize-icons.js'), path.join(output, 'case-prize-icons.js'));
 await cp(path.join(source, 'assets', 'winter'), path.join(output, 'assets', 'winter'), { recursive: true, force: true });
 await cp(path.join(source, 'assets', 'storefront'), path.join(output, 'assets', 'storefront'), { recursive: true, force: true });
+await cp(path.join(source, 'assets', 'fonts'), path.join(output, 'assets', 'fonts'), { recursive: true, force: true });
 await mkdir(path.join(output, 'assets', 'coins'), { recursive: true });
 await copyFile(path.join(source, 'assets', 'logo-tinerex-01.svg'), path.join(output, 'assets', 'logo-tinerex-01.svg'));
 await copyFile(path.join(source, 'assets', 'bot-avatar.jpg'), path.join(output, 'assets', 'bot-avatar.jpg'));

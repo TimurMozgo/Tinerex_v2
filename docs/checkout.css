@@ -1,24 +1,24 @@
 /* Checkout 2.0: presentation only. Existing data, handlers and navigation are retained. */
-html[data-theme] body #resume-order { inset:0; margin:auto; height:fit-content; width:calc(100% - 24px); max-width:432px; max-height:calc(100dvh - 32px); padding:28px 20px 24px; border:1px solid #a971e6; border-radius:30px; background:radial-gradient(ellipse at 90% 0,#43156955,transparent 65%),linear-gradient(145deg,#130a20,#0c0813 65%,#1b0c29); color:#fcf8ff; box-shadow:inset 0 1px #d6a6ff44,0 20px 70px #0009; }
-html[data-theme] body #resume-order::backdrop { background:#06030bd9; backdrop-filter:blur(6px); }
-html[data-theme] body #resume-order .resume-symbol { width:64px; height:64px; margin:0 auto 22px; border-radius:22px; border:1px solid #9c62cf; background:linear-gradient(145deg,#643394,#26113f 75%); color:#dfbaff; box-shadow:inset 0 2px 6px #c387ff44,0 0 24px #9b3bdb22; }
+html[data-theme] body #resume-order { inset:0; margin:auto; height:fit-content; width:calc(100% - 24px); max-width:432px; max-height:calc(100dvh - 32px); padding:28px 20px 24px; border:1px solid #eac46d; border-radius:30px; background:radial-gradient(ellipse at 90% 0,#664e1855,transparent 65%),linear-gradient(145deg,#1f190b,#131008 65%,#28200d); color:#fffdf8; box-shadow:inset 0 1px #ffe4a644,0 20px 70px #0009; }
+html[data-theme] body #resume-order::backdrop { background:#0b0803d9; backdrop-filter:blur(6px); }
+html[data-theme] body #resume-order .resume-symbol { width:64px; height:64px; margin:0 auto 22px; border-radius:22px; border:1px solid #d5b15c; background:linear-gradient(145deg,#907537,#3d3013 75%); color:#ffeaba; box-shadow:inset 0 2px 6px #ffdb8744,0 0 24px #e0ad3622; }
 html[data-theme] body #resume-order .resume-symbol svg { width:36px; height:36px; }
 html[data-theme] body #resume-order h2 { max-width:300px; margin:0 auto 16px; color:#fff; font:800 30px/1.1 system-ui,sans-serif; letter-spacing:-.7px; text-wrap:balance; }
-html[data-theme] body #resume-order #resume-description { margin:0 0 24px; color:#c6afd9; font-size:15px; line-height:1.55; text-wrap:balance; }
-html[data-theme] body #resume-order #resume-order-details { margin:0; padding:18px 16px 10px; border:1px solid #624278; border-radius:20px; background:#0b0813b3; text-align:left; font-variant-numeric:tabular-nums; }
-html[data-theme] body #resume-order .resume-order-number { display:block; color:#c895f2; font-size:13px; line-height:1.4; letter-spacing:.5px; text-transform:uppercase; overflow-wrap:anywhere; }
+html[data-theme] body #resume-order #resume-description { margin:0 0 24px; color:#ddceab; font-size:15px; line-height:1.55; text-wrap:balance; }
+html[data-theme] body #resume-order #resume-order-details { margin:0; padding:18px 16px 10px; border:1px solid #766744; border-radius:20px; background:#131008b3; text-align:left; font-variant-numeric:tabular-nums; }
+html[data-theme] body #resume-order .resume-order-number { display:block; color:#f4d793; font-size:13px; line-height:1.4; letter-spacing:.5px; text-transform:uppercase; overflow-wrap:anywhere; }
 html[data-theme] body #resume-order dl { margin:10px 0 0; }
 html[data-theme] body #resume-order dl>div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); align-items:center; gap:10px; padding:14px 0; }
-html[data-theme] body #resume-order dl>div+div { border-top:1px solid #3c2a4e; }
-html[data-theme] body #resume-order dt { color:#c6afd9; font-size:13px; font-weight:500; line-height:1.4; }
+html[data-theme] body #resume-order dl>div+div { border-top:1px solid #4d432b; }
+html[data-theme] body #resume-order dt { color:#ddceab; font-size:13px; font-weight:500; line-height:1.4; }
 html[data-theme] body #resume-order dd { margin:0; color:#fff; text-align:right; font-size:16px; font-weight:750; line-height:1.35; overflow-wrap:anywhere; }
 html[data-theme] body #resume-order dl>div:last-child dd { font-size:22px; }
 html[data-theme] body #resume-order .resume-actions { gap:12px; margin-top:24px; }
 html[data-theme] body #resume-order button { min-height:52px; padding:12px 8px; border-radius:16px; color:#fff; font:750 15px/1.25 system-ui,sans-serif; }
-html[data-theme] body #resume-order #resume-continue { display:flex; align-items:center; justify-content:center; gap:7px; border:1px solid #ae80ff; background:linear-gradient(165deg,#925fff,#5124ef); box-shadow:inset 0 1px #d2b0ff88; }
+html[data-theme] body #resume-order #resume-continue { display:flex; align-items:center; justify-content:center; gap:7px; border:1px solid #ffd980; background:linear-gradient(165deg,#ffcf5f,#f3b420); box-shadow:inset 0 1px #ffe7b088; }
 html[data-theme] body #resume-order #resume-continue>span { font-size:22px; line-height:1; }
-html[data-theme] body #resume-order #resume-cancel { background:linear-gradient(145deg,#261335,#160b20); border:1px solid #b384d7; }
-html[data-theme] body #resume-order button:focus-visible { outline:2px solid #eed5ff; outline-offset:3px; }
+html[data-theme] body #resume-order #resume-cancel { background:linear-gradient(145deg,#342a14,#1f190c); border:1px solid #dcc07f; }
+html[data-theme] body #resume-order button:focus-visible { outline:2px solid #fff2d5; outline-offset:3px; }
 html[data-theme] body #resume-order #resume-error { color:#ffafbd; }
 @media(max-width:360px) {
   html[data-theme] body #resume-order { padding:24px 16px 20px; border-radius:26px; }
@@ -29,108 +29,108 @@ html[data-theme] body #resume-order #resume-error { color:#ffafbd; }
   html[data-theme] body #resume-order .resume-actions { gap:10px; }
   html[data-theme] body #resume-order button { font-size:14px; }
 }
-html[data-theme] body.checkout { background: #08070e; color: #f8f4ff; color-scheme: dark; }
-html[data-theme] body.checkout .shell { background: radial-gradient(ellipse 100% 360px at 90% 140px,#33104440,transparent 85%),#08070e; }
+html[data-theme] body.checkout { background: #0e0c07; color: #fffcf4; color-scheme: dark; }
+html[data-theme] body.checkout .shell { background: radial-gradient(ellipse 100% 360px at 90% 140px,#42341240,transparent 85%),#0e0c07; }
 html[data-theme] body.checkout .shell::before { display: none; }
 html[data-theme] body.checkout .topbar { height: 72px; gap: 8px; padding: 0 42px; }
 html[data-theme] body.checkout .topbar .store-brand { color: #fff; font-size: 30px; }
-html[data-theme] body.checkout .profile-version { display: block; color: #e9ddf5; border: 1px solid #9785a9; padding: 1px 5px; border-radius: 6px; font: italic 750 11px/1.4 system-ui; }
-html[data-theme] body.checkout #open-settings { border-radius: 50%; width: 38px; height: 38px; background: #21182e; border-color: #665071; color: #eadcf5; }
+html[data-theme] body.checkout .profile-version { display: block; color: #f6eedc; border: 1px solid #b2a27c; padding: 1px 5px; border-radius: 6px; font: italic 750 11px/1.4 system-ui; }
+html[data-theme] body.checkout #open-settings { border-radius: 50%; width: 38px; height: 38px; background: #2d2719; border-color: #706751; color: #f6eedb; }
 html[data-theme] body.checkout #exchange-tab {
-  --order-field: #1a1423; --order-line: #554461; --ink: #f6f0ff; --soft-ink: #bdb0cc;
+  --order-field: #221e15; --order-line: #605845; --ink: #fffaf0; --soft-ink: #d1c6ab;
 }
 html[data-theme] body.checkout :is(#stars-view,#crypto-view) {
-  --purchase-card: #16101f; --purchase-field: #1a1423; --purchase-line: #554461;
-  --purchase-ink: #f7f1ff; --purchase-muted: #bdb0cc; --purchase-blue: #429cff;
-  color: #f7f1ff;
+  --purchase-card: #1e1a11; --purchase-field: #221e15; --purchase-line: #605845;
+  --purchase-ink: #fffbf1; --purchase-muted: #d1c6ab; --purchase-blue: #ffc642;
+  color: #fffbf1;
 }
 html[data-theme] body.checkout .checkout-steps { list-style: none; display: grid; grid-template-columns: repeat(3,1fr); padding: 8px 14px 0; margin: 0 0 22px; }
-html[data-theme] body.checkout .checkout-steps li { position: relative; text-align: center; color: #b2a2c3; font-size: 11px; line-height: 1.3; }
-html[data-theme] body.checkout .checkout-steps li::before { content: ''; position: absolute; left: -50%; right: 50%; top: 6px; height: 1px; background: #68527e; }
+html[data-theme] body.checkout .checkout-steps li { position: relative; text-align: center; color: #c9bc9c; font-size: 11px; line-height: 1.3; }
+html[data-theme] body.checkout .checkout-steps li::before { content: ''; position: absolute; left: -50%; right: 50%; top: 6px; height: 1px; background: #7c7054; }
 html[data-theme] body.checkout .checkout-steps li:first-child::before { display: none; }
-html[data-theme] body.checkout .checkout-steps li>span { position: relative; z-index: 1; display: block; width: 13px; height: 13px; border: 1px solid #bc9bd6; background: #110b1b; border-radius: 50%; margin: 0 auto 8px; }
+html[data-theme] body.checkout .checkout-steps li>span { position: relative; z-index: 1; display: block; width: 13px; height: 13px; border: 1px solid #dbc696; background: #1a160c; border-radius: 50%; margin: 0 auto 8px; }
 html[data-theme] body.checkout .checkout-steps li[aria-current] { color: #fff; font-weight: 700; }
-html[data-theme] body.checkout .checkout-steps li[aria-current]>span { background: #e9b9ff; border-color: #e6b3ff; box-shadow: 0 0 0 3px #b755e533,0 0 13px #d470ffb0; }
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) button[data-back-home] { top: -55px; width: 36px; height: 36px; min-width: 36px; min-height: 36px; background: #21182e; border-color: #665071; color: #eadcf5; }
+html[data-theme] body.checkout .checkout-steps li[aria-current]>span { background: #ffeab9; border-color: #ffe8b3; box-shadow: 0 0 0 3px #e9bb5133,0 0 13px #ffd470b0; }
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) button[data-back-home] { top: -55px; width: 36px; height: 36px; min-width: 36px; min-height: 36px; background: #2d2719; border-color: #706751; color: #f6eedb; }
 html[data-theme] body.checkout :is(#stars-view,#crypto-view) .checkout-heading { height: 105px; margin: 0 0 14px; padding: 0 0 12px; }
 html[data-theme] body.checkout :is(#stars-view,#crypto-view) .checkout-heading h1 { font-size: clamp(24px,6.5vw,30px); max-width: 68%; color: #fff; letter-spacing: -.7px; }
 html[data-theme] body.checkout .checkout-hero-art { inset: auto 0 0 auto; width: 80%; height: 135px; object-fit: contain; object-position: right bottom; }
-html[data-theme] body.checkout :is(#stars-view .stars-form,#crypto-view #exchange-form) { background: linear-gradient(145deg,#1b1324,#0d0a13)!important; border: 1px solid #594568; border-radius: 22px; padding: 18px 15px; box-shadow: inset 0 1px #ffffff0d; }
+html[data-theme] body.checkout :is(#stars-view .stars-form,#crypto-view #exchange-form) { background: linear-gradient(145deg,#231f14,#13100a)!important; border: 1px solid #675d46; border-radius: 22px; padding: 18px 15px; box-shadow: inset 0 1px #ffffff0d; }
 html[data-theme] body.checkout #stars-view .stars-form .stars-input,
 html[data-theme] body.checkout #crypto-view #exchange-form .input-wrap,
-html[data-theme] body.checkout #crypto-view #network { background: linear-gradient(145deg,#241a2d,#16101e); border-color: #61506f; border-radius: 12px; min-height: 50px; color: #f7f1ff; }
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap input { color: #f7f1ff; font-size: 17px; min-height: 48px; }
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap input::placeholder { color: #b9a7c8; }
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap:focus-within { border-color: #bc78ed; outline: 2px solid #a868e42b; }
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap b { color: #c8bad5; border-color: #574061; font-size: 13px; }
-html[data-theme] body.checkout #stars-view .stars-form .self-button { color: #64baff; font-size: 12px; }
-html[data-theme] body.checkout #stars-view :is(.recipient-hint,.stars-info) { color: #bfb0ce; }
+html[data-theme] body.checkout #crypto-view #network { background: linear-gradient(145deg,#2c271b,#1d1a11); border-color: #6e6551; border-radius: 12px; min-height: 50px; color: #fffbf1; }
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap input { color: #fffbf1; font-size: 17px; min-height: 48px; }
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap input::placeholder { color: #cec0a1; }
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap:focus-within { border-color: #f0cb75; outline: 2px solid #e8c0642b; }
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) .input-wrap b { color: #d9cfb6; border-color: #605741; font-size: 13px; }
+html[data-theme] body.checkout #stars-view .stars-form .self-button { color: #ffd064; font-size: 12px; }
+html[data-theme] body.checkout #stars-view :is(.recipient-hint,.stars-info) { color: #d3c7ab; }
 html[data-theme] body.checkout #stars-view .recipient-hint.invalid { color: #ff9ab6; }
-html[data-theme] body.checkout #stars-recipient-clear { color: #d6c6e4; background: transparent; }
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch) { border: 1px solid #62506f; border-radius: 12px; background: #1a1423; }
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch) button { min-height: 42px; border-radius: 10px; color: #e8dcef; }
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch) button.active { background: linear-gradient(#269dff,#1260f0)!important; color: #fff!important; box-shadow: inset 0 0 0 1px #73b6ff; }
+html[data-theme] body.checkout #stars-recipient-clear { color: #e7dcc3; background: transparent; }
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch) { border: 1px solid #6e6551; border-radius: 12px; background: #221e15; }
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch) button { min-height: 42px; border-radius: 10px; color: #f1eada; }
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) :is(.stars-mode-switch,.crypto-mode-switch) button.active { background: linear-gradient(#ffbe26,#f4af0e)!important; color: #fff!important; box-shadow: inset 0 0 0 1px #ffd573; }
 html[data-theme] body.checkout #stars-view .stars-form .stars-estimate .receive,
-html[data-theme] body.checkout #crypto-view .crypto-receive { min-height: 61px; padding: 14px 12px; border: 1px solid #876598; border-radius: 13px; background: linear-gradient(130deg,#35213f,#140e1c); box-shadow: inset 0 1px #ffffff10; }
-html[data-theme] body.checkout :is(#stars-view,#crypto-view) .receive span { color: #e6d9f0; font-size: 14px; white-space: normal; }
+html[data-theme] body.checkout #crypto-view .crypto-receive { min-height: 61px; padding: 14px 12px; border: 1px solid #a38d5a; border-radius: 13px; background: linear-gradient(130deg,#3e3622,#1b180f); box-shadow: inset 0 1px #ffffff10; }
+html[data-theme] body.checkout :is(#stars-view,#crypto-view) .receive span { color: #f2ead7; font-size: 14px; white-space: normal; }
 html[data-theme] body.checkout :is(#stars-view,#crypto-view) .receive strong { color: #fff; font-size: clamp(20px,5.7vw,26px); text-align: right; line-height: 1.2; }
-html[data-theme] body.checkout #crypto-view .asset { background: linear-gradient(145deg,#251b30,#120d19); border-color: #53405e; color: #e9dff2; border-radius: 12px; }
-html[data-theme] body.checkout #crypto-view .asset.selected { background: #244e8d45; border-color: #499fff; box-shadow: inset 0 0 0 1px #499fff77; color: #fff; }
-html[data-theme] body.checkout #crypto-view .crypto-price-card { background: #201626; border-color: #5e496c; border-radius: 12px; padding: 12px; }
-html[data-theme] body.checkout #crypto-view .crypto-price-card :is(span,strong) { color: #f3e9fc; }
+html[data-theme] body.checkout #crypto-view .asset { background: linear-gradient(145deg,#2f291c,#19150d); border-color: #5d5541; color: #f3edde; border-radius: 12px; }
+html[data-theme] body.checkout #crypto-view .asset.selected { background: #896c2845; border-color: #ffc849; box-shadow: inset 0 0 0 1px #ffc84977; color: #fff; }
+html[data-theme] body.checkout #crypto-view .crypto-price-card { background: #252117; border-color: #6b614a; border-radius: 12px; padding: 12px; }
+html[data-theme] body.checkout #crypto-view .crypto-price-card :is(span,strong) { color: #fcf6e9; }
 html[data-theme] body.checkout #crypto-view .crypto-price-card strong { font-size: 20px; }
-html[data-theme] body.checkout #crypto-view .crypto-price-card small { color: #bfb0ce; }
-html[data-theme] body.checkout #crypto-view :is(.network-hint,.footnote) { color: #bfb0ce; }
+html[data-theme] body.checkout #crypto-view .crypto-price-card small { color: #d3c7ab; }
+html[data-theme] body.checkout #crypto-view :is(.network-hint,.footnote) { color: #d3c7ab; }
 html[data-theme] body.checkout :is(#stars-view,#crypto-view) :is(#create-stars-order,#create-order),
 html[data-theme] body.checkout #review-view #confirm-order,
-html[data-theme] body.checkout #payment #submit-receipt { min-height: 50px; border: 1px solid #5da4ff; border-radius: 13px; background: linear-gradient(#259bff,#1452e5); color: #fff; font-size: 18px; font-weight: 750; box-shadow: inset 0 1px #ffffff2d; }
-html[data-theme] body.checkout #exchange-tab button:focus-visible { outline: 2px solid #c89bf4; outline-offset: 3px; }
+html[data-theme] body.checkout #payment #submit-receipt { min-height: 50px; border: 1px solid #ffce5d; border-radius: 13px; background: linear-gradient(#ffbe25,#e9a810); color: #fff; font-size: 18px; font-weight: 750; box-shadow: inset 0 1px #ffffff2d; }
+html[data-theme] body.checkout #exchange-tab button:focus-visible { outline: 2px solid #f6da99; outline-offset: 3px; }
 html[data-theme] body.checkout .checkout-reward-hint { display: flex; width: fit-content; align-items: center; gap: 7px; padding: 5px 11px 5px 5px; margin: 16px auto 0; border: 1px solid #805c2e; border-radius: 999px; background: #392b1d77; color: #f8db9d; font-size: 11px; font-weight: 650; }
 html[data-theme] body.checkout .checkout-reward-hint>span { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid #ffde90; border-radius: 50%; color: #fff0bb; background: linear-gradient(135deg,#edb958,#94661d); font-weight: 800; }
-html[data-theme] body.checkout #review-view { padding: 0; background: transparent; border: 0; color: #f6efff; }
+html[data-theme] body.checkout #review-view { padding: 0; background: transparent; border: 0; color: #fffaef; }
 html[data-theme] body.checkout .checkout-review-heading { display: flex; align-items: center; gap: 16px; margin: 34px 0 26px; }
 html[data-theme] body.checkout #review-view h2 { color: #fff; font: 800 clamp(27px,7.5vw,34px)/1.1 system-ui,sans-serif; letter-spacing: -.7px; margin: 0; }
 html[data-theme] body.checkout .checkout-total-icon { display: block; flex: none; width: 58px; height: 68px; background: url('./assets/storefront/checkout-btc-purple.png') right center/180% auto no-repeat; }
 html[data-theme] body.checkout.stars-mode .checkout-total-icon { background-image: url('./assets/storefront/checkout-stars-rex.png'); }
-html[data-theme] body.checkout #review-view .order-summary { padding: 4px 18px; background: linear-gradient(135deg,#24192e,#100d17); border: 1px solid #765782; border-radius: 20px; }
-html[data-theme] body.checkout #review-view .payment-row { padding: 20px 0; gap: 16px; border-bottom: 1px solid #53415f; color: #c8b7d6; font-size: 13px; }
+html[data-theme] body.checkout #review-view .order-summary { padding: 4px 18px; background: linear-gradient(135deg,#2d271a,#17140d); border: 1px solid #807459; border-radius: 20px; }
+html[data-theme] body.checkout #review-view .payment-row { padding: 20px 0; gap: 16px; border-bottom: 1px solid #5e5642; color: #daceb3; font-size: 13px; }
 html[data-theme] body.checkout #review-view .payment-row span { flex: 0 0 38%; line-height: 1.45; }
-html[data-theme] body.checkout #review-view .payment-row strong { color: #f9f2ff; font-size: 16px; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+html[data-theme] body.checkout #review-view .payment-row strong { color: #fffbf2; font-size: 16px; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
 html[data-theme] body.checkout #review-view .payment-row:last-child strong { font-size: 23px; }
-html[data-theme] body.checkout .checkout-review-note { margin: 22px 8px; color: #baa9c9; font-size: 12px; line-height: 1.6; }
+html[data-theme] body.checkout .checkout-review-note { margin: 22px 8px; color: #cfc2a3; font-size: 12px; line-height: 1.6; }
 html[data-theme] body.checkout .stars-review-note { display: none; }
 html[data-theme] body.checkout.stars-mode .stars-review-note { display: inline; }
 html[data-theme] body.checkout.stars-mode .crypto-review-note { display: none; }
-html[data-theme] body.checkout #review-view #review-back { min-height: 48px; background: #21162d; border: 1px solid #946fa7; border-radius: 13px; color: #f1e5fa; font-size: 17px; margin-top: 12px; }
-html[data-theme] body.checkout #payment { padding: 0 0 20px; background: transparent; border: 0; color: #f6efff; }
-html[data-theme] body.checkout #payment #back-exchange { display: inline-flex; min-height: 40px; margin: 0 0 22px; padding: 8px 12px; background: #1b1125; border: 1px solid #624873; border-radius: 999px; color: #dcc6ed; font-size: 12px; }
+html[data-theme] body.checkout #review-view #review-back { min-height: 48px; background: #2c2617; border: 1px solid #b09a66; border-radius: 13px; color: #fbf4e4; font-size: 17px; margin-top: 12px; }
+html[data-theme] body.checkout #payment { padding: 0 0 20px; background: transparent; border: 0; color: #fffaef; }
+html[data-theme] body.checkout #payment #back-exchange { display: inline-flex; min-height: 40px; margin: 0 0 22px; padding: 8px 12px; background: #241f12; border: 1px solid #71654a; border-radius: 999px; color: #efe2c4; font-size: 12px; }
 html[data-theme] body.checkout #payment #back-exchange svg { width: 18px; height: 18px; }
 html[data-theme] body.checkout #payment h2 { margin: 0 0 7px; color: #fff; font: 800 32px/1.2 system-ui,sans-serif; letter-spacing: -.7px; }
-html[data-theme] body.checkout #pay-id { color: #b6a0c8; font-size: 12px; }
-html[data-theme] body.checkout #payment .order-total { display: grid; grid-template-columns: 58px minmax(0,1fr); align-items: center; gap: 5px 14px; text-align: left; padding: 18px 16px; margin: 20px 0 24px; border: 1px solid #9754b5; border-radius: 19px; background: radial-gradient(at 0 0,#63347f80,transparent 80%),linear-gradient(120deg,#2d163e,#140c1d); }
+html[data-theme] body.checkout #pay-id { color: #cebe9a; font-size: 12px; }
+html[data-theme] body.checkout #payment .order-total { display: grid; grid-template-columns: 58px minmax(0,1fr); align-items: center; gap: 5px 14px; text-align: left; padding: 18px 16px; margin: 20px 0 24px; border: 1px solid #bd9b4c; border-radius: 19px; background: radial-gradient(at 0 0,#7c673780,transparent 80%),linear-gradient(120deg,#3c3118,#1c180d); }
 html[data-theme] body.checkout #payment .order-total>.checkout-total-icon { grid-row: 1 / 4; }
-html[data-theme] body.checkout #payment .order-total>span:not(.checkout-total-icon) { color: #d0b9df; font-size: 13px; }
+html[data-theme] body.checkout #payment .order-total>span:not(.checkout-total-icon) { color: #e3d5b5; font-size: 13px; }
 html[data-theme] body.checkout #payment #pay-amount { color: #fff; font-size: clamp(23px,6.3vw,30px); line-height: 1.25; overflow-wrap: anywhere; }
-html[data-theme] body.checkout #payment #pay-crypto { color: #e1cfeb; font-size: 12px; }
-html[data-theme] body.checkout #payment .checkout-label { margin: 20px 0 12px; color: #f0e5f8; font-size: 16px; font-weight: 750; }
-html[data-theme] body.checkout #payment .bank-card { background: radial-gradient(at 15% 0,#a144ba88,transparent 75%),linear-gradient(130deg,#50205f,#1c1028); border: 1px solid #ad61c1; border-radius: 15px; padding: 14px; color: #fff; box-shadow: inset 0 1px #ffffff1c; }
+html[data-theme] body.checkout #payment #pay-crypto { color: #ede4cd; font-size: 12px; }
+html[data-theme] body.checkout #payment .checkout-label { margin: 20px 0 12px; color: #f9f3e4; font-size: 16px; font-weight: 750; }
+html[data-theme] body.checkout #payment .bank-card { background: radial-gradient(at 15% 0,#c29a3c88,transparent 75%),linear-gradient(130deg,#5c4b23,#272011); border: 1px solid #c8a75a; border-radius: 15px; padding: 14px; color: #fff; box-shadow: inset 0 1px #ffffff1c; }
 html[data-theme] body.checkout #payment .bank-card strong { color: #fff; font-size: clamp(16px,4.6vw,22px); letter-spacing: .04em; }
-html[data-theme] body.checkout #payment .receipt-field { --receipt-bg:#17101f; --receipt-ink:#efdefb; --receipt-edge:#ad82c3; border: 1px dashed #ad82c3; background: #17101f; border-radius: 15px; }
+html[data-theme] body.checkout #payment .receipt-field { --receipt-bg:#1e1a11; --receipt-ink:#fcf3dd; --receipt-edge:#cab27b; border: 1px dashed #cab27b; background: #1e1a11; border-radius: 15px; }
 html[data-theme] body.checkout #payment .receipt-field .upload { min-height: 92px; gap: 12px; padding: 16px; background: transparent; text-align: left; }
 html[data-theme] body.checkout #payment .receipt-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px; }
-html[data-theme] body.checkout #payment #receipt-name { color: #efe2f9; font-size: 14px; line-height: 1.4; }
-html[data-theme] body.checkout #payment .receipt-copy small { color: #b7a1c8; font-size: 11px; }
+html[data-theme] body.checkout #payment #receipt-name { color: #faf2e1; font-size: 14px; line-height: 1.4; }
+html[data-theme] body.checkout #payment .receipt-copy small { color: #cebf9b; font-size: 11px; }
 html[data-theme] body.checkout #payment .receipt-attached-copy,
 html[data-theme] body.checkout #payment .receipt-replace { display: none; }
-html[data-theme] body.checkout #payment .has-receipt { border-style: solid; border-color: #79548b; }
+html[data-theme] body.checkout #payment .has-receipt { border-style: solid; border-color: #897a56; }
 html[data-theme] body.checkout #payment .has-receipt .receipt-empty-copy { display: none; }
 html[data-theme] body.checkout #payment .has-receipt .receipt-attached-copy { display: block; color: #8de3a8; }
-html[data-theme] body.checkout #payment .has-receipt .receipt-replace { display: block; color: #8cc4ff; font-size: 11px; }
+html[data-theme] body.checkout #payment .has-receipt .receipt-replace { display: block; color: #ffdc8c; font-size: 11px; }
 html[data-theme] body.checkout #payment .receipt-field.has-receipt .upload { padding-right: 40px; }
-html[data-theme] body.checkout #payment #clear-receipt { right: 5px; width: 28px; height: 28px; color: #e3c8f0; background: #372044; border-color: #694677; }
+html[data-theme] body.checkout #payment #clear-receipt { right: 5px; width: 28px; height: 28px; color: #f2e5c6; background: #433921; border-color: #756848; }
 html[data-theme] body.checkout #payment #submit-receipt { margin-top: 24px; }
-html[data-theme] body.checkout #payment #submit-receipt:disabled { background: linear-gradient(#353147,#252338); border-color: #4d4762; color: #a49bb9; opacity: 1; box-shadow: none; }
-html[data-theme] body.checkout #payment .checkout-receipt-note { margin: 12px 4px 0; text-align: center; color: #b7a2c9; font-size: 11px; line-height: 1.5; }
+html[data-theme] body.checkout #payment #submit-receipt:disabled { background: linear-gradient(#464032,#373124); border-color: #615948; color: #c0b394; opacity: 1; box-shadow: none; }
+html[data-theme] body.checkout #payment .checkout-receipt-note { margin: 12px 4px 0; text-align: center; color: #cfc09c; font-size: 11px; line-height: 1.5; }
 html[data-theme] body.checkout #payment .receipt-after { display: none; }
 html[data-theme] body.checkout #payment:has(.has-receipt) .receipt-before { display: none; }
 html[data-theme] body.checkout #payment:has(.has-receipt) .receipt-after { display: inline; }

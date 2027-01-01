@@ -80,7 +80,7 @@ html[data-theme][data-theme] body#gold :is(.text-button,.back-link,.mini-link,.s
 html[data-theme][data-theme] body#gold :is(#tour-skip){color:#ff8f7a;border-color:rgba(255,120,100,.45)}
 
 /* ---------- поля ввода ---------- */
-html[data-theme][data-theme] body#gold :is(.input-wrap,.stars-input,.crypto-input-row,.crypto-amount-input,.crypto-recipient-input,.receipt-field,select,textarea){
+html[data-theme][data-theme] body#gold :is(.input-wrap,.receipt-field,select,textarea){
   background:linear-gradient(180deg,#090704,#15110a);
   border:2px solid rgba(233,196,106,.28);
   border-radius:16px;
@@ -90,12 +90,12 @@ html[data-theme][data-theme] body#gold :is(.input-wrap,.stars-input,.crypto-inpu
 html[data-theme][data-theme] body#gold :is(.input-wrap:focus-within,.stars-input:focus-within,select:focus,textarea:focus){border-color:var(--g2);box-shadow:inset 0 4px 10px rgba(0,0,0,.6),0 0 0 3px rgba(245,197,66,.2)}
 html[data-theme][data-theme] body#gold :is(input,select,textarea){color:var(--text);font-family:var(--font-body);font-weight:700;caret-color:var(--g2)}
 html[data-theme][data-theme] body#gold input::placeholder,html[data-theme][data-theme] body#gold textarea::placeholder{color:#7d7459;font-weight:600}
-html[data-theme][data-theme] body#gold :is(.receive,.crypto-receive,.stars-estimate,.order-total){
+html[data-theme][data-theme] body#gold :is(.receive,.order-total){
   background:linear-gradient(180deg,rgba(245,197,66,.14),rgba(245,197,66,.05));
   border:2px solid rgba(245,197,66,.34);border-radius:16px;
   box-shadow:inset 0 2px 0 rgba(255,255,255,.08);
 }
-html[data-theme][data-theme] body#gold :is(.receive strong,.stars-estimate strong,.order-total strong){color:var(--g1);font-family:var(--font-head)}
+html[data-theme][data-theme] body#gold :is(.receive strong,.order-total strong){color:var(--g1);font-family:var(--font-head)}
 
 /* ---------- переключатели UAH / монета ---------- */
 html[data-theme][data-theme] body#gold :is(.stars-mode-switch,.crypto-mode-switch,.tabs,.mode-switch){
@@ -127,8 +127,8 @@ html[data-theme][data-theme] body#gold .tabbar{
 }
 html[data-theme][data-theme] body#gold .tabbar button{color:var(--muted);font-family:var(--font-body);font-weight:800}
 html[data-theme][data-theme] body#gold .tabbar button.active{color:var(--g-ink)}
-html[data-theme][data-theme] body#gold .tabbar button.active :is(.nav-orb,svg){color:var(--g-ink)}
-html[data-theme][data-theme] body#gold .tabbar button.active .nav-orb{
+html[data-theme][data-theme] body#gold .tabbar button.active :is(.nav-orb,.box-nav-circle,svg){color:var(--g-ink)}
+html[data-theme][data-theme] body#gold .tabbar button.active :is(.nav-orb,.box-nav-circle){
   background:var(--g-btn);border:2px solid #ffeeb0;border-radius:16px;
   box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -3px 6px rgba(168,104,5,.5),0 4px 0 var(--g-edge),0 0 16px var(--g-glow);
 }
@@ -171,3 +171,7 @@ html[data-theme][data-theme] body#gold :is(a,.ref-link span,.ref-icon){color:var
 html[data-theme][data-theme] body#gold :focus-visible{outline:2px solid var(--g2);outline-offset:3px}
 html[data-theme][data-theme] body#gold ::selection{background:rgba(245,197,66,.35)}
 html[data-theme][data-theme] body#gold :is(.avatar,.brandmark){background:var(--g-btn);color:var(--g-ink);border:2px solid #ffeeb0;box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 4px 0 var(--g-edge)}
+
+/* обёртки внутри полей не рисуют вторую рамку */
+html[data-theme][data-theme] body#gold :is(.crypto-input-row,.stars-estimate){background:none;border:0;box-shadow:none}
+html[data-theme][data-theme] body#gold .tabbar :is(.box-nav,button) .box-nav-circle svg{color:inherit}
