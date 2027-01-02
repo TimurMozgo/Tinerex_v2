@@ -10,7 +10,7 @@
     "dev": "node --watch support-server.js",
     "build:pages": "node scripts/build-pages.mjs",
     "check": "node --check support-server.js && node --check support.js && node --check support-db.js && node --check cloudflare-worker/src/index.js && node --check public/app.js && node --check cloudflare-worker/src/stars-wallet.js && node --check cloudflare-worker/src/automatic-gifts.js && node --check cloudflare-worker/src/maintenance.js && node --check public/confirmation-dialog.js",
-    "test": "node --test tests/rex-adjust.test.js tests/pages-assets.test.js tests/pages-backend.test.js tests/pages-worker.test.js tests/support.test.js tests/fast-actions.test.js tests/fragment-stars.test.js tests/stars-wallet.test.js tests/automatic-gifts.test.js tests/gift-retry.test.js tests/sales-stats.test.js tests/confirmation-dialog.test.js tests/d1-store.test.js tests/d1-reports.test.js tests/d1-migration-audit.test.js tests/haptics.test.js tests/receipt-picker.test.js tests/purchase-limits.test.js tests/promo-prices.test.js tests/promo-worker.test.js tests/profit.test.js"
+    "test": "node --test tests/rex-adjust.test.js tests/purchase-cost.test.js tests/pages-assets.test.js tests/pages-backend.test.js tests/pages-worker.test.js tests/support.test.js tests/fast-actions.test.js tests/fragment-stars.test.js tests/stars-wallet.test.js tests/automatic-gifts.test.js tests/gift-retry.test.js tests/sales-stats.test.js tests/confirmation-dialog.test.js tests/d1-store.test.js tests/d1-reports.test.js tests/d1-migration-audit.test.js tests/haptics.test.js tests/receipt-picker.test.js tests/purchase-limits.test.js tests/promo-prices.test.js tests/promo-worker.test.js tests/profit.test.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",

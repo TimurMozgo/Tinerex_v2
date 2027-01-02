@@ -8,7 +8,7 @@ import {starsWalletWebhook,STARS_PAYMENTS_RELEASE} from './stars-wallet.js';
 import {runNotifications} from './notifications.js';
 import {runCaseReminders} from './case-reminders.js';
 import {fragmentStarsRate,fragmentQuoteStars,fragmentQuoteUah,fragmentStarsPrice,starsFeeUah} from './fragment-stars.js';
-import {setBuyRate,buyRateHistory,recordOrderCost} from './profit.js';
+import {setBuyRate,buyRateHistory,recordOrderCost,rateAt,parseCostAmount,getOrderCost,ensureOrderCost,setOrderCostUsd} from './profit.js';
 import {randomBelow,runGiftNotifications} from './surprise-gifts.js';
 import {broadcastApi,runBroadcast,broadcastWebhook} from './broadcast.js';
 import {d1Enabled,d1Action,runD1Reports} from './d1-store.js';
@@ -489,6 +489,34 @@ async function receiveReceipt(request,env,identity,code,ctx) {
   const warning='';
   return {order,warning};
 }
+// After approval the bot asks the admin what the purchase really cost; the reply is stored as the order's cost.
+const costPromptKinds={STARS:{label:'Stars',question:'Укажите, сколько USDT было потрачено на покупку Stars.',example:'1.50'},GRAM:{label:'GRAM',question:'Укажите, сколько GRAM было отправлено.',example:'12.5'}};
+export async function askPurchaseCost(env,order,adminId) {
+  const kind=costPromptKinds[order?.asset];
+  if (!kind || env.DATA_BACKEND!=='d1' || !env.DB) return;
+  try {
+    await ensureOrderCost(env,{code:order.public_code,asset:order.asset,uah:order.uah_amount,createdMs:Date.parse(order.created_at)});
+    const amount=order.asset==='STARS'?`${order.crypto_amount} ⭐`:`${order.crypto_amount} GRAM`;
+    await bot(env,'sendMessage',{chat_id:adminId,text:`Закупка ${kind.label} по заявке #${order.public_code} (${amount})\n${kind.question}\nОтветьте на это сообщение числом, например ${kind.example}.`,reply_markup:{force_reply:true,selective:true,input_field_placeholder:kind.example}});
+  } catch(error) {console.warn('cost prompt not sent',String(error.message||error).slice(0,120));}
+}
+async function recordPurchaseCost(env,adminId,label,code,text) {
+  const amount=parseCostAmount(text);
+  if (amount==null) return bot(env,'sendMessage',{chat_id:adminId,text:'Нужно число, например 1.50. Ответьте на сообщение с вопросом ещё раз.'});
+  const record=await getOrderCost(env,code);
+  if (!record) return bot(env,'sendMessage',{chat_id:adminId,text:`Заявка #${code}: записи о закупке нет.`});
+  let costUsd=amount;
+  if (label==='GRAM') {
+    let price=null;
+    try {price=(await rates(env,'crypto',{ignorePromo:true})).prices?.GRAM?.usd_price;} catch {}
+    if (!(price>0)) return bot(env,'sendMessage',{chat_id:adminId,text:'Курс GRAM сейчас недоступен. Ответьте на сообщение чуть позже.'});
+    costUsd=amount*price;
+  }
+  await setOrderCostUsd(env,code,costUsd);
+  const rate=rateAt(await buyRateHistory(env),record.createdMs);
+  const costUah=rate>0?` Себестоимость ≈ ${(Math.round(costUsd*rate*100)/100).toFixed(2)} ₴ при выручке ${record.uah} ₴.`:' Курс закупки не задан: прибыль посчитается после его установки.';
+  return bot(env,'sendMessage',{chat_id:adminId,text:`✅ Заявка #${code}: закупка записана — ${label==='GRAM'?`${amount} GRAM ≈ ${costUsd.toFixed(2)} USDT`:`${amount} USDT`}.${costUah}`});
+}
 async function notifyDecision(env,order,approved,reason,adminId) {
   await runNotifications(env,{sheet,bot}).catch(()=>{});
 }
@@ -547,6 +575,7 @@ async function webhook(update,env) {
     try {
       const result=await sheet(env,'decision',{code:match[2],adminId:admin,approved:true,enforceOwner:true});
       await notifyDecision(env,result.order,true,'',admin);
+      await askPurchaseCost(env,result.order,admin);
       if (callback.message?.photo) await bot(env,'editMessageCaption',{chat_id:admin,message_id:callback.message.message_id,caption:`${orderCaption(result.order)}\n\n✅ Одобрено`,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
       else await bot(env,'editMessageReplyMarkup',{chat_id:admin,message_id:callback.message.message_id,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
     } catch(error) {
@@ -566,6 +595,11 @@ async function webhook(update,env) {
       await bot(env,'editMessageReplyMarkup',{chat_id:userId,message_id:Number(giftReply[3]),reply_markup:{inline_keyboard:[]}}).catch(()=>{});
       return bot(env,'sendMessage',{chat_id:userId,text:`Подарок #${giftReply[2]} ${result.already?'уже обработан':delivered?'отмечен отправленным':'отменён'}.`});
     } catch(error) {return bot(env,'sendMessage',{chat_id:userId,text:error.message});}
+  }
+  const purchaseReply=/^Закупка (Stars|GRAM) по заявке #(\d{6})/.exec(message.reply_to_message?.text || '');
+  if(purchaseReply && adminIds(env).has(userId)) {
+    try {return await recordPurchaseCost(env,userId,purchaseReply[1],purchaseReply[2],text);}
+    catch(error) {return bot(env,'sendMessage',{chat_id:userId,text:`Заявка #${purchaseReply[2]}: ${error.message}`});}
   }
   const costReply=/^Расходы по заявке #(\d{6})/.exec(message.reply_to_message?.text || '');
   const costCommand=/^\/cost(?:@\w+)?\s+(\d{6})\s+(\S+)\s+(\S+)\s*$/.exec(text);

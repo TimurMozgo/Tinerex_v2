@@ -58,3 +58,38 @@ export async function loadCosts(db) {
     return new Map((rows.results||[]).map(row=>[String(row.code),{costUsd:row.cost_usd==null?null:Number(row.cost_usd),createdMs:Number(row.created_ms)}]));
   } catch(error) {if (missing(error)) return new Map(); throw error;}
 }
+
+// Admin-confirmed purchase cost: the bot asks after an order is approved and the admin replies with the real number.
+export function parseCostAmount(value) {
+  const text=String(value??'').trim().replace(',','.');
+  if (!/^\d+(?:\.\d{1,6})?$/.test(text)) return null;
+  const number=Number(text);
+  return number>0&&number<=10000000?number:null;
+}
+
+export async function getOrderCost(env,code) {
+  const db=database(env);
+  if (!db||!/^\d{6}$/.test(String(code))) return null;
+  try {
+    const row=await db.prepare('SELECT code, asset, uah, cost_usd, created_ms FROM order_costs WHERE code=?').bind(String(code)).first();
+    return row?{code:String(row.code),asset:String(row.asset),uah:Number(row.uah),costUsd:row.cost_usd==null?null:Number(row.cost_usd),createdMs:Number(row.created_ms)}:null;
+  } catch(error) {if (missing(error)) return null; throw error;}
+}
+
+// Creates the cost row when the order has none yet (older orders), so the admin's answer can always be stored.
+export async function ensureOrderCost(env,{code,asset,uah,createdMs}) {
+  if (env.DATA_BACKEND!=='d1'||!env.DB||!/^\d{6}$/.test(String(code))) return null;
+  await ensure(env);
+  const created=Number.isFinite(createdMs)?createdMs:Date.now();
+  await env.DB.prepare('INSERT OR IGNORE INTO order_costs(code,asset,uah,cost_usd,created_ms) VALUES(?,?,?,NULL,?)').bind(String(code),String(asset),Number(uah),created).run();
+  return getOrderCost(env,code);
+}
+
+export async function setOrderCostUsd(env,code,costUsd) {
+  if (env.DATA_BACKEND!=='d1'||!env.DB) throw new Error('Закупка доступна после подключения D1.');
+  if (!(Number.isFinite(costUsd)&&costUsd>0)) throw new Error('Некорректная сумма.');
+  await ensure(env);
+  const result=await env.DB.prepare('UPDATE order_costs SET cost_usd=? WHERE code=?').bind(costUsd,String(code)).run();
+  if (!((result.meta?.changes ?? result.changes)>0)) throw new Error('Для этой заявки нет записи о закупке.');
+  return costUsd;
+}
