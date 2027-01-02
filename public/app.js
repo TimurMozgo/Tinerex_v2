@@ -1466,7 +1466,7 @@ $('copy-ref').addEventListener('click', () => { if (state.botUsername) copy($('r
 $('share-ref').addEventListener('click', async () => {
   if (!state?.botUsername) return;
   const url=$('ref-link').textContent;
-  const text='Покупай звёзды и криптовалюту за гривны 💫 Бесплатный кейс каждые 24 часа в TinerEX.';
+  const text='Звёзды взял — кешбек забрал. Друга позвал — кейс достал! 🎁 Покупайте звёзды и криптовалюту за гривны в TinerEX.';
   const shareLink=new URL('https://t.me/share/url');
   shareLink.searchParams.set('url',url);
   shareLink.searchParams.set('text',text);
