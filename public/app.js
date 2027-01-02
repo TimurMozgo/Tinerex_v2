@@ -377,9 +377,9 @@ function salesChart(series,{title:heading,value,inner,unit='UAH',note}) {
   return wrap;
 }
 function setupPurchasesSection() {
-  const card=document.createElement('div');card.className='glass';
-  card.innerHTML='<h2>Закупки за период</h2><p class="muted">Что вы купили у себя: Stars и GRAM за выбранные даты, с ценой в USDT. Берутся только закупки, по которым вы ответили боту после одобрения заявки.</p><div class="purchase-limit-grid"><label>С даты<input id="purchases-from" type="date"></label><label>По дату<input id="purchases-to" type="date"></label></div><div class="sales-periods" role="group" aria-label="Быстрый период"><button type="button" data-purchase-days="7">7 дней</button><button type="button" data-purchase-days="30">30 дней</button><button type="button" data-purchase-days="0">Всё время</button></div><button id="purchases-show" class="secondary" type="button">Показать</button><p id="purchases-status" class="muted" role="status"></p><div id="purchases-content"></div>';
-  $('admin-rate').closest('.glass').after(card);
+  const card=document.createElement('div');card.className='purchases-block';
+  card.innerHTML='<h3>Закупки за период</h3><p class="muted">Что вы купили у себя: Stars и GRAM за выбранные даты, с ценой в USDT. Берутся только закупки, по которым вы ответили боту после одобрения заявки.</p><div class="purchase-limit-grid"><label>С даты<input id="purchases-from" type="date"></label><label>По дату<input id="purchases-to" type="date"></label></div><div class="sales-periods" role="group" aria-label="Быстрый период"><button type="button" data-purchase-days="7">7 дней</button><button type="button" data-purchase-days="30">30 дней</button><button type="button" data-purchase-days="0">Всё время</button></div><button id="purchases-show" class="secondary" type="button">Показать</button><p id="purchases-status" class="muted" role="status"></p><div id="purchases-content"></div>';
+  $('sales-stats-content').parentElement.append(card);
   const today=new Date(),iso=date=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
   const setRange=days=>{$('purchases-to').value=iso(today);$('purchases-from').value=days?iso(new Date(today.getTime()-(days-1)*86400000)):'2024-01-01';};
   setRange(7);
@@ -555,7 +555,7 @@ function setupPagesAdmin() {
   if (!pagesMode) return;
   for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
     const title=section.querySelector('h2')?.textContent;
-    section.classList.toggle('hidden', !['Статистика продаж','Карта для оплаты','Курс UAH/USDT','Курс закупки USDT','Акция: цена в гривнах','Выдать REX','Закупки за период','Смена лимитов','Кешбэк','Отправка подарков','Цены кейсов в REX','Призы кейсов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
+    section.classList.toggle('hidden', !['Статистика продаж','Карта для оплаты','Курс UAH/USDT','Курс закупки USDT','Акция: цена в гривнах','Выдать REX','Смена лимитов','Кешбэк','Отправка подарков','Цены кейсов в REX','Призы кейсов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
   }
   $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и кейсами. Решения по заказам принимайте в боте.';
   $('admin-panel').querySelector('span').textContent='Панель администратора ↗';
@@ -1744,8 +1744,8 @@ setupPurchaseLimitsSection();
 setupPromoSection();
 setupBuyRateSection();
 setupRexGrantSection();
-setupPurchasesSection();
 setupSalesStatsSection();
+setupPurchasesSection();
 setupAdminSections();
 const salesStatsSection=$('sales-stats-content').closest('details');
 salesStatsSection.addEventListener('toggle',()=>{if(salesStatsSection.open)refreshSalesStats();});

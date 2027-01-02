@@ -285,3 +285,5 @@ html[data-theme][data-theme] body#gold #purchases-content h3{margin:14px 0 6px;f
 html[data-theme][data-theme] body#gold #purchases-content .purchase-line{margin:0;padding:7px 0;border-bottom:1px solid rgba(245,197,66,.14);font-size:14px;line-height:1.35}
 html[data-theme][data-theme] body#gold #admin-tab [data-purchase-days]{border-radius:14px;border:1px solid rgba(245,197,66,.4);background:rgba(245,197,66,.08);color:var(--g1)}
 html[data-theme][data-theme] body#gold #purchases-content .purchase-line:first-child{margin-top:14px}
+html[data-theme][data-theme] body#gold .purchases-block{margin-top:22px;padding-top:18px;border-top:1px solid rgba(245,197,66,.25)}
+html[data-theme][data-theme] body#gold .purchases-block>h3{margin:0 0 6px;font-size:18px}
