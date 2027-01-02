@@ -374,6 +374,23 @@ function salesChart(series,{title:heading,value,inner,unit='UAH',note}) {
   const caption=document.createElement('p');caption.className='muted';caption.textContent=`Максимум: ${fmt(hi)} ${unit} · ${dateText(points[peak].label)}${lo<0?`; минимум: ${fmt(lo)} ${unit}`:''}.${note?` ${note}`:''}`;wrap.append(caption);
   return wrap;
 }
+function setupRexGrantSection() {
+  const card=document.createElement('div');card.className='glass';
+  card.innerHTML='<h2>Выдать REX</h2><p class="muted">Начисляет или списывает REX прямо в базе. Правка Google-таблицы баланс не меняет: таблица только копия для отчётов. Чтобы списать, впишите минус. Пользователь должен хотя бы раз открыть приложение.</p><div class="purchase-limit-grid"><label>Telegram ID или @username<input id="rex-grant-user" type="text" inputmode="text" autocomplete="off" placeholder="123456789"></label><label>Сколько REX (минус — списать)<input id="rex-grant-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="50"></label></div><div class="purchase-limit-grid" style="grid-template-columns:1fr"><label>Комментарий (для журнала)<input id="rex-grant-note" type="text" autocomplete="off" maxlength="120" placeholder="Например: компенсация"></label></div><p id="rex-grant-status" class="purchase-limit-status" role="status"></p><button id="rex-grant-save" class="secondary" type="button">Применить</button>';
+  $('admin-rate').closest('.glass').after(card);
+  $('rex-grant-save').addEventListener('click',async event=>{
+    const button=event.currentTarget,user=$('rex-grant-user').value.trim(),amount=$('rex-grant-amount').value.trim(),note=$('rex-grant-note').value.trim();
+    if (!user||!amount) {$('rex-grant-status').textContent='Укажите пользователя и количество REX.';return;}
+    if (!await confirmAction(`${user}: ${amount.startsWith('-')?'списать':'начислить'} ${amount.replace(/^[+-]/,'')} REX?`)) return;
+    button.disabled=true;$('rex-grant-status').textContent='Применяем…';
+    try {
+      const result=await api('/admin/rex-adjust',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user,amount,note})});
+      const who=result.username?`@${result.username}`:result.firstName||result.userId;
+      $('rex-grant-status').textContent=`Готово: ${who} — было ${result.before} REX, стало ${result.after} REX.`;notice('Баланс REX обновлён.');
+      $('rex-grant-amount').value='';
+    } catch(error) {$('rex-grant-status').textContent=error.message;notice(error.message,true);} finally {button.disabled=false;}
+  });
+}
 function setupBuyRateSection() {
   const card=document.createElement('div');card.className='glass';
   card.innerHTML='<h2>Курс закупки USDT</h2><p class="muted">По какому курсу вы покупаете доллары. Нужен только для статистики прибыли: клиентские цены не меняются. Курс действует для заявок, созданных после сохранения, старые заявки считаются по прежнему курсу.</p><label for="admin-buy-rate">Ваша закупка, ₴ за 1 $</label><div class="input-wrap"><input id="admin-buy-rate" type="text" inputmode="decimal" autocomplete="off" placeholder="42"></div><p id="admin-buy-rate-status" class="muted" role="status">Курс закупки не задан — прибыль не считается.</p><button id="save-buy-rate" class="secondary" type="button">Сохранить закупку</button>';
@@ -507,7 +524,7 @@ function setupPagesAdmin() {
   if (!pagesMode) return;
   for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
     const title=section.querySelector('h2')?.textContent;
-    section.classList.toggle('hidden', !['Статистика продаж','Карта для оплаты','Курс UAH/USDT','Курс закупки USDT','Акция: цена в гривнах','Смена лимитов','Кешбэк','Отправка подарков','Цены кейсов в REX','Призы кейсов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
+    section.classList.toggle('hidden', !['Статистика продаж','Карта для оплаты','Курс UAH/USDT','Курс закупки USDT','Акция: цена в гривнах','Выдать REX','Смена лимитов','Кешбэк','Отправка подарков','Цены кейсов в REX','Призы кейсов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
   }
   $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и кейсами. Решения по заказам принимайте в боте.';
   $('admin-panel').querySelector('span').textContent='Панель администратора ↗';
@@ -1695,6 +1712,7 @@ setupAssetPriceControls();
 setupPurchaseLimitsSection();
 setupPromoSection();
 setupBuyRateSection();
+setupRexGrantSection();
 setupSalesStatsSection();
 setupAdminSections();
 const salesStatsSection=$('sales-stats-content').closest('details');

@@ -13,6 +13,7 @@ import {randomBelow,runGiftNotifications} from './surprise-gifts.js';
 import {broadcastApi,runBroadcast,broadcastWebhook} from './broadcast.js';
 import {d1Enabled,d1Action,runD1Reports} from './d1-store.js';
 import {purchaseLimits,savePurchaseLimits,checkPurchaseLimit} from './purchase-limits.js';
+import {adjustRex,parseRexAmount} from './rex-adjust.js';
 import {activePromos,savePromo,promoLooksTooLow,normalUnitUah} from './promo-prices.js';
 const encoder = new TextEncoder();
 const validAssets = new Set(['USDT','GRAM']);
@@ -287,6 +288,14 @@ async function webApi(request,env,path,ctx) {
     if (path==='/api/admin/settings' && request.method==='GET') {
       const settings=await sheet(env,'settings',{});
       return {maintenance:settings.maintenance===true,card:settings.card,usdUahRate:settings.usdUahRate,cashbackPercent:settings.cashbackPercent,assetPrices:settings.assetPrices,limits:await purchaseLimits(env),promo:await activePromos(env),buyRate:(await buyRateHistory(env)).at(-1)||null};
+    }
+    if (path==='/api/admin/rex-adjust' && request.method==='POST') {
+      if (!d1Enabled(env)) throw new Error('Выдача REX работает только с базой D1.');
+      const input=await request.json();
+      const amount=parseRexAmount(input.amount);
+      const result=await d1Action(env,(book,data)=>adjustRex(book,data),{adminId:identity.user.id,user:input.user,amount,note:input.note});
+      console.log('rex adjust',result.userId,result.amount,'by',identity.user.id);
+      return result;
     }
     if (path==='/api/admin/buy-rate' && request.method==='POST') {
       const input=await request.json();

@@ -27,7 +27,7 @@ export async function d1Action(env,action,payload={}) {
         LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
         Utilities:{getUuid:()=>crypto.randomUUID()}
       });
-      try {result=engine.dispatch(action,payload);break;}
+      try {result=typeof action==='function'?action(transaction.book,payload):engine.dispatch(action,payload);break;}
       catch(error) {
         if(!(error instanceof MissingCollection)){if(error.message==='MAINTENANCE')throw maintenanceError();throw error;}
         const audit=error.collection==='TinerEX События';
