@@ -1851,18 +1851,15 @@ function startTabTour({ replay = false } = {}) {
     try { localStorage.setItem(key, '1'); } catch {}
     try { tourCloud?.setItem(tourFlag, '1', () => {}); } catch {}
     tourDialog.classList.add('leaving');
+    // После обучения всегда возвращаем на главную: страница под окном плавно меняется, пока оно гаснет.
+    showFlow('home');
+    const homeHost = $('exchange-tab');
+    if (!reducedMotion.matches && typeof homeHost.animate === 'function') homeHost.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.22,.8,.3,1)' });
     setTimeout(() => {
       window.removeEventListener('resize', position);
       tourDialog.close();
       document.body.classList.remove('tour-open');
-      if (replay) {
-        showTab('account');
-        window.scrollTo(0, returnScroll);
-        $('replay-tour').focus({ preventScroll: true });
-      } else {
-        showFlow('home');
-        $('tab-exchange').focus({ preventScroll: true });
-      }
+      $('tab-exchange').focus({ preventScroll: true });
       showNextReward();
     }, reducedMotion.matches ? 0 : 240);
   }

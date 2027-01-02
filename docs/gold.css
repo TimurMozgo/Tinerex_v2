@@ -175,3 +175,64 @@ html[data-theme][data-theme] body#gold :is(.avatar,.brandmark){background:var(--
 /* обёртки внутри полей не рисуют вторую рамку */
 html[data-theme][data-theme] body#gold :is(.crypto-input-row,.stars-estimate){background:none;border:0;box-shadow:none}
 html[data-theme][data-theme] body#gold .tabbar :is(.box-nav,button) .box-nav-circle svg{color:inherit}
+
+/* ===== правки после проверки в Telegram ===== */
+
+/* 1. без прямоугольной обводки внутри полей: рамка и подсветка рисуются на обёртке */
+html[data-theme][data-theme] body#gold :is(input,textarea):focus,
+html[data-theme][data-theme] body#gold :is(input,textarea):focus-visible{outline:0;box-shadow:none}
+
+/* 2. в блоке «К оплате» нет картинки-иконки */
+html[data-theme][data-theme] body#gold .checkout-total-icon{display:none}
+html[data-theme][data-theme] body#gold.checkout #payment .order-total{grid-template-columns:minmax(0,1fr);padding:18px 18px}
+
+/* 3. в разделах покупки Stars и криптовалюты нет большой картинки с лентой */
+html[data-theme][data-theme] body#gold .checkout-hero-art{display:none}
+html[data-theme][data-theme] body#gold.checkout .checkout-hero{min-height:0;padding-bottom:6px}
+
+/* 4. кабинет: у каждой категории свой цвет */
+html[data-theme][data-theme] body#gold #account-tab .account-action{
+  --ac:245,197,66;
+  background:linear-gradient(165deg,rgba(var(--ac),.22),#0e0c07 72%);
+  border-color:rgba(var(--ac),.55);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.16),inset 0 -6px 14px rgba(0,0,0,.4),0 6px 0 -2px rgba(0,0,0,.5),0 12px 22px rgba(var(--ac),.12);
+}
+html[data-theme][data-theme] body#gold #account-tab .account-action .profile-action-icon{
+  background:linear-gradient(180deg,rgba(var(--ac),.42),rgba(var(--ac),.14));
+  border-color:rgba(var(--ac),.8);color:rgb(var(--ac));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.28),0 0 14px rgba(var(--ac),.25);
+}
+html[data-theme][data-theme] body#gold #account-tab .account-action .profile-action-icon svg{color:rgb(var(--ac));stroke:currentColor}
+html[data-theme][data-theme] body#gold #account-tab .account-action[data-account-sheet=inventory]{--ac:255,176,32}
+html[data-theme][data-theme] body#gold #account-tab .account-action[data-account-sheet=winnings]{--ac:255,107,157}
+html[data-theme][data-theme] body#gold #account-tab .account-action[data-account-sheet=referrals]{--ac:167,139,250}
+html[data-theme][data-theme] body#gold #account-tab .account-action[data-account-sheet=history]{--ac:90,169,255}
+html[data-theme][data-theme] body#gold #account-tab .account-action[data-account-sheet=bonuses]{--ac:52,211,153}
+html[data-theme][data-theme] body#gold #account-tab #replay-tour{--ac:255,145,71}
+html[data-theme][data-theme] body#gold #account-tab #profile-support{--ac:56,213,240}
+
+/* 5. «Купить себе» — кнопка побольше, текст не упирается в края */
+html[data-theme][data-theme] body#gold .stars-field-head{gap:12px;align-items:center}
+html[data-theme][data-theme] body#gold .stars-field-head .self-button{
+  flex:none;white-space:nowrap;min-height:42px;padding:0 20px;border-radius:15px;
+  font-size:13px;line-height:1;letter-spacing:0;color:var(--g1);
+  background:linear-gradient(180deg,#3a2f14,#17110a);
+  border:2px solid var(--g-line);box-shadow:inset 0 2px 0 rgba(255,255,255,.16),0 4px 0 rgba(0,0,0,.5);
+}
+
+/* 6. кнопки обучения: «Продолжить» помещается, лишняя рамка фокуса убрана */
+html[data-theme][data-theme] body#gold #tab-tour .tour-actions button{font-size:12px;white-space:nowrap;letter-spacing:0;padding:0 10px;min-width:0;outline:0}
+html[data-theme][data-theme] body#gold #tab-tour:not(.welcome) .tour-tip:not(.confirm-skip) .tour-actions{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px}
+html[data-theme][data-theme] body#gold #tab-tour:not(.welcome) .tour-tip:not(.confirm-skip) #tour-next{padding:0 10px}
+
+/* 7. профиль: аватар целиком внутри рамки, с ровными отступами по углам */
+html[data-theme][data-theme] body#gold #account-tab .profile{
+  padding:16px;margin:0 0 14px;gap:16px;
+  background:var(--g-card);border:2px solid var(--g-line);border-radius:26px;
+  box-shadow:var(--g-inset),0 6px 0 -2px rgba(0,0,0,.5),0 12px 20px rgba(0,0,0,.35)!important;
+}
+html[data-theme][data-theme] body#gold #account-tab .profile .avatar{
+  flex:none;width:76px;height:76px;aspect-ratio:auto;border-radius:20px;
+  border:2px solid #ffeeb0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 0 var(--g-edge),0 8px 16px rgba(245,190,60,.2);
+}
