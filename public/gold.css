@@ -258,20 +258,21 @@ html[data-theme][data-theme] body#gold #account-sheet .referral-hero img{
   filter:none;
 }
 
-/* ===== баланс REX: золотая монета R с жидкой лентой ===== */
+/* ===== баланс REX: крупная золотая монета R ===== */
 html[data-theme][data-theme] body#gold #account-tab .cashback-card{
-  position:relative;overflow:hidden;isolation:isolate;min-height:132px;padding:18px 18px;
-  background:linear-gradient(165deg,#3a2d10,#0e0c07);
+  position:relative;overflow:hidden;isolation:isolate;min-height:150px;padding:20px 18px;
+  background:radial-gradient(70% 120% at 88% 50%,rgba(245,190,60,.22),transparent 70%),linear-gradient(165deg,#2b2413,#0e0c07);
   border:2px solid var(--g-line);border-radius:24px;color:var(--text);
   box-shadow:var(--g-inset),0 7px 0 -2px rgba(0,0,0,.55),0 14px 24px rgba(0,0,0,.4);
 }
 html[data-theme][data-theme] body#gold #account-tab .cashback-card .profile-balance-art{
-  position:absolute;z-index:0;top:0;bottom:0;right:0;left:auto;
-  width:62%;height:100%;max-width:none;object-fit:cover;object-position:50% 50%;
-  opacity:1;filter:none;transform:none;pointer-events:none;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 58%);mask-image:linear-gradient(90deg,transparent 0,#000 58%);
+  position:absolute;z-index:0;top:50%;bottom:auto;right:10px;left:auto;
+  width:136px;height:auto;max-width:none;object-fit:contain;
+  transform:translateY(-50%) rotate(-6deg);pointer-events:none;
+  -webkit-mask-image:none;mask-image:none;opacity:1;
+  filter:drop-shadow(0 10px 14px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(245,190,60,.3));
 }
 html[data-theme][data-theme] body#gold #account-tab .cashback-card::before{display:none}
-html[data-theme][data-theme] body#gold #account-tab .cashback-card .profile-balance-copy{position:relative;z-index:1;max-width:58%}
+html[data-theme][data-theme] body#gold #account-tab .cashback-card .profile-balance-copy{position:relative;z-index:1;max-width:56%}
 html[data-theme][data-theme] body#gold #account-tab .cashback-card h2{font-size:14px;color:#e9dcb4;margin:0 0 6px}
 html[data-theme][data-theme] body#gold #account-tab .cashback-card #cashback-balance{color:var(--g1);text-shadow:0 2px 0 rgba(122,74,5,.8)}
