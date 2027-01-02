@@ -274,3 +274,4 @@ html[data-theme][data-theme] body#gold .checkout-heading.checkout-hero{
 html[data-theme][data-theme] body#gold .checkout-heading.checkout-hero h1{
   margin:0;width:100%;text-align:center;
 }
+.admin-build{text-align:center;font-size:12px;opacity:.6;margin:8px 0 0}

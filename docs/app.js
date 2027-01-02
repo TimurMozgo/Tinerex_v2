@@ -312,6 +312,9 @@ function setupAdminSections() {
   });
   const anchor = root.querySelector('.page-title');
   for (const section of sections.filter(item => ['admin-orders-section','admin-case-withdrawals-section','admin-prizes-section'].includes(item.id)).reverse()) anchor.after(section);
+  // Номер версии скрипта внизу админки: по нему видно, какая копия приложения открыта в Telegram.
+  const buildTag=new URL(document.querySelector('script[src*="/app.js"]')?.src || location.href).searchParams.get('v') || 'dev';
+  const buildNote=document.createElement('p');buildNote.className='muted admin-build';buildNote.textContent=`Версия приложения: ${buildTag}`;root.append(buildNote);
   anchor.after(root.querySelector('.maintenance-admin'));
   anchor.after($('admin-gifts-section'));
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.body.classList.contains('admin-sheet-open'))closeAdminSheet();});
