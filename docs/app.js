@@ -1594,7 +1594,7 @@ document.querySelectorAll('[data-box-id]').forEach(button => {
 });
 function prepareBoxScene() {
   if(lowPowerMode || boxRequestPending) return;
-  const index=({daily:0,spark:1,pulse:2,legend:4,crown:4}[selectedBoxId] ?? 0);
+  const index=({daily:0,spark:1,pulse:2,legend:3,crown:4}[selectedBoxId] ?? 0);
   const frame=$('box-frame');
   if(frame.dataset.preparedCase===String(index) && frame.getAttribute('src')!=='about:blank') return;
   boxSceneReady=false; boxSceneFailed=false; boxSceneStarted=false;
@@ -1602,7 +1602,7 @@ function prepareBoxScene() {
   $('box-player').classList.add('is-preparing');
   $('box-player').classList.remove('hidden');
   frame.classList.remove('hidden');
-  frame.src=`./cases/three/index.html?embed=1&coinReward=1&case=${index}&v=20261215-original-motion`;
+  frame.src=`./cases/three/index.html?embed=1&coinReward=1&case=${index}&v=20270102-eclipse`;
 }
 $('open-box').addEventListener('click', async () => {
   const button=$('open-box'); if (button.disabled || boxRequestPending) return; boxRequestPending=true; button.disabled=true; button.textContent='Готовим открытие…';
@@ -1640,7 +1640,7 @@ function startBoxSceneIfReady() {
   boxSceneStarted=true; clearTimeout(boxLoadTimer);
   armBoxPlaybackTimeout();
   closeCaseSheet(); $('box-player').classList.remove('is-preparing'); showOverlay($('box-player'));
-  const index=({daily:0,spark:1,pulse:2,legend:4,crown:4}[boxActiveId] ?? 0);
+  const index=({daily:0,spark:1,pulse:2,legend:3,crown:4}[boxActiveId] ?? 0);
   requestAnimationFrame(()=>{ if(boxRequestPending && !$('box-frame').classList.contains('hidden')) $('box-frame').contentWindow.postMessage({type:'gacha-open',index,prizeId:'stars-1'},location.origin); });
 }
 function armBoxPlaybackTimeout() {
