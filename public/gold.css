@@ -287,3 +287,20 @@ html[data-theme][data-theme] body#gold #admin-tab [data-purchase-days]{border-ra
 html[data-theme][data-theme] body#gold #purchases-content .purchase-line:first-child{margin-top:14px}
 html[data-theme][data-theme] body#gold .purchases-block{margin-top:22px;padding-top:18px;border-top:1px solid rgba(245,197,66,.25)}
 html[data-theme][data-theme] body#gold .purchases-block>h3{margin:0 0 6px;font-size:18px}
+
+/* ===== плашка канала TinerEX News ===== */
+html[data-theme][data-theme] body#gold dialog#news-promo{inset:0;margin:auto;height:fit-content;width:calc(100% - 24px);max-width:400px;max-height:calc(100dvh - 32px);padding:0;overflow:auto;border:1px solid rgba(245,197,66,.55);border-radius:26px;background:linear-gradient(180deg,#1d1608,#0d0a04);color:#f6ecd4;box-shadow:0 24px 70px #000c,0 0 40px rgba(245,197,66,.12);opacity:0;transform:translateY(14px) scale(.97);transition:opacity .35s ease,transform .35s ease}
+html[data-theme][data-theme] body#gold dialog#news-promo.is-visible{opacity:1;transform:none}
+html[data-theme][data-theme] body#gold dialog#news-promo::backdrop{background:#0b0803d9;backdrop-filter:blur(6px);opacity:0;transition:opacity .35s ease}
+html[data-theme][data-theme] body#gold dialog#news-promo.is-visible::backdrop{opacity:1}
+html[data-theme][data-theme] body#gold #news-promo .news-promo-banner{display:block;width:100%;height:auto}
+html[data-theme][data-theme] body#gold #news-promo .news-promo-x{position:absolute;top:10px;right:10px;width:34px;height:34px;min-width:0;padding:0;border-radius:50%;border:1px solid rgba(245,197,66,.4);background:#0b0803b3;color:var(--g1);font-size:22px;line-height:1;outline:0}
+html[data-theme][data-theme] body#gold #news-promo .news-promo-body{padding:18px 18px 20px}
+html[data-theme][data-theme] body#gold #news-promo h2{margin:0 0 10px;font-size:20px;line-height:1.2;color:#fff;text-wrap:balance}
+html[data-theme][data-theme] body#gold #news-promo p{margin:0 0 10px;font-size:14px;line-height:1.5;color:#ddceab}
+html[data-theme][data-theme] body#gold #news-promo ul{margin:0 0 12px;padding:0;list-style:none}
+html[data-theme][data-theme] body#gold #news-promo li{padding:6px 0;border-bottom:1px solid rgba(245,197,66,.14);font-size:14px;line-height:1.4}
+html[data-theme][data-theme] body#gold #news-promo .news-promo-note{margin:0 0 16px;color:var(--g1);font-weight:600}
+html[data-theme][data-theme] body#gold #news-promo .news-promo-actions{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+html[data-theme][data-theme] body#gold #news-promo .news-promo-actions button{min-width:0}
+@media (prefers-reduced-motion:reduce){html[data-theme][data-theme] body#gold dialog#news-promo,html[data-theme][data-theme] body#gold dialog#news-promo::backdrop{transition:none}}

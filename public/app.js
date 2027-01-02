@@ -596,7 +596,7 @@ const draftCancellations=window.createDraftCancellationQueue({
 function maybeShowResumeOrder() {
   const dialog=$('resume-order');
   if(dialog.open) return true;
-  if(resumePromptDone || resumeCandidates===null || document.hidden || $('app-splash') || $('tab-tour').open || rewardActive || !$('box-player').classList.contains('hidden') || !$('status-view').classList.contains('hidden')) return false;
+  if(resumePromptDone || resumeCandidates===null || document.hidden || $('app-splash') || $('tab-tour').open || $('news-promo').open || rewardActive || !$('box-player').classList.contains('hidden') || !$('status-view').classList.contains('hidden')) return false;
   resumePromptDone=true;
   if(activeOrder) return false;
   resumeOrder=resumeCandidates.find(candidate=>state.orders?.some(order=>String(order.id)===String(candidate.id) && order.status==='pending_payment'));
@@ -661,7 +661,7 @@ function fillRewardCoins() {
 }
 function showNextReward() {
   if(maybeShowResumeOrder()) return;
-  if (rewardActive || !rewardQueue.length || document.hidden || $('app-splash') || $('tab-tour').open || !$('status-view').classList.contains('hidden') || !$('box-player').classList.contains('hidden')) return;
+  if (rewardActive || !rewardQueue.length || document.hidden || $('app-splash') || $('tab-tour').open || $('news-promo').open || !$('status-view').classList.contains('hidden') || !$('box-player').classList.contains('hidden')) return;
   rewardActive=rewardQueue.shift();
   $('reward-amount').textContent=`+${fmtTinerex(rewardActive.cashback_florcoin_tenths/10)} REX`;
   fillRewardCoins(); showOverlay($('reward-modal')); $('reward-close').focus();
@@ -1942,6 +1942,33 @@ function startTabTour({ replay = false } = {}) {
 }
 $('replay-tour').addEventListener('click', () => startTabTour({ replay: true }));
 
+// Плашка с каналом TinerEX News: плавно появляется при каждом входе. Чтобы убрать, поставьте false.
+const SHOW_NEWS_PROMO=true;
+const NEWS_CHANNEL_URL='https://t.me/tinerexnews';
+function showNewsPromo() {
+  const dialog=$('news-promo');
+  if (!SHOW_NEWS_PROMO||dialog.open||!dialog.showModal) return false;
+  if ($('tab-tour').open) {$('tab-tour').addEventListener('close',()=>{if(!showNewsPromo())showNextReward();},{once:true});return true;}
+  dialog.showModal();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>dialog.classList.add('is-visible')));
+  return true;
+}
+function closeNewsPromo() {
+  const dialog=$('news-promo');
+  if (!dialog.open) return;
+  dialog.classList.remove('is-visible');
+  setTimeout(()=>{if(dialog.open)dialog.close();},260);
+}
+$('news-promo').addEventListener('close',()=>{$('news-promo').classList.remove('is-visible');showNextReward();});
+$('news-promo').addEventListener('click',event=>{if(event.target===$('news-promo'))closeNewsPromo();});
+$('news-promo').addEventListener('cancel',event=>{event.preventDefault();closeNewsPromo();});
+$('news-promo-close').addEventListener('click',closeNewsPromo);
+$('news-promo-x').addEventListener('click',closeNewsPromo);
+$('news-promo-join').addEventListener('click',()=>{
+  if (tg?.openTelegramLink) tg.openTelegramLink(NEWS_CHANNEL_URL);
+  else window.open(NEWS_CHANNEL_URL,'_blank','noopener,noreferrer');
+  closeNewsPromo();
+});
 const splashStartedAt = performance.now();
 async function openSession() {
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -1972,6 +1999,7 @@ openSession().then(() => {
       setTimeout(() => {
         splash.remove();
         startTabTour();
+        showNewsPromo();
         showNextReward();
         refresh().catch(error => notice(`Данные кабинета пока не загрузились: ${error.message}`,true));
       }, 480);
