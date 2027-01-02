@@ -2,7 +2,7 @@
 html[data-theme] body #case-sheet { --case-accent:#f3e2ba; --case-glow:#837962; --case-art:url('./assets/storefront/daily.jpg'); --surface:#18150c; --ink:#fffcf4; --soft-ink:#e1d2b0; --edge:#817454; }
 html[data-theme] body #case-sheet[data-case=spark] { --case-accent:#ffd573; --case-glow:#8c6d25; --case-art:url('./assets/storefront/spark.jpg'); }
 html[data-theme] body #case-sheet[data-case=pulse] { --case-accent:#ffdc8a; --case-glow:#937735; --case-art:url('./assets/storefront/pulse.jpg'); }
-html[data-theme] body #case-sheet[data-case=legend] { --case-accent:#e3b573; --case-glow:#75694c; --case-art:url('./assets/storefront/eclipse.jpg'); }
+html[data-theme] body #case-sheet[data-case=legend] { --case-accent:#e3b573; --case-glow:#75694c; --case-art:url('./assets/storefront/eclipse.jpg?v=green'); }
 html[data-theme] body #case-sheet[data-case=crown] { --case-accent:#f0c369; --case-glow:#8c611c; --case-art:url('./assets/storefront/legend.jpg'); }
 html[data-theme] body #case-sheet .sheet-backdrop { background:#0b0802b8; backdrop-filter:blur(5px); }
 html[data-theme] body #case-sheet .case-sheet-panel { position:relative; width:min(100%,480px); max-height:calc(100dvh - 24px); padding:12px 18px 0; overflow:hidden; border:1px solid color-mix(in srgb,var(--case-accent) 65%,#887039); border-radius:28px 28px 0 0; background:radial-gradient(ellipse at 80% 0,color-mix(in srgb,var(--case-glow) 30%,transparent),transparent 42%),#120f07; color:#fffaef; box-shadow:inset 0 1px #ffe4a444,0 -10px 45px #0006; color-scheme:dark; }

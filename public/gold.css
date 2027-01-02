@@ -275,3 +275,7 @@ html[data-theme][data-theme] body#gold .checkout-heading.checkout-hero h1{
   margin:0;width:100%;text-align:center;
 }
 .admin-build{text-align:center;font-size:12px;opacity:.6;margin:8px 0 0}
+
+/* ===== кейс «Затмение» — изумрудный (зелёный сундук в сцене и на картинке) ===== */
+html[data-theme][data-theme] body#gold #box-tab .box-option-legend{--case-color:#a8efc9;--case-surface:#1b4634;--base:#1f5a40;--box-accent:#6ee7b7;--shade:#0d3a28;--light:#1f7a55}
+html[data-theme][data-theme] body#gold #case-sheet[data-case=legend]{--case-accent:#5fe3a1;--case-glow:#1f6b4a}

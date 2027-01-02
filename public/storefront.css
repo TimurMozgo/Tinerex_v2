@@ -57,7 +57,7 @@ html[data-theme] body #box-tab .box-options { display:grid; grid-template-column
 html[data-theme] body #box-tab .box-option { --case-color:#ffd36b; --case-surface:#544113; position:relative; display:flex; flex-direction:column; align-items:stretch; gap:0; min-width:0; min-height:0; height:auto; padding:0; border:1px solid var(--case-color); border-radius:20px; background:linear-gradient(155deg,var(--case-surface),#141008 88%); box-shadow:inset 0 1px #ffffff33; transform:none; overflow:hidden; text-align:center; }
 html[data-theme] body #box-tab .box-option-pulse { --case-color:#f3d285; --case-surface:#55441b; --photo:url('./assets/storefront/pulse.jpg'); }
 html[data-theme] body #box-tab .box-option-spark { --photo:url('./assets/storefront/spark.jpg'); }
-html[data-theme] body #box-tab .box-option-legend { --case-color:#e0cda2; --case-surface:#524831; --photo:url('./assets/storefront/eclipse.jpg'); }
+html[data-theme] body #box-tab .box-option-legend { --case-color:#e0cda2; --case-surface:#524831; --photo:url('./assets/storefront/eclipse.jpg?v=green'); }
 html[data-theme] body #box-tab .box-option-crown { --case-color:#e8bd69; --case-surface:#735016; --photo:url('./assets/storefront/legend.jpg'); }
 html[data-theme] body #box-tab .box-option::before,
 html[data-theme] body #box-tab .box-option::after { display:none; }

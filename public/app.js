@@ -1671,7 +1671,7 @@ function playBoxFallback() {
   $('box-frame').classList.add('hidden'); $('box-frame').src='about:blank';
   $('box-player').classList.remove('is-preparing');
   const art = ({daily:'spark-white',spark:'spark',pulse:'pulse',legend:'legend',crown:'legend'}[boxActiveId] || 'spark-white');
-  const imageUrl = new URL(boxActiveId==='legend'?'./assets/storefront/eclipse.jpg':`./cases/cards/${art}-front.jpg`, document.baseURI);
+  const imageUrl = new URL(boxActiveId==='legend'?'./assets/storefront/eclipse.jpg?v=green':`./cases/cards/${art}-front.jpg`, document.baseURI);
   $('box-fallback').style.setProperty('--chest-image', `url("${imageUrl.href}")`);
   $('box-fallback').classList.remove('hidden');
   closeCaseSheet(); showOverlay($('box-player'));

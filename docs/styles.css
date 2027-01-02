@@ -982,7 +982,7 @@ body .maintenance-switch[aria-checked=true]{background:#e4a91f;border-color:#f7c
 
 /* Crown uses the original gold chest; Eclipse has its own gold/amethyst art. */
 .box-option-crown{--photo:url('./assets/storefront/legend.jpg');--base:#6e5f3d;--box-accent:#ffe9b7}
-.box-option-legend{--photo:url('./assets/storefront/eclipse.jpg');--base:#575041;--box-accent:#dbaf66}
+.box-option-legend{--photo:url('./assets/storefront/eclipse.jpg?v=green');--base:#575041;--box-accent:#dbaf66}
 .box-option-crown{--base:#725220;--box-accent:#ffd178}
 
 /* Approved checkout concept: shared geometry, separate accessible palettes. */
