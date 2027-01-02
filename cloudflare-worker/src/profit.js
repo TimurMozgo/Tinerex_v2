@@ -6,9 +6,9 @@ function database(env) {
   if (env.DATA_BACKEND!=='d1' || !env.DB) return null;
   return env.DB.withSession?env.DB.withSession('first-primary'):env.DB;
 }
-const tables=['CREATE TABLE IF NOT EXISTS buy_rates (from_ms INTEGER PRIMARY KEY, rate REAL NOT NULL, set_by TEXT)','CREATE TABLE IF NOT EXISTS order_costs (code TEXT PRIMARY KEY, asset TEXT NOT NULL, uah REAL NOT NULL, cost_usd REAL, created_ms INTEGER NOT NULL)'];
+const tables=['CREATE TABLE IF NOT EXISTS purchase_actuals (code TEXT PRIMARY KEY, asset TEXT NOT NULL, qty REAL, usd REAL NOT NULL, at_ms INTEGER NOT NULL)','CREATE TABLE IF NOT EXISTS buy_rates (from_ms INTEGER PRIMARY KEY, rate REAL NOT NULL, set_by TEXT)','CREATE TABLE IF NOT EXISTS order_costs (code TEXT PRIMARY KEY, asset TEXT NOT NULL, uah REAL NOT NULL, cost_usd REAL, created_ms INTEGER NOT NULL)'];
 async function ensure(env) {for (const sql of tables) await env.DB.prepare(sql).run();}
-const missing=error=>/no such table: (buy_rates|order_costs)/i.test(String(error?.message));
+const missing=error=>/no such table: (buy_rates|order_costs|purchase_actuals)/i.test(String(error?.message));
 
 export function validBuyRate(value) {
   if (!/^\d+(?:\.\d{1,2})?$/.test(String(value).trim())) return false;
@@ -85,11 +85,20 @@ export async function ensureOrderCost(env,{code,asset,uah,createdMs}) {
   return getOrderCost(env,code);
 }
 
-export async function setOrderCostUsd(env,code,costUsd) {
+export async function setOrderCostUsd(env,code,costUsd,actual=null) {
   if (env.DATA_BACKEND!=='d1'||!env.DB) throw new Error('Закупка доступна после подключения D1.');
   if (!(Number.isFinite(costUsd)&&costUsd>0)) throw new Error('Некорректная сумма.');
   await ensure(env);
   const result=await env.DB.prepare('UPDATE order_costs SET cost_usd=? WHERE code=?').bind(costUsd,String(code)).run();
   if (!((result.meta?.changes ?? result.changes)>0)) throw new Error('Для этой заявки нет записи о закупке.');
+  // The admin's own answer is kept apart from the automatic estimate, so the purchase report lists only real purchases.
+  if (actual) await env.DB.prepare('INSERT INTO purchase_actuals(code,asset,qty,usd,at_ms) VALUES(?,?,?,?,?) ON CONFLICT(code) DO UPDATE SET asset=excluded.asset,qty=excluded.qty,usd=excluded.usd,at_ms=excluded.at_ms').bind(String(code),String(actual.asset),actual.qty==null?null:Number(actual.qty),costUsd,Date.now()).run();
   return costUsd;
+}
+
+export async function loadActuals(db) {
+  try {
+    const rows=await db.prepare('SELECT code, asset, qty, usd FROM purchase_actuals').all();
+    return new Map((rows.results||[]).map(row=>[String(row.code),{asset:String(row.asset),qty:row.qty==null?null:Number(row.qty),usd:Number(row.usd)}]));
+  } catch(error) {if (missing(error)) return new Map(); throw error;}
 }

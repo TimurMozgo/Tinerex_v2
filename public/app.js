@@ -343,6 +343,8 @@ function setupSalesStatsSection() {
   card.innerHTML='<h2>Статистика продаж</h2><p class="muted">Завершённые покупки Stars и криптовалюты.</p><div class="sales-periods" role="group" aria-label="Период статистики"><button type="button" data-days="1">24 часа</button><button type="button" data-days="7">7 дней</button><button type="button" data-days="30">30 дней</button><button type="button" data-days="0" aria-pressed="true">Всё время</button></div><p id="sales-stats-status" role="status" class="muted">Откройте раздел, чтобы загрузить статистику.</p><div id="sales-stats-content"></div>';
   $('admin-tab').append(card);
 }
+// Графики продаж, прибыли и покупателей по дням скрыты по просьбе. Чтобы вернуть, поставьте true.
+const SHOW_SALES_CHARTS=false;
 let salesStatsDays=0,salesStatsLoading=false;
 function profitNote(data) {
   const note=document.createElement('p');note.className='muted';
@@ -373,6 +375,35 @@ function salesChart(series,{title:heading,value,inner,unit='UAH',note}) {
   wrap.append(svg);
   const caption=document.createElement('p');caption.className='muted';caption.textContent=`Максимум: ${fmt(hi)} ${unit} · ${dateText(points[peak].label)}${lo<0?`; минимум: ${fmt(lo)} ${unit}`:''}.${note?` ${note}`:''}`;wrap.append(caption);
   return wrap;
+}
+function setupPurchasesSection() {
+  const card=document.createElement('div');card.className='glass';
+  card.innerHTML='<h2>Закупки за период</h2><p class="muted">Что вы купили у себя: Stars и GRAM за выбранные даты, с ценой в USDT. Берутся только закупки, по которым вы ответили боту после одобрения заявки.</p><div class="purchase-limit-grid"><label>С даты<input id="purchases-from" type="date"></label><label>По дату<input id="purchases-to" type="date"></label></div><div class="sales-periods" role="group" aria-label="Быстрый период"><button type="button" data-purchase-days="7">7 дней</button><button type="button" data-purchase-days="30">30 дней</button><button type="button" data-purchase-days="0">Всё время</button></div><button id="purchases-show" class="secondary" type="button">Показать</button><p id="purchases-status" class="muted" role="status"></p><div id="purchases-content"></div>';
+  $('admin-rate').closest('.glass').after(card);
+  const today=new Date(),iso=date=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
+  const setRange=days=>{$('purchases-to').value=iso(today);$('purchases-from').value=days?iso(new Date(today.getTime()-(days-1)*86400000)):'2024-01-01';};
+  setRange(7);
+  const shortDate=key=>{const [y,m,d]=key.split('-');return `${d}.${m}.${y.slice(2)}`;};
+  const number=value=>String(Number(Number(value).toFixed(6)));
+  const unit=asset=>asset==='STARS'?'звёзд':asset;
+  const line=text=>{const p=document.createElement('p');p.className='purchase-line';p.textContent=text;return p;};
+  const heading=text=>{const h=document.createElement('h3');h.textContent=text;return h;};
+  async function load() {
+    const button=$('purchases-show'),from=$('purchases-from').value,to=$('purchases-to').value,host=$('purchases-content');
+    if (!from||!to) {$('purchases-status').textContent='Выберите обе даты.';return;}
+    button.disabled=true;$('purchases-status').textContent='Считаем…';
+    try {
+      const data=await api(`/admin/purchases?from=${from}&to=${to}`);
+      data.totals.sort((a,b)=>(a.asset==='STARS'?0:1)-(b.asset==='STARS'?0:1)||a.asset.localeCompare(b.asset));
+      host.replaceChildren();
+      if (!data.items.length) host.append(line('За этот период нет закупок с вашим ответом боту.'));
+      else host.append(...data.totals.map(t=>line(`Куплено ${number(t.quantity)} ${unit(t.asset)}`)),heading('Когда и по какой цене'),...data.items.map(i=>line(`${number(i.quantity)} ${unit(i.asset)} по цене ${number(i.usdt)} USDT ( ${shortDate(i.date)} )`)),heading('Потрачено всего'),...data.totals.map(t=>line(`${number(t.quantity)} ${unit(t.asset)} — ${number(t.usdt)} USDT`)));
+      if (data.without_cost) host.append(line(`Без ответа о закупке: ${data.without_cost}. Они не вошли в расчёт: бот спрашивает сумму сразу после одобрения заявки.`));
+      $('purchases-status').textContent=`${shortDate(data.from)} — ${shortDate(data.to)}`;
+    } catch(error) {$('purchases-status').textContent=error.message;notice(error.message,true);} finally {button.disabled=false;}
+  }
+  $('purchases-show').addEventListener('click',load);
+  card.querySelectorAll('[data-purchase-days]').forEach(item=>item.addEventListener('click',()=>{setRange(Number(item.dataset.purchaseDays));load();}));
 }
 function setupRexGrantSection() {
   const card=document.createElement('div');card.className='glass';
@@ -423,7 +454,7 @@ async function refreshSalesStats() {
     for(const [kind,label,value] of [['total','Продано на',`${fmt(data.total_uah)} UAH`],['orders','Покупок',data.completed_orders],['customers','Покупателей',data.customers],['newcustomers','Новых покупателей',data.new_customers??0],['cost','Закупка',data.profit_known_orders?`${fmt(data.cost_uah)} UAH`:'нет данных'],['profit','Прибыль ≈',data.profit_known_orders?`${fmt(data.profit_uah)} UAH`:'нет данных'],['average','Средний чек',`${fmt(data.average_uah)} UAH`]]) {
       const metric=document.createElement('div');metric.className=`sales-metric sales-metric--${kind}`;const name=document.createElement('span');name.textContent=label;const amount=document.createElement('strong');amount.textContent=value;metric.append(name,amount);metrics.append(metric);
     }
-    host.append(metrics,...(data.profit_known_orders?[profitNote(data)]:[]),salesChart(data.series,{title:'Объём продаж',value:point=>point.uah}),salesChart(data.series,{title:'Прибыль ≈',value:point=>point.profit,note:'Красный — убыток.'}),salesChart(data.series,{title:'Покупатели',value:point=>point.buyers,inner:point=>point.new_buyers,unit:'чел.',note:'Белая часть — новые покупатели.'}));
+    host.append(metrics,...(data.profit_known_orders?[profitNote(data)]:[]),...(SHOW_SALES_CHARTS?[salesChart(data.series,{title:'Объём продаж',value:point=>point.uah}),salesChart(data.series,{title:'Прибыль ≈',value:point=>point.profit,note:'Красный — убыток.'}),salesChart(data.series,{title:'Покупатели',value:point=>point.buyers,inner:point=>point.new_buyers,unit:'чел.',note:'Белая часть — новые покупатели.'})]:[]));
     const title=document.createElement('h3');title.textContent='Что покупали чаще всего';host.append(title);
     if(!data.products.length){const empty=document.createElement('p');empty.textContent='За этот период завершённых продаж нет.';host.append(empty);}
     for(const product of data.products){
@@ -524,7 +555,7 @@ function setupPagesAdmin() {
   if (!pagesMode) return;
   for (const section of document.querySelectorAll('#admin-tab .admin-section')) {
     const title=section.querySelector('h2')?.textContent;
-    section.classList.toggle('hidden', !['Статистика продаж','Карта для оплаты','Курс UAH/USDT','Курс закупки USDT','Акция: цена в гривнах','Выдать REX','Смена лимитов','Кешбэк','Отправка подарков','Цены кейсов в REX','Призы кейсов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
+    section.classList.toggle('hidden', !['Статистика продаж','Карта для оплаты','Курс UAH/USDT','Курс закупки USDT','Акция: цена в гривнах','Выдать REX','Закупки за период','Смена лимитов','Кешбэк','Отправка подарков','Цены кейсов в REX','Призы кейсов','Минимум вывода бонусов','Вывод бонусов'].includes(title));
   }
   $('admin-tab').querySelector('.page-title .muted').textContent='Управляйте курсом, кешбэком и кейсами. Решения по заказам принимайте в боте.';
   $('admin-panel').querySelector('span').textContent='Панель администратора ↗';
@@ -1713,6 +1744,7 @@ setupPurchaseLimitsSection();
 setupPromoSection();
 setupBuyRateSection();
 setupRexGrantSection();
+setupPurchasesSection();
 setupSalesStatsSection();
 setupAdminSections();
 const salesStatsSection=$('sales-stats-content').closest('details');

@@ -279,3 +279,9 @@ html[data-theme][data-theme] body#gold .checkout-heading.checkout-hero h1{
 /* ===== кейс «Аврора» — изумрудный (зелёный сундук в сцене и на картинке) ===== */
 html[data-theme][data-theme] body#gold #box-tab .box-option-legend{--case-color:#a8efc9;--case-surface:#1b4634;--base:#1f5a40;--box-accent:#6ee7b7;--shade:#0d3a28;--light:#1f7a55}
 html[data-theme][data-theme] body#gold #case-sheet[data-case=legend]{--case-accent:#5fe3a1;--case-glow:#1f6b4a}
+
+/* Закупки за период */
+html[data-theme][data-theme] body#gold #purchases-content h3{margin:14px 0 6px;font-size:14px;color:var(--g1)}
+html[data-theme][data-theme] body#gold #purchases-content .purchase-line{margin:0;padding:7px 0;border-bottom:1px solid rgba(245,197,66,.14);font-size:14px;line-height:1.35}
+html[data-theme][data-theme] body#gold #admin-tab [data-purchase-days]{border-radius:14px;border:1px solid rgba(245,197,66,.4);background:rgba(245,197,66,.08);color:var(--g1)}
+html[data-theme][data-theme] body#gold #purchases-content .purchase-line:first-child{margin-top:14px}

@@ -3,6 +3,7 @@ import {sendAutomaticGift,runAutomaticGifts} from './automatic-gifts.js';
 import {inspectGiftRetries,prepareGiftRetry} from './gift-retry.js';
 import {runCourtesyGift} from './courtesy-gift.js';
 import {salesStats} from './sales-stats.js';
+import {purchaseReport} from './purchase-report.js';
 import {RELEASE} from './release.js';
 import {starsWalletWebhook,STARS_PAYMENTS_RELEASE} from './stars-wallet.js';
 import {runNotifications} from './notifications.js';
@@ -280,6 +281,7 @@ async function webApi(request,env,path,ctx) {
   if (path.startsWith('/api/admin/')) {
     if (!adminIds(env).has(String(identity.user.id))) throw new Error('Нет доступа к админке.');
     if (path.startsWith('/api/admin/broadcast')) return broadcastApi(request,env,identity,path,{sheet,bot,isImage});
+    if(path==='/api/admin/purchases'&&request.method==='GET'){const query=new URL(request.url).searchParams;return purchaseReport(env,query.get('from')||'',query.get('to')||'');}
     if(path==='/api/admin/sales-stats'&&request.method==='GET')return salesStats(env,Number(new URL(request.url).searchParams.get('days')||0));
     if(path==='/api/admin/maintenance' && request.method==='POST') {
       const input=await request.json();
@@ -512,7 +514,7 @@ async function recordPurchaseCost(env,adminId,label,code,text) {
     if (!(price>0)) return bot(env,'sendMessage',{chat_id:adminId,text:'Курс GRAM сейчас недоступен. Ответьте на сообщение чуть позже.'});
     costUsd=amount*price;
   }
-  await setOrderCostUsd(env,code,costUsd);
+  await setOrderCostUsd(env,code,costUsd,{asset:label==='GRAM'?'GRAM':'STARS',qty:label==='GRAM'?amount:null});
   const rate=rateAt(await buyRateHistory(env),record.createdMs);
   const costUah=rate>0?` Себестоимость ≈ ${(Math.round(costUsd*rate*100)/100).toFixed(2)} ₴ при выручке ${record.uah} ₴.`:' Курс закупки не задан: прибыль посчитается после его установки.';
   return bot(env,'sendMessage',{chat_id:adminId,text:`✅ Заявка #${code}: закупка записана — ${label==='GRAM'?`${amount} GRAM ≈ ${costUsd.toFixed(2)} USDT`:`${amount} USDT`}.${costUah}`});
