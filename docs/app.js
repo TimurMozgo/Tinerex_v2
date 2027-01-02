@@ -82,7 +82,7 @@ function readCachedRates() {
     return saved && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<180000 && saved.rates?.starsPricingVersion===3 && saved.rates?.sellUsdUah>0 && ['USDT','GRAM'].every(asset=>saved.rates?.prices?.[asset]?.usd_price>0) ? saved.rates : null;
   } catch { return null; }
 }
-const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Затмение', crown:'Корона' };
+const boxNames = { daily:'Сияние', spark:'Искра', pulse:'Импульс', legend:'Аврора', crown:'Корона' };
 const paidBoxIds = ['spark','pulse','legend','crown'];
 const prizeAssets = ['NIKO','DOGS','GRAM'];
 const activePrizeAssets = ['GRAM'];
